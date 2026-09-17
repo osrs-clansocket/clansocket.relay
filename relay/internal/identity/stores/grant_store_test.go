@@ -37,9 +37,6 @@ func TestApproveOpensAccess(t *testing.T) {
 	}
 }
 
-// The whole security property: a consumer opens a request and cannot answer it.
-// Approval requires an authority the consumer does not hold, so controlling
-// their own site buys them nothing.
 func TestConsumerCannotSelfApprove(t *testing.T) {
 	now := time.Now()
 	g := NewGrants()
@@ -91,7 +88,6 @@ func TestNarrowingStreams(t *testing.T) {
 	}
 }
 
-// Revoking is the fail-safe direction and is deliberately not gated on rank.
 func TestRevokeNeedsNoRank(t *testing.T) {
 	now := time.Now()
 	g := NewGrants()
@@ -108,8 +104,6 @@ func TestRevokeNeedsNoRank(t *testing.T) {
 	}
 }
 
-// A refusal is kept so a consumer cannot clear it by asking again and hoping a
-// different player answers.
 func TestRefusalIsRecorded(t *testing.T) {
 	now := time.Now()
 	g := NewGrants()

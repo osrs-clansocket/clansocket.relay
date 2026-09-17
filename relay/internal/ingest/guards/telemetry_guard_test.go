@@ -32,8 +32,6 @@ func TestConditionsRunCheapestFirst(t *testing.T) {
 	now := time.Now()
 	g := New(time.Minute)
 
-	// Every condition fails at once. The reported reason must be the first,
-	// because an unauthenticated flood must not reach clan resolution.
 	s := admitted(time.Hour, now)
 	s.Authenticated = false
 	s.ClanVerified = false
@@ -82,8 +80,6 @@ func TestRefusals(t *testing.T) {
 	}
 }
 
-// A non-positive freshness would disable condition three silently, admitting
-// every stale session. It must fall back rather than trust the caller.
 func TestZeroFreshnessDoesNotDisableStalenessCheck(t *testing.T) {
 	now := time.Now()
 	s := admitted(365*24*time.Hour, now)

@@ -27,8 +27,6 @@ func TestRepeatOutsideWindowIsAdmitted(t *testing.T) {
 	}
 }
 
-// The plugin supplies dedupHash optionally. Treating absent as one repeated key
-// would collapse every unhashed event in the window into a single survivor.
 func TestEmptyHashIsAlwaysFresh(t *testing.T) {
 	now := time.Now()
 	d := NewDedup(time.Minute, now)
@@ -48,7 +46,6 @@ func TestSweepBoundsGrowth(t *testing.T) {
 	d := NewDedup(time.Minute, now)
 
 	d.Fresh("old", now)
-	// Past the sweep deadline and past the window, so the entry is collectable.
 	d.Fresh("new", now.Add(3*time.Minute))
 
 	if d.Size() != 1 {

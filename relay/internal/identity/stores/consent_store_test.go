@@ -18,9 +18,6 @@ func pending(id, rsn string, now time.Time) *types.ConsentRequest {
 	}
 }
 
-// The replay property: a request made while nobody is online must still reach
-// the player when they next send an identity frame. Without it, onboarding only
-// works if a ranked member happens to be logged in at that second.
 func TestRequestSurvivesUntilThePlayerReturns(t *testing.T) {
 	now := time.Now()
 	c := NewConsent(time.Minute, now)
@@ -33,7 +30,6 @@ func TestRequestSurvivesUntilThePlayerReturns(t *testing.T) {
 	}
 }
 
-// In-game display names are not case-stable on the wire.
 func TestRSNMatchIsCaseInsensitive(t *testing.T) {
 	now := time.Now()
 	c := NewConsent(time.Minute, now)
@@ -56,8 +52,6 @@ func TestExpiredRequestIsNotReplayed(t *testing.T) {
 	}
 }
 
-// A replayed request can reach two clients at once. Taking must be atomic so
-// answering on both does not open the grant twice.
 func TestTakeIsSingleUse(t *testing.T) {
 	now := time.Now()
 	c := NewConsent(time.Minute, now)
@@ -84,7 +78,6 @@ func TestTakeRefusesExpired(t *testing.T) {
 	}
 }
 
-// An absent expiry fails closed rather than lasting forever.
 func TestRequestWithNoExpiryIsDead(t *testing.T) {
 	now := time.Now()
 	c := NewConsent(time.Minute, now)
@@ -117,7 +110,6 @@ func TestSweepDropsExpiredOnWrite(t *testing.T) {
 	c := NewConsent(time.Minute, now)
 	c.Open(pending("old", "Bane", now))
 
-	// Past both the request's expiry and the sweep deadline.
 	c.Open(pending("new", "Other", now.Add(2*time.Hour)))
 
 	if c.Count() != 1 {

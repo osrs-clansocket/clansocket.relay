@@ -29,8 +29,6 @@ func TestBucketStartsFull(t *testing.T) {
 	}
 }
 
-// A clock moving backwards must not drain the bucket, or a time adjustment
-// locks clients out.
 func TestBackwardsClockDoesNotDrain(t *testing.T) {
 	now := time.Now()
 	b := NewBucket(2, 1, now)
@@ -59,7 +57,6 @@ func TestAccountCapBoundsConcurrentSockets(t *testing.T) {
 	}
 }
 
-// An account that connects once and leaves must not hold a map slot forever.
 func TestAccountCapReleasesMapSlot(t *testing.T) {
 	c := NewAccountCap(1)
 

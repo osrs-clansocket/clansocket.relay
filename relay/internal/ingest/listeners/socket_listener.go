@@ -1,4 +1,3 @@
-// Package listeners accepts plugin sockets and drives the read loop.
 package listeners
 
 import (
@@ -17,17 +16,10 @@ import (
 	"github.com/osrs-clansocket/clansocket-go-app/internal/ingest/types"
 )
 
-// Sink receives payloads that passed the gate. Fan-out implements it.
-//
-// Forward must not block on a consumer. A slow subscriber is fan-out's problem
-// and is resolved there by dropping to that subscriber; blocking here would
-// make one badly-behaved consumer into ingest latency for every player.
 type Sink interface {
 	Forward(types.Tagged)
 }
 
-// Counters records what happened without recording what it was. Counts and
-// shapes are safe to keep; payload content is not.
 type Counters interface {
 	Accepted(clanID, eventType string)
 	Refused(reason guards.Reason)
@@ -35,7 +27,6 @@ type Counters interface {
 	Throttled()
 }
 
-// Config holds the tunables the listener needs.
 type Config struct {
 	Freshness      time.Duration
 	DedupWindow    time.Duration
@@ -45,7 +36,6 @@ type Config struct {
 	ReadLimit      int64
 }
 
-// Listener accepts plugin sockets.
 type Listener struct {
 	cfg      Config
 	guard    *guards.Guard
@@ -55,7 +45,6 @@ type Listener struct {
 	counters Counters
 }
 
-// New builds a Listener.
 func New(cfg Config, sessions *stores.Sessions, sink Sink, counters Counters) *Listener {
 	return &Listener{
 		cfg:      cfg,
@@ -67,18 +56,12 @@ func New(cfg Config, sessions *stores.Sessions, sink Sink, counters Counters) *L
 	}
 }
 
-// ServeHTTP upgrades a request and runs the read loop until the socket closes.
 func (l *Listener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	conn, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		return
 	}
-	// ReadLimit is the backpressure cut. A frame larger than this closes the
-	// socket rather than allocating for it, and the plugin reconnects.
 	conn.SetReadLimit(l.cfg.ReadLimit)
-	// The close error is discarded deliberately: by the time this runs the
-	// socket is already going away, and there is no action a failed close
-	// leaves open to us.
 	defer func() { _ = conn.CloseNow() }()
 
 	l.run(r.Context(), conn)
@@ -104,8 +87,6 @@ func (l *Listener) run(ctx context.Context, conn *websocket.Conn) {
 	}
 }
 
-// closeSession releases everything the socket held. Releasing the account slot
-// only when one was acquired keeps the cap's map balanced.
 func (l *Listener) closeSession(sess *stores.Session) {
 	if sess.Identity.AccountHash != "" {
 		l.cap.Release(sess.Identity.AccountHash)
@@ -113,9 +94,6 @@ func (l *Listener) closeSession(sess *stores.Session) {
 	l.sessions.Close(sess.ID)
 }
 
-// consume decodes one frame and routes it. A frame that does not parse is
-// dropped without closing the socket: a malformed frame is a client bug, and
-// disconnecting would lose the batches around it too.
 func (l *Listener) consume(sess *stores.Session, data []byte) {
 	now := time.Now()
 

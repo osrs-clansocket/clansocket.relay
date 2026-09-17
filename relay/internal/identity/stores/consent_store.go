@@ -1,4 +1,3 @@
-// Package stores holds identity's live tables.
 package stores
 
 import (
@@ -8,16 +7,6 @@ import (
 	"github.com/osrs-clansocket/clansocket-go-app/internal/identity/types"
 )
 
-// Consent holds requests awaiting a player's answer.
-//
-// A request is durable against nobody being online. It is pushed to a matching
-// live session when one exists, and re-pushed when that player's next identity
-// frame arrives. Without the replay a consumer could only onboard a clan whose
-// ranked member happened to be logged in at that second, which in practice
-// means onboarding fails and nobody knows why.
-//
-// Requests are keyed by RSN because that is what the identity frame carries and
-// therefore what a replay can match on.
 type Consent struct {
 	mu       sync.Mutex
 	byID     map[string]*types.ConsentRequest
@@ -26,9 +15,6 @@ type Consent struct {
 	interval time.Duration
 }
 
-// NewConsent builds an empty table. The sweep interval bounds how long an
-// expired request lingers in memory, not how long it is valid — validity is per
-// request, carried by its own ExpiresAt.
 func NewConsent(sweepInterval time.Duration, now time.Time) *Consent {
 	return &Consent{
 		byID:     make(map[string]*types.ConsentRequest),
@@ -38,7 +24,6 @@ func NewConsent(sweepInterval time.Duration, now time.Time) *Consent {
 	}
 }
 
-// Open records a pending request.
 func (c *Consent) Open(req *types.ConsentRequest) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -49,10 +34,6 @@ func (c *Consent) Open(req *types.ConsentRequest) {
 	c.byRSN[key] = append(c.byRSN[key], req.ID)
 }
 
-// PendingFor returns the live requests awaiting this RSN.
-//
-// Called when an identity frame arrives, which is what makes a request survive
-// nobody being online at the moment it was made.
 func (c *Consent) PendingFor(rsn string, now time.Time) []*types.ConsentRequest {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -67,11 +48,6 @@ func (c *Consent) PendingFor(rsn string, now time.Time) []*types.ConsentRequest 
 	return out
 }
 
-// Take removes a request and returns it, reporting whether it was still live.
-//
-// Removal and read are one operation so two responses to the same requestId
-// cannot both be honoured. A replayed request that the player answers twice —
-// once on each of two clients — would otherwise open a grant twice.
 func (c *Consent) Take(id string, now time.Time) (*types.ConsentRequest, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -87,8 +63,6 @@ func (c *Consent) Take(id string, now time.Time) (*types.ConsentRequest, bool) {
 	return req, true
 }
 
-// Cancel withdraws a pending request. The consumer that opened it may withdraw
-// it; nobody else can, and withdrawing is not the same as being refused.
 func (c *Consent) Cancel(id string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -98,14 +72,12 @@ func (c *Consent) Cancel(id string) {
 	}
 }
 
-// Count reports how many requests are held.
 func (c *Consent) Count() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return len(c.byID)
 }
 
-// drop removes a request from both indexes. The caller holds the lock.
 func (c *Consent) drop(req *types.ConsentRequest) {
 	delete(c.byID, req.ID)
 
@@ -122,9 +94,6 @@ func (c *Consent) drop(req *types.ConsentRequest) {
 	}
 }
 
-// sweep drops expired requests. It runs on the write path rather than on a
-// timer, because a background goroutine would be doing work that only matters
-// when requests are being made. The caller holds the lock.
 func (c *Consent) sweep(now time.Time) {
 	if now.Before(c.sweepAt) {
 		return

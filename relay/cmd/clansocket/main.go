@@ -1,4 +1,3 @@
-// Command clansocket runs the conduit.
 package main
 
 import (
@@ -53,11 +52,6 @@ func main() {
 	}
 }
 
-// requireEnv reads a variable that has no sensible default.
-//
-// A missing variable errors at boot rather than falling back. A silent default
-// is how a port ends up as 3000 in production because nobody set it, and how a
-// token ends up empty for the same reason.
 func requireEnv(name string) (string, error) {
 	v := os.Getenv(name)
 	if v == "" {
@@ -66,14 +60,10 @@ func requireEnv(name string) (string, error) {
 	return v, nil
 }
 
-// discardSink is the Phase 1 terminator: ingest is proven by the counters
-// before fan-out exists to receive anything.
 type discardSink struct{}
 
 func (discardSink) Forward(types.Tagged) {}
 
-// metricsHandler exposes counts and shapes. It exposes no payload content, and
-// there is none held to expose.
 func metricsHandler(tally *counters.Batch, sessions *stores.Sessions) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		snap := tally.Read()

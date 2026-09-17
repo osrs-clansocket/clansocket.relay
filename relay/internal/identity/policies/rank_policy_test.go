@@ -10,8 +10,6 @@ func TestEligibleRanks(t *testing.T) {
 		}
 	}
 
-	// Every other in-game clan rank is an ordinary member as far as authority
-	// goes. A clan's own titles are decoration; only these two carry authority.
 	refused := []string{"", " ", "Administrator", "Moderator", "Member", "General", "Captain", "Recruit"}
 	for _, r := range refused {
 		if RankEligible(r) {
@@ -45,8 +43,6 @@ func TestMayAuthorizeRequiresBothConditions(t *testing.T) {
 	}
 }
 
-// An Owner of clan A must never authorize against clan B. This is the condition
-// that stops a ranked member of any clan acting on every clan.
 func TestRankAloneIsNotEnough(t *testing.T) {
 	a := Authority{SocketClanID: "clan-a", ClanRank: "Owner"}
 	if a.MayAuthorize("clan-b") {
