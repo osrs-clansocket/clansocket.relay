@@ -111,6 +111,6 @@ The software domains this package serves — declared in `_manifest.json` `domai
 experimental · 0 exports · 0 deps · 0 principles · 0 concepts
 <!-- /concern:metrics -->
 
-<!-- govlab.docs:footer changed="2026-09-18T19:05:09.371Z" -->
+<!-- govlab.docs:footer changed="2026-09-18T20:41:46.464Z" -->
 
-_Last generated: September, 18 2026 - 19:59 | Last changed: September, 18 2026 - 19:05_
+_Last generated: September, 18 2026 - 20:41 | Last changed: September, 18 2026 - 20:41_
