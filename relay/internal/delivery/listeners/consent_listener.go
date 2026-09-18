@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"clansocket-go-app/internal/identity/coordinators"
+	"clansocket-go-app/internal/ingest/constants"
 	"clansocket-go-app/internal/ingest/factories"
 	ingeststores "clansocket-go-app/internal/ingest/stores"
+	"clansocket-go-app/internal/ingest/throttling"
 	"clansocket-go-app/internal/ingest/types"
 )
 
@@ -21,10 +23,11 @@ type ClaimRequests struct {
 	cfg      ClaimConfig
 	notary   *coordinators.Notary
 	sessions *ingeststores.Sessions
+	limiter  *throttling.KeyedLimiter
 }
 
-func NewClaimRequests(cfg ClaimConfig, notary *coordinators.Notary, sessions *ingeststores.Sessions) *ClaimRequests {
-	return &ClaimRequests{cfg: cfg, notary: notary, sessions: sessions}
+func NewClaimRequests(cfg ClaimConfig, notary *coordinators.Notary, sessions *ingeststores.Sessions, limiter *throttling.KeyedLimiter) *ClaimRequests {
+	return &ClaimRequests{cfg: cfg, notary: notary, sessions: sessions, limiter: limiter}
 }
 
 func (c *ClaimRequests) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -33,10 +36,15 @@ func (c *ClaimRequests) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
+	if !c.limiter.Allow(clan, time.Now()) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		return
+	}
 
 	var body struct {
 		ConsumerKey    string `json:"consumerKey"`
 		RequestingName string `json:"requestingName"`
+		RequestedRsn   string `json:"requestedRsn"`
 	}
 	if json.NewDecoder(r.Body).Decode(&body) != nil {
 		w.WriteHeader(http.StatusBadRequest)
@@ -50,7 +58,7 @@ func (c *ClaimRequests) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	id, result := c.notary.Open(clan, ed25519.PublicKey(key))
 	expiresAt := time.Now().Add(c.cfg.Wait).UnixMilli()
-	if c.sessions.Deliver(clan, factories.ClaimConsentRequest(id, body.RequestingName, clan, expiresAt)) == 0 {
+	if c.sessions.Deliver(clan, factories.ClaimConsentRequest(id, body.RequestingName, body.RequestedRsn, clan, expiresAt)) == 0 {
 		c.notary.Cancel(id)
 		w.WriteHeader(http.StatusConflict)
 		return
@@ -59,7 +67,7 @@ func (c *ClaimRequests) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	select {
 	case grant := <-result:
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"grant": grant}})
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{constants.FieldGrant: grant}})
 	case <-time.After(c.cfg.Wait):
 		c.notary.Cancel(id)
 		w.WriteHeader(http.StatusGatewayTimeout)

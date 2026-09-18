@@ -12,8 +12,13 @@ import (
 
 	"clansocket-go-app/internal/identity/coordinators"
 	ingeststores "clansocket-go-app/internal/ingest/stores"
+	"clansocket-go-app/internal/ingest/throttling"
 	"clansocket-go-app/internal/ingest/types"
 )
+
+func testLimiter() *throttling.KeyedLimiter {
+	return throttling.NewKeyedLimiter(100, 100, time.Minute)
+}
 
 func serveClaims(t *testing.T, c *ClaimRequests) *httptest.Server {
 	t.Helper()
@@ -43,7 +48,7 @@ func TestClaimMintsAGrantOnOwnerConsent(t *testing.T) {
 	sessions := ingeststores.NewSessions()
 	sess := pluginSession(sessions, "clan-1")
 
-	srv := serveClaims(t, NewClaimRequests(ClaimConfig{Wait: 3 * time.Second}, notary, sessions))
+	srv := serveClaims(t, NewClaimRequests(ClaimConfig{Wait: 3 * time.Second}, notary, sessions, testLimiter()))
 
 	type result struct {
 		status int
@@ -99,7 +104,7 @@ func TestClaimWithNoClanMemberOnlineIsConflict(t *testing.T) {
 	notary := coordinators.NewNotary(authority, time.Hour)
 	sessions := ingeststores.NewSessions()
 
-	srv := serveClaims(t, NewClaimRequests(ClaimConfig{Wait: time.Second}, notary, sessions))
+	srv := serveClaims(t, NewClaimRequests(ClaimConfig{Wait: time.Second}, notary, sessions, testLimiter()))
 
 	resp, err := http.Post(srv.URL+"/v1/clans/clan-1/claim", "application/json", strings.NewReader(claimBody(t, consumerKey)))
 	if err != nil {
@@ -112,6 +117,34 @@ func TestClaimWithNoClanMemberOnlineIsConflict(t *testing.T) {
 	}
 }
 
+func TestClaimIsRateLimited(t *testing.T) {
+	authority := testAuthority(t)
+	consumerKey, _ := testConsumer(t)
+	notary := coordinators.NewNotary(authority, time.Hour)
+	sessions := ingeststores.NewSessions()
+	limiter := throttling.NewKeyedLimiter(1, 0, time.Minute)
+
+	srv := serveClaims(t, NewClaimRequests(ClaimConfig{Wait: time.Second}, notary, sessions, limiter))
+
+	first, err := http.Post(srv.URL+"/v1/clans/clan-1/claim", "application/json", strings.NewReader(claimBody(t, consumerKey)))
+	if err != nil {
+		t.Fatalf("the first claim failed: %v", err)
+	}
+	_ = first.Body.Close()
+	if first.StatusCode == http.StatusTooManyRequests {
+		t.Fatal("the first claim was rate limited before the cap")
+	}
+
+	second, err := http.Post(srv.URL+"/v1/clans/clan-1/claim", "application/json", strings.NewReader(claimBody(t, consumerKey)))
+	if err != nil {
+		t.Fatalf("the second claim failed: %v", err)
+	}
+	_ = second.Body.Close()
+	if second.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("the second claim returned %d, want 429", second.StatusCode)
+	}
+}
+
 func TestClaimTimesOutWithoutConsent(t *testing.T) {
 	authority := testAuthority(t)
 	consumerKey, _ := testConsumer(t)
@@ -119,7 +152,7 @@ func TestClaimTimesOutWithoutConsent(t *testing.T) {
 	sessions := ingeststores.NewSessions()
 	pluginSession(sessions, "clan-1")
 
-	srv := serveClaims(t, NewClaimRequests(ClaimConfig{Wait: 100 * time.Millisecond}, notary, sessions))
+	srv := serveClaims(t, NewClaimRequests(ClaimConfig{Wait: 100 * time.Millisecond}, notary, sessions, testLimiter()))
 
 	resp, err := http.Post(srv.URL+"/v1/clans/clan-1/claim", "application/json", strings.NewReader(claimBody(t, consumerKey)))
 	if err != nil {

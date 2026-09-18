@@ -42,11 +42,12 @@ func ClanConfigPush(payload json.RawMessage) types.Frame {
 	return types.Frame{Type: constants.TypeClanConfigPush, Payload: payload}
 }
 
-func RSNVerifyRequest(requestID int64, requestedRSN string, expiresAt int64) types.Frame {
+func RSNVerifyRequest(requestID int64, requestingName, requestedRSN string, expiresAt int64) types.Frame {
 	return frame(constants.TypeRSNVerifyReq, map[string]any{
-		constants.FieldRequestID:    requestID,
-		constants.FieldRequestedRSN: requestedRSN,
-		constants.FieldExpiresAt:    expiresAt,
+		constants.FieldRequestID:      requestID,
+		constants.FieldRequestingName: sanitizeDisplay(requestingName),
+		constants.FieldRequestedRSN:   sanitizeDisplay(requestedRSN),
+		constants.FieldExpiresAt:      expiresAt,
 	})
 }
 
@@ -56,10 +57,11 @@ func RSNVerifyCancelled(requestID int64) types.Frame {
 	})
 }
 
-func ClaimConsentRequest(requestID int64, requestingName, requestedClan string, expiresAt int64) types.Frame {
+func ClaimConsentRequest(requestID int64, requestingName, requestedRSN, requestedClan string, expiresAt int64) types.Frame {
 	return frame(constants.TypeClaimReq, map[string]any{
 		constants.FieldRequestID:      requestID,
-		constants.FieldRequestingName: requestingName,
+		constants.FieldRequestingName: sanitizeDisplay(requestingName),
+		constants.FieldRequestedRSN:   sanitizeDisplay(requestedRSN),
 		constants.FieldRequestedClan:  requestedClan,
 		constants.FieldExpiresAt:      expiresAt,
 	})
@@ -69,6 +71,21 @@ func ClaimConsentCancelled(requestID int64) types.Frame {
 	return frame(constants.TypeClaimCancel, map[string]any{
 		constants.FieldRequestID: requestID,
 	})
+}
+
+func sanitizeDisplay(s string) string {
+	const maxRunes = 64
+	out := make([]rune, 0, maxRunes)
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f || r == '<' || r == '>' || r == '&' {
+			continue
+		}
+		out = append(out, r)
+		if len(out) >= maxRunes {
+			break
+		}
+	}
+	return string(out)
 }
 
 func frame(frameType string, payload map[string]any) types.Frame {

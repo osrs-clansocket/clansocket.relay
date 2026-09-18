@@ -27,6 +27,19 @@ const (
 )
 
 const (
+	TypeAuth        = "auth"
+	TypeChallenge   = "challenge"
+	TypeProof       = "proof"
+	TypeAuthOK      = "auth_ok"
+	TypeAuthFail    = "auth_fail"
+	TypeEvent       = "event"
+	TypeSubscribe   = "subscribe"
+	TypeUnsubscribe = "unsubscribe"
+	TypePing        = "ping"
+	TypePong        = "pong"
+)
+
+const (
 	StateLoggedIn    = "LOGGED_IN"
 	StateLoginScreen = "LOGIN_SCREEN"
 )
@@ -49,6 +62,22 @@ const (
 	FieldRSN            = "rsn"
 	FieldAccountHash    = "accountHash"
 	FieldState          = "state"
+	FieldGrant          = "grant"
+	FieldNonce          = "nonce"
+	FieldSignature      = "signature"
+	FieldEvent          = "event"
+	FieldID             = "id"
+	FieldData           = "data"
+	FieldEvents         = "events"
+	FieldTimestamp      = "ts"
+	FieldConsumerKey    = "consumerKey"
+	FieldDelivered      = "delivered"
+)
+
+const (
+	HeaderGrant     = "X-ClanSocket-Grant"
+	HeaderTimestamp = "X-ClanSocket-Timestamp"
+	HeaderSignature = "X-ClanSocket-Signature"
 )
 
 var ConsumerCommands = map[string]bool{

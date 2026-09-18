@@ -12,6 +12,7 @@ import (
 
 	"clansocket-go-app/internal/delivery/registries"
 	"clansocket-go-app/internal/identity/policies"
+	"clansocket-go-app/internal/ingest/constants"
 	"clansocket-go-app/internal/ingest/factories"
 	"clansocket-go-app/internal/ingest/types"
 )
@@ -92,7 +93,7 @@ func (l *Listener) authenticate(ctx context.Context, conn *websocket.Conn, clan 
 		Type  string `json:"type"`
 		Grant string `json:"grant"`
 	}
-	if !readJSON(ctx, conn, &auth) || auth.Type != "auth" {
+	if !readJSON(ctx, conn, &auth) || auth.Type != constants.TypeAuth {
 		return l.deny(ctx, conn, "auth expected")
 	}
 
@@ -102,13 +103,13 @@ func (l *Listener) authenticate(ctx context.Context, conn *websocket.Conn, clan 
 	}
 
 	nonce := newNonce()
-	l.send(ctx, conn, map[string]any{"type": "challenge", "nonce": nonce})
+	l.send(ctx, conn, map[string]any{constants.FieldType: constants.TypeChallenge, constants.FieldNonce: nonce})
 
 	var proof struct {
 		Type      string `json:"type"`
 		Signature string `json:"signature"`
 	}
-	if !readJSON(ctx, conn, &proof) || proof.Type != "proof" {
+	if !readJSON(ctx, conn, &proof) || proof.Type != constants.TypeProof {
 		return l.deny(ctx, conn, "proof expected")
 	}
 	sig, err := base64.RawURLEncoding.DecodeString(proof.Signature)
@@ -119,12 +120,12 @@ func (l *Listener) authenticate(ctx context.Context, conn *websocket.Conn, clan 
 	if !timer.Stop() {
 		return false
 	}
-	l.send(ctx, conn, map[string]any{"type": "auth_ok"})
+	l.send(ctx, conn, map[string]any{constants.FieldType: constants.TypeAuthOK})
 	return true
 }
 
 func (l *Listener) deny(ctx context.Context, conn *websocket.Conn, reason string) bool {
-	l.send(ctx, conn, map[string]any{"type": "auth_fail", "reason": reason})
+	l.send(ctx, conn, map[string]any{constants.FieldType: constants.TypeAuthFail, constants.FieldReason: reason})
 	_ = conn.Close(websocket.StatusPolicyViolation, "auth failed")
 	return false
 }
@@ -143,16 +144,16 @@ func (l *Listener) write(ctx context.Context, conn *websocket.Conn, out chan typ
 			return
 		case t := <-out:
 			frame := map[string]any{
-				"type":  "event",
-				"event": t.EventType,
-				"id":    factories.NewSessionID(time.Now()),
-				"data":  t.Body,
+				constants.FieldType:  constants.TypeEvent,
+				constants.FieldEvent: t.EventType,
+				constants.FieldID:    factories.NewSessionID(time.Now()),
+				constants.FieldData:  t.Body,
 			}
 			if err := writeFrame(ctx, conn, frame); err != nil {
 				return
 			}
 		case <-pings:
-			if err := writeFrame(ctx, conn, map[string]any{"type": "ping", "ts": time.Now().UnixMilli()}); err != nil {
+			if err := writeFrame(ctx, conn, map[string]any{constants.FieldType: constants.TypePing, constants.FieldTimestamp: time.Now().UnixMilli()}); err != nil {
 				return
 			}
 		}
@@ -194,11 +195,11 @@ func control(sub *registries.Subscription, live *liveness, data []byte) {
 		return
 	}
 	switch msg.Type {
-	case "subscribe":
+	case constants.TypeSubscribe:
 		sub.Subscribe(msg.Events)
-	case "unsubscribe":
+	case constants.TypeUnsubscribe:
 		sub.Unsubscribe(msg.Events)
-	case "pong":
+	case constants.TypePong:
 		live.pong()
 	}
 }

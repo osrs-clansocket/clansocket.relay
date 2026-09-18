@@ -50,7 +50,7 @@ func TestDeliveredCommandReachesTheSocket(t *testing.T) {
 		BucketRefill:   100,
 		SocketsPerHash: 4,
 		ReadLimit:      1 << 20,
-	}, sessions, noopSink{}, noopCounters{}, nil)
+	}, sessions, noopSink{}, noopCounters{}, nil, nil)
 
 	srv := httptest.NewServer(l)
 	defer srv.Close()
@@ -94,7 +94,7 @@ func TestIdentityAuthenticatesAndWelcomes(t *testing.T) {
 		BucketRefill:   100,
 		SocketsPerHash: 4,
 		ReadLimit:      1 << 20,
-	}, sessions, noopSink{}, noopCounters{}, nil)
+	}, sessions, noopSink{}, noopCounters{}, nil, nil)
 
 	srv := httptest.NewServer(l)
 	defer srv.Close()
@@ -191,7 +191,7 @@ func TestClaimResponseReachesTheNotary(t *testing.T) {
 		BucketRefill:   100,
 		SocketsPerHash: 4,
 		ReadLimit:      1 << 20,
-	}, sessions, noopSink{}, noopCounters{}, claims)
+	}, sessions, noopSink{}, noopCounters{}, claims, nil)
 
 	srv := httptest.NewServer(l)
 	defer srv.Close()
@@ -221,5 +221,76 @@ func TestClaimResponseReachesTheNotary(t *testing.T) {
 	call, _ := claims.last()
 	if call.id != 7 || call.clan != "varietyz" || call.rank != "Owner" {
 		t.Fatalf("the notary was completed with %+v, want {7 varietyz Owner}", call)
+	}
+}
+
+type verifyCall struct {
+	id          int64
+	clan        string
+	rsn         string
+	accountHash string
+}
+
+type fakeVerifySink struct {
+	mu    sync.Mutex
+	calls []verifyCall
+}
+
+func (f *fakeVerifySink) Complete(id int64, respondingClan, rsn, accountHash string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, verifyCall{id: id, clan: respondingClan, rsn: rsn, accountHash: accountHash})
+	return true
+}
+
+func (f *fakeVerifySink) last() (verifyCall, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.calls) == 0 {
+		return verifyCall{}, false
+	}
+	return f.calls[len(f.calls)-1], true
+}
+
+func TestVerifyResponseReachesTheVerifier(t *testing.T) {
+	sessions := stores.NewSessions()
+	verifies := &fakeVerifySink{}
+	l := New(Config{
+		Freshness:      time.Minute,
+		DedupWindow:    time.Minute,
+		BucketSize:     100,
+		BucketRefill:   100,
+		SocketsPerHash: 4,
+		ReadLimit:      1 << 20,
+	}, sessions, noopSink{}, noopCounters{}, nil, verifies)
+
+	srv := httptest.NewServer(l)
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http"), nil)
+	if err != nil {
+		t.Fatalf("the plugin socket could not connect: %v", err)
+	}
+	defer func() { _ = conn.CloseNow() }()
+
+	waitFor(t, func() bool { return sessions.Count() == 1 })
+
+	identity := `{"seq":1,"tick":1,"events":[{"type":"identity","rsn":"Bane","accountHash":"h-1","clanName":"Varietyz"}]}`
+	if err := conn.Write(ctx, websocket.MessageText, []byte(identity)); err != nil {
+		t.Fatalf("the identity envelope could not be sent: %v", err)
+	}
+
+	response := `{"type":"rsn_verify_response","requestId":11,"action":"confirm"}`
+	if err := conn.Write(ctx, websocket.MessageText, []byte(response)); err != nil {
+		t.Fatalf("the verify response could not be sent: %v", err)
+	}
+
+	waitFor(t, func() bool { _, ok := verifies.last(); return ok })
+	call, _ := verifies.last()
+	if call.id != 11 || call.clan != "varietyz" || call.rsn != "Bane" || call.accountHash != "h-1" {
+		t.Fatalf("the verifier was completed with %+v, want {11 varietyz Bane h-1}", call)
 	}
 }

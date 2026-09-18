@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"clansocket-go-app/internal/ingest/constants"
 	ingeststores "clansocket-go-app/internal/ingest/stores"
 	"clansocket-go-app/internal/ingest/types"
 )
@@ -40,9 +41,9 @@ func signedCommand(ctx context.Context, t *testing.T, base, clan, grant string, 
 	}
 	signed := strconv.FormatInt(timestamp, 10) + "\n" + body
 	sig := ed25519.Sign(priv, []byte(signed))
-	req.Header.Set(headerGrant, grant)
-	req.Header.Set(headerTimestamp, strconv.FormatInt(timestamp, 10))
-	req.Header.Set(headerSignature, base64.RawURLEncoding.EncodeToString(sig))
+	req.Header.Set(constants.HeaderGrant, grant)
+	req.Header.Set(constants.HeaderTimestamp, strconv.FormatInt(timestamp, 10))
+	req.Header.Set(constants.HeaderSignature, base64.RawURLEncoding.EncodeToString(sig))
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

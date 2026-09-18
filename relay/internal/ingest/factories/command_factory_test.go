@@ -2,6 +2,7 @@ package factories
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"clansocket-go-app/internal/ingest/constants"
@@ -69,9 +70,12 @@ func TestClanConfigPushPassesThePresetThrough(t *testing.T) {
 }
 
 func TestRSNVerifyRequestCarriesItsCorrelation(t *testing.T) {
-	p := payloadOf(t, wire(t, RSNVerifyRequest(1, "Bane", 1700000000000)))
+	p := payloadOf(t, wire(t, RSNVerifyRequest(1, "OSRS Clans", "Bane", 1700000000000)))
 	if p[constants.FieldRequestID] == nil || p[constants.FieldRequestedRSN] != "Bane" {
 		t.Fatalf("request id or rsn wrong: %v", p)
+	}
+	if p[constants.FieldRequestingName] != "OSRS Clans" {
+		t.Fatalf("the verify request dropped its requesting name: %v", p)
 	}
 	if p[constants.FieldExpiresAt] == nil {
 		t.Fatalf("no expiry on a verify request: %v", p)
@@ -79,16 +83,29 @@ func TestRSNVerifyRequestCarriesItsCorrelation(t *testing.T) {
 }
 
 func TestClaimConsentRequestCarriesEveryField(t *testing.T) {
-	p := payloadOf(t, wire(t, ClaimConsentRequest(2, "OSRS Clans", "Varietyz", 1700000000000)))
+	p := payloadOf(t, wire(t, ClaimConsentRequest(2, "OSRS Clans", "Bane", "Varietyz", 1700000000000)))
 	for _, field := range []string{
 		constants.FieldRequestID,
 		constants.FieldRequestingName,
+		constants.FieldRequestedRSN,
 		constants.FieldRequestedClan,
 		constants.FieldExpiresAt,
 	} {
 		if p[field] == nil {
 			t.Fatalf("claim request missing %s: %v", field, p)
 		}
+	}
+}
+
+func TestConsumerTextIsNeutralizedForTheBanner(t *testing.T) {
+	p := payloadOf(t, wire(t, ClaimConsentRequest(1, "<b>Evil</b> & co", "Bane\x00\x1b", "Varietyz", 1)))
+	name, _ := p[constants.FieldRequestingName].(string)
+	if strings.ContainsAny(name, "<>&") {
+		t.Fatalf("the requesting name still carries banner markup: %q", name)
+	}
+	rsn, _ := p[constants.FieldRequestedRSN].(string)
+	if strings.ContainsAny(rsn, "<>&") || strings.ContainsRune(rsn, 0) {
+		t.Fatalf("the requested rsn still carries markup or control chars: %q", rsn)
 	}
 }
 
@@ -107,9 +124,9 @@ func TestEveryBuilderEmitsAConsumerCommand(t *testing.T) {
 		ClanReminder("r", "c"),
 		ClanConfigRequest(),
 		ClanConfigPush(json.RawMessage(`{}`)),
-		RSNVerifyRequest(1, "rsn", 1),
+		RSNVerifyRequest(1, "n", "rsn", 1),
 		RSNVerifyCancelled(1),
-		ClaimConsentRequest(1, "n", "c", 1),
+		ClaimConsentRequest(1, "n", "rsn", "c", 1),
 		ClaimConsentCancelled(1),
 	}
 	for _, f := range frames {

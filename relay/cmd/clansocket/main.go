@@ -15,6 +15,7 @@ import (
 	"clansocket-go-app/internal/ingest/counters"
 	"clansocket-go-app/internal/ingest/listeners"
 	"clansocket-go-app/internal/ingest/stores"
+	"clansocket-go-app/internal/ingest/throttling"
 )
 
 func main() {
@@ -41,6 +42,7 @@ func main() {
 	sessions := stores.NewSessions()
 	subscribers := registries.NewSubscribers()
 	notary := coordinators.NewNotary(authority, 30*24*time.Hour)
+	verifier := coordinators.NewVerifier()
 
 	ingest := listeners.New(listeners.Config{
 		Freshness:      10 * time.Minute,
@@ -49,7 +51,7 @@ func main() {
 		BucketRefill:   20,
 		SocketsPerHash: 2,
 		ReadLimit:      1 << 20,
-	}, sessions, subscribers, tally, notary)
+	}, sessions, subscribers, tally, notary, verifier)
 
 	subscribe := deliverylisteners.New(deliverylisteners.Config{
 		Buffer:       256,
@@ -59,14 +61,18 @@ func main() {
 		PongTimeout:  90 * time.Second,
 	}, authority, subscribers)
 
+	consentLimiter := throttling.NewKeyedLimiter(5, 0.1, 10*time.Minute)
+
 	commands := deliverylisteners.NewCommands(authority, sessions)
-	claim := deliverylisteners.NewClaimRequests(deliverylisteners.ClaimConfig{Wait: 60 * time.Second}, notary, sessions)
+	claim := deliverylisteners.NewClaimRequests(deliverylisteners.ClaimConfig{Wait: 60 * time.Second}, notary, sessions, consentLimiter)
+	verify := deliverylisteners.NewVerifyRequests(deliverylisteners.VerifyConfig{Wait: 60 * time.Second}, verifier, sessions, consentLimiter)
 
 	mux := http.NewServeMux()
 	mux.Handle("/data", ingest)
 	mux.Handle("GET /v1/clans/{clanId}/stream", subscribe)
 	mux.Handle("POST /v1/clans/{clanId}/commands", commands)
 	mux.Handle("POST /v1/clans/{clanId}/claim", claim)
+	mux.Handle("POST /v1/clans/{clanId}/verify", verify)
 	mux.HandleFunc("/metrics", metricsHandler(tally, sessions, subscribers))
 
 	srv := &http.Server{

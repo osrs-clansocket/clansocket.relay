@@ -15,11 +15,8 @@ import (
 )
 
 const (
-	commandMaxSkew  = 30 * time.Second
-	commandBodyCap  = 1 << 16
-	headerGrant     = "X-ClanSocket-Grant"
-	headerTimestamp = "X-ClanSocket-Timestamp"
-	headerSignature = "X-ClanSocket-Signature"
+	commandMaxSkew = 30 * time.Second
+	commandBodyCap = 1 << 16
 )
 
 type Commands struct {
@@ -38,13 +35,13 @@ func (c *Commands) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	grant, ok := c.authority.Verify(r.Header.Get(headerGrant), time.Now())
+	grant, ok := c.authority.Verify(r.Header.Get(constants.HeaderGrant), time.Now())
 	if !ok || grant.ClanName != clan {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
 
-	timestamp, err := strconv.ParseInt(r.Header.Get(headerTimestamp), 10, 64)
+	timestamp, err := strconv.ParseInt(r.Header.Get(constants.HeaderTimestamp), 10, 64)
 	if err != nil || !withinSkew(timestamp, time.Now()) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
@@ -56,7 +53,7 @@ func (c *Commands) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sig, err := base64.RawURLEncoding.DecodeString(r.Header.Get(headerSignature))
+	sig, err := base64.RawURLEncoding.DecodeString(r.Header.Get(constants.HeaderSignature))
 	if err != nil || !policies.VerifyPossession(grant.ConsumerKey, signedRequest(timestamp, body), sig) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
@@ -74,7 +71,7 @@ func (c *Commands) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	delivered := c.sessions.Deliver(clan, types.Frame{Type: cmd.Type, Payload: cmd.Payload})
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"delivered": delivered}})
+	_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{constants.FieldDelivered: delivered}})
 }
 
 func signedRequest(timestamp int64, body []byte) []byte {

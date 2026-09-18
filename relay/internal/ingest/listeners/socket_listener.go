@@ -34,6 +34,10 @@ type ClaimSink interface {
 	Complete(id int64, respondingClan, rank string, now time.Time) bool
 }
 
+type VerifySink interface {
+	Complete(id int64, respondingClan, rsn, accountHash string) bool
+}
+
 type Config struct {
 	Freshness      time.Duration
 	DedupWindow    time.Duration
@@ -51,9 +55,10 @@ type Listener struct {
 	sink     Sink
 	counters Counters
 	claims   ClaimSink
+	verifies VerifySink
 }
 
-func New(cfg Config, sessions *stores.Sessions, sink Sink, counters Counters, claims ClaimSink) *Listener {
+func New(cfg Config, sessions *stores.Sessions, sink Sink, counters Counters, claims ClaimSink, verifies VerifySink) *Listener {
 	return &Listener{
 		cfg:      cfg,
 		guard:    guards.New(cfg.Freshness),
@@ -62,6 +67,7 @@ func New(cfg Config, sessions *stores.Sessions, sink Sink, counters Counters, cl
 		sink:     sink,
 		counters: counters,
 		claims:   claims,
+		verifies: verifies,
 	}
 }
 
@@ -232,7 +238,16 @@ func (l *Listener) handleLoginState(sess *stores.Session, ev types.Event) {
 }
 
 func (l *Listener) handleResponse(sess *stores.Session, frameType string, data []byte, now time.Time) {
-	if frameType != constants.TypeClaimResponse || l.claims == nil {
+	switch frameType {
+	case constants.TypeClaimResponse:
+		l.handleClaimResponse(sess, data, now)
+	case constants.TypeRSNVerifyResponse:
+		l.handleVerifyResponse(sess, data)
+	}
+}
+
+func (l *Listener) handleClaimResponse(sess *stores.Session, data []byte, now time.Time) {
+	if l.claims == nil {
 		return
 	}
 	var in struct {
@@ -244,6 +259,21 @@ func (l *Listener) handleResponse(sess *stores.Session, frameType string, data [
 	}
 	clanID, _ := sess.Clan()
 	l.claims.Complete(in.RequestID, clanID, sess.Identity.ClanRank, now)
+}
+
+func (l *Listener) handleVerifyResponse(sess *stores.Session, data []byte) {
+	if l.verifies == nil {
+		return
+	}
+	var in struct {
+		RequestID int64  `json:"requestId"`
+		Action    string `json:"action"`
+	}
+	if json.Unmarshal(data, &in) != nil || in.Action != constants.ActionConfirm {
+		return
+	}
+	clanID, _ := sess.Clan()
+	l.verifies.Complete(in.RequestID, clanID, sess.Identity.RSN, sess.Identity.AccountHash)
 }
 
 func (l *Listener) send(sess *stores.Session, f types.Frame) {
