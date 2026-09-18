@@ -3,10 +3,10 @@
     "summary": "The provider relay the vision names: a from-scratch Go service that authenticates plugin telemetry, resolves which clan it belongs to and fans it out live to every authorised consumer, carrying commands back the other way. It transforms nothing, stores no payload, and holds only the configuration and identity that make the pipe safe.",
     "maturity": "experimental",
     "domains": [
-        {"meta": "networking", "sub": "websockets"},
-        {"meta": "networking", "sub": "transport"},
-        {"meta": "security", "sub": "authentication"},
-        {"meta": "security", "sub": "rate-limiting"}
+        { "meta": "networking", "sub": "websockets" },
+        { "meta": "networking", "sub": "transport" },
+        { "meta": "security", "sub": "authentication" },
+        { "meta": "security", "sub": "rate-limiting" }
     ],
     "capabilities": [
         "plugin-ingest-gate",
@@ -19,7 +19,7 @@
     "overlaps": [],
     "incompatibleWith": [],
     "supersedes": [],
-    "visibility": {"private": true, "hidden": false},
+    "visibility": { "private": true, "hidden": false },
     "ecosystem": "go",
     "deliverAs": "source",
     "entries": ["cmd/clansocket/main.go"],
@@ -56,9 +56,18 @@
             "The command vocabulary is closed by the frozen plugin: read `ClanSocketConstants.java` and the `SocketCallback` dispatch in the plugin for the truth, never a document."
         ],
         "apiNotes": [
-            {"name": "cmd/clansocket/main.go", "note": "the single entry point; builds the counters and session store, starts the socket listener on `/data`, serves `/metrics`, and today forwards accepted batches to a discard sink."},
-            {"name": "internal/ingest", "note": "the plugin-facing half — the telemetry guard, tenancy, throttling, the dedup cache, the batch counters and the in-memory session store — one concern per folder."},
-            {"name": "internal/identity", "note": "the rank authority in `internal/identity/policies/` and the consent and grant stores in `internal/identity/stores/`, where a grant is per clan and per consumer and carries its own per-stream allowlist; the stores are in-memory maps."}
+            {
+                "name": "cmd/clansocket/main.go",
+                "note": "the single entry point; builds the counters and session store, starts the socket listener on `/data`, serves `/metrics`, and today forwards accepted batches to a discard sink."
+            },
+            {
+                "name": "internal/ingest",
+                "note": "the plugin-facing half — the telemetry guard, tenancy, throttling, the dedup cache, the batch counters and the in-memory session store — one concern per folder."
+            },
+            {
+                "name": "internal/identity",
+                "note": "the rank authority in `internal/identity/policies/` and the consent and grant stores in `internal/identity/stores/`, where a grant is per clan and per consumer and carries its own per-stream allowlist; the stores are in-memory maps."
+            }
         ]
     }
 }
