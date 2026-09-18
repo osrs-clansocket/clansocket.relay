@@ -6,21 +6,22 @@
 
 ## Purpose
 
-`cmd/clansocket/` is the one binary: it builds the batch counters and the session store, starts the socket listener on `/data`, and serves a `/metrics` snapshot — and today it forwards accepted batches to a discard sink, so the ingest and gating path is wired while the consumer fan-out is not yet. `internal/ingest/` is the plugin-facing side — the socket accept, the telemetry guard a batch must pass, tenancy from the identity frame, per-socket throttling, the dedup cache, the batch counters and the session store — laid out as concern folders (`caches`, `constants`, `counters`, `factories`, `guards`, `listeners`, `stores`, `throttling`, `types`) under the one governed root the provider's `taxonomy.config.mjs` declares. `internal/identity/` holds the rank authority under `internal/identity/policies/`, whose `Authority.MayAuthorize` gates a clan, the consent-request store and the grant store under `internal/identity/stores/`, where a grant is per clan and per consumer and carries its own per-stream allowlist, plus their types. Every store is an in-memory map guarded by a mutex today; the Postgres persistence the provider's `CLAUDE.md` describes is the design, not yet in this code. The design is fixed by the four positions in `clansocket.project/CLAUDE.md`: traffic runs both ways and both directions are relays, payloads are never persisted while configuration and identity are, delivery is best-effort end to end, and the two first-party surfaces are about access rather than data.
+`cmd/clansocket/` is the one binary: it loads the relay signing key from an env seed, builds the batch counters, the plugin session store and the subscriber registry, mounts the plugin socket listener on `/data`, the consumer subscribe listener on `GET /v1/clans/{clanId}/stream` and the command endpoint on `POST /v1/clans/{clanId}/commands`, and serves a `/metrics` snapshot carrying socket, subscriber, accepted, refused, duplicate, throttled and dropped counts. `internal/ingest/` is the plugin-facing side — the socket accept, the telemetry guard a batch must pass, tenancy folded from the identity frame's clan name, per-socket throttling, the dedup cache, the batch counters and the session store — laid out as concern folders (`caches`, `constants`, `counters`, `factories`, `guards`, `listeners`, `stores`, `throttling`, `types`) under the one governed root the provider's `taxonomy.config.mjs` declares. `internal/ingest/listeners/socket_listener.go` runs the plugin identity handshake: it pulls identity and login-state events off a batch ahead of the gate, folds the in-game clan name into the tenant key with `types.FoldClan`, marks the session authenticated and acquires its socket-cap slot once, and sends `welcome` then `identity_ok` so the gate admits the session's telemetry. `internal/delivery/` is the consumer-facing fan-out: `internal/delivery/registries/subscriber_registry.go` holds the subscriber table indexed by clan and routes each tagged payload only to the subscriptions scoped to that clan whose runtime filter admits its event type, dropping on a full channel rather than queuing, so one slow subscriber never blocks another and no payload is persisted. Auth is stateless: the relay keeps no accounts, keys or grants. `internal/identity/policies/grant_policy.go` is the grant authority — it signs a canonical grant (folded clan name, the consumer's ed25519 public key, issued and expiry) with the relay key, verifies one, and checks a consumer's possession proof. On the subscribe edge `internal/delivery/listeners/subscriber_listener.go` reads a first `{type:auth,grant}` frame, verifies the grant is genuine and for the path clan, issues a nonce, and admits the connection only when the consumer signs that nonce with the key its grant binds; a bad grant or proof gets `{type:auth_fail,reason}`, a silent client closes with 4001, and `auth_ok` registers one subscription that pushes `{type:event}` frames and narrows on a runtime `{type:subscribe}`. The command direction verifies the same grant plus a request signature: `internal/delivery/listeners/command_listener.go` on `POST /v1/clans/{clanId}/commands` checks the grant, a fresh timestamp and a consumer signature over the body, validates the type against the frozen plugin's vocabulary, and submits the frame through `Sessions.Deliver` to the clan's plugin sockets. The relay mints grants itself, as a notary: `internal/delivery/listeners/consent_listener.go` on `POST /v1/clans/{clanId}/claim` opens a correlation through `internal/identity/coordinators/consent_coordinator.go`, fans a `claim_consent_request` to the clan's plugin sockets, and when an owner or deputy owner confirms — rank checked by `internal/identity/policies/rank_policy.go` — signs a grant and returns it, holding the consumer's request open across the consent window and then forgetting. The design is fixed by the four positions in `clansocket.project/CLAUDE.md`: traffic runs both ways and both directions are relays, payloads are never persisted, delivery is best-effort end to end, and the two first-party surfaces are about access rather than data.
 <!-- /concern:overview -->
 
 <!-- concern:use -->
 
 ## When to use
 
-- Anything on the `plugin → clansocket → consumer` path: accepting a socket, gating a batch, resolving tenancy, throttling, fanning out.
-- Anything on the `consumer → clansocket → plugin` path: relaying a command the frozen plugin already accepts.
-- The persisted tier — accounts, keys, allowlists, grants, clan claims and the audit of grant changes.
+- Anything on the `plugin → clansocket → consumer` path: accepting a socket, gating a batch, folding tenancy, throttling, fanning out.
+- Anything on the `consumer → clansocket → plugin` path: relaying a command the frozen plugin already accepts, authorised by a signed grant.
+- Verifying a consumer's authority — a signed grant plus a possession proof — without any stored account or key.
 
 ## When NOT to use
 
-- A table for anything payload-shaped: an event log, a retry queue, a projection, a cache — each reopens a position the design forbids and needs a user decision first.
-- A per-member filter; consent and scope belong to the consumer.
+- A configuration database: the relay verifies signed grants and keeps no accounts, keys or grants of its own.
+- A table for anything payload-shaped: an event log, a retry queue, a projection, a cache.
+- A per-member filter; roster and scope belong to the consumer.
 - A command the plugin does not implement; that is a plugin release, never a relay addition.
 
 <!-- /concern:use -->
@@ -58,7 +59,7 @@ No public API surface.
 
 ## Configuration
 
-The listener is constructed with its freshness window, dedup window, throttle bucket size and refill, sockets-per-hash cap and read limit in `cmd/clansocket/main.go`; the address comes from the `CLANSOCKET_ADDR` environment variable. Every store is an in-memory map today; the Postgres persistence, the once-per-connection config read and the signing keypair the provider's `CLAUDE.md` describes are the design the relay is built toward.
+`cmd/clansocket/main.go` reads the listen address from `CLANSOCKET_ADDR` and the relay signing key from `CLANSOCKET_SIGNING_SEED`, a base64url ed25519 seed; a bad or missing seed fails the boot. The ingest listener carries its freshness, dedup, throttle and read-limit windows, and the subscribe listener its buffer, auth timeout and heartbeat intervals, both constructed in `main.go`. The relay keeps no configuration store — a consumer's authority travels in its signed grant.
 <!-- /concern:config -->
 
 <!-- concern:deps -->
@@ -72,9 +73,11 @@ A leaf — no runtime dependencies.
 
 ## AI context
 
-- Payloads touch no disk. A payload exists in memory for as long as it takes to forward; a subscriber that is not connected misses what arrived while it was gone, and that boundary is the design.
-- The fan-out to consumers is not wired yet — `main.go` forwards accepted batches to a discard sink — so a change on the consumer-facing side is building the sink, not modifying an existing one.
-- Every store is an in-memory map guarded by a mutex; Postgres via pgx is the design, and a config or identity claim that assumes a database is describing the target rather than the code.
+- Payloads touch no disk. A payload exists in memory for as long as it takes to forward; a subscriber that is not connected, or one behind on its channel, misses what arrived while it was gone, and that loss is counted rather than queued.
+- Auth is stateless — the relay keeps no accounts, keys or grants, only its signing key from an env seed. Upstream, the game proves identity: `socket_listener.go` reads `accountHash`, `clanName` and `clanRank` off the identity frame and folds the clan name into the tenant key. Downstream, a signed grant proves the consumer: `grant_policy.go` signs and verifies an ed25519 grant and a possession proof.
+- The subscribe edge on `GET /v1/clans/{clanId}/stream` runs a `{type:auth,grant}` then `{type:challenge,nonce}` then `{type:proof,signature}` handshake: it verifies the grant is genuine and for the path clan, then admits only a consumer that signs the nonce with the key its grant binds. A bad grant or proof returns `auth_fail`; a silent client closes 4001. Runtime `{type:subscribe}` / `{type:unsubscribe}` narrow the live filter, and a `{type:ping}` / `{type:pong}` heartbeat drops a dead connection.
+- The command edge on `POST /v1/clans/{clanId}/commands` verifies the grant, a fresh timestamp, and a consumer signature over the body, then validates the type against the frozen plugin's vocabulary and delivers through `Sessions.Deliver`. There is no interactive nonce over HTTP, so the request signature plus the timestamp skew window is the possession proof.
+- The claim notary mints grants: `internal/delivery/listeners/consent_listener.go` on `POST /v1/clans/{clanId}/claim` takes a consumer's public key, opens a correlation through `internal/identity/coordinators/consent_coordinator.go`, fans a numeric-id `claim_consent_request` to the clan's plugin sockets (409 if none is online), and long-polls until an owner or deputy owner confirms. `socket_listener.go` routes the upstream `claim_consent_response` to the coordinator, which checks the responder's live rank against `rank_policy.go` and the clan match, then signs a grant and hands it back on the held request. A `confirm` mints, a `reject` or a timeout does not.
 - `internal/` is a governed root of the provider's own taxonomy; a file there is named `<name>_<concern>.go` under its concern folder and is placed by `npx taxonomy placement`, run from the provider tree.
 - The command vocabulary is closed by the frozen plugin: read `ClanSocketConstants.java` and the `SocketCallback` dispatch in the plugin for the truth, never a document.
 
@@ -107,6 +110,6 @@ The software domains this package serves — declared in `_manifest.json` `domai
 experimental · 0 exports · 0 deps · 0 principles · 0 concepts
 <!-- /concern:metrics -->
 
-<!-- govlab.docs:footer changed="2026-09-18T11:43:15.435Z" -->
+<!-- govlab.docs:footer changed="2026-09-18T18:08:55.344Z" -->
 
-_Last generated: September, 18 2026 - 15:02 | Last changed: September, 18 2026 - 11:43_
+_Last generated: September, 18 2026 - 18:45 | Last changed: September, 18 2026 - 18:08_

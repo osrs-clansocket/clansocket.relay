@@ -3,7 +3,7 @@ package counters
 import (
 	"sync"
 
-	"github.com/osrs-clansocket/clansocket-go-app/internal/ingest/guards"
+	"clansocket-go-app/internal/ingest/guards"
 )
 
 type Batch struct {

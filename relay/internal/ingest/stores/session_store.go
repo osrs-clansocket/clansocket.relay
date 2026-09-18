@@ -4,20 +4,37 @@ import (
 	"sync"
 	"time"
 
-	"github.com/osrs-clansocket/clansocket-go-app/internal/ingest/caches"
-	"github.com/osrs-clansocket/clansocket-go-app/internal/ingest/throttling"
-	"github.com/osrs-clansocket/clansocket-go-app/internal/ingest/types"
+	"clansocket-go-app/internal/ingest/caches"
+	"clansocket-go-app/internal/ingest/throttling"
+	"clansocket-go-app/internal/ingest/types"
 )
 
 type Session struct {
 	ID            string
 	Authenticated bool
-	ClanID        string
-	ClanVerified  bool
+	Welcomed      bool
 	Identity      types.Identity
 	Bucket        *throttling.Bucket
 	Dedup         *caches.Dedup
+	Out           chan types.Frame
 	OpenedAt      time.Time
+
+	mu           sync.RWMutex
+	clanID       string
+	clanVerified bool
+}
+
+func (s *Session) SetClan(id string, verified bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.clanID = id
+	s.clanVerified = verified
+}
+
+func (s *Session) Clan() (string, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.clanID, s.clanVerified
 }
 
 type Sessions struct {
@@ -60,9 +77,30 @@ func (s *Sessions) ForClan(clanID string) []*Session {
 
 	var out []*Session
 	for _, sess := range s.byID {
-		if sess.ClanID == clanID {
+		if id, _ := sess.Clan(); id == clanID {
 			out = append(out, sess)
 		}
 	}
 	return out
+}
+
+func (s *Sessions) Deliver(clanID string, f types.Frame) int {
+	s.mu.RLock()
+	targets := make([]*Session, 0)
+	for _, sess := range s.byID {
+		if id, _ := sess.Clan(); id == clanID && sess.Out != nil {
+			targets = append(targets, sess)
+		}
+	}
+	s.mu.RUnlock()
+
+	sent := 0
+	for _, sess := range targets {
+		select {
+		case sess.Out <- f:
+			sent++
+		default:
+		}
+	}
+	return sent
 }

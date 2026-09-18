@@ -1,0 +1,154 @@
+package registries
+
+import (
+	"testing"
+
+	"clansocket-go-app/internal/ingest/types"
+)
+
+func tagged(clanID, eventType string) types.Tagged {
+	return types.Tagged{ClanID: clanID, EventType: eventType, ReceivedAt: 1}
+}
+
+func TestForwardReachesOnlyTheTaggedClan(t *testing.T) {
+	subs := NewSubscribers()
+	a := NewSubscription("a", "clan-1", nil, 4)
+	b := NewSubscription("b", "clan-2", nil, 4)
+	subs.Subscribe(a)
+	subs.Subscribe(b)
+
+	subs.Forward(tagged("clan-1", "loot"))
+
+	if len(a.Out) != 1 {
+		t.Fatalf("the clan's own subscriber received %d, want 1", len(a.Out))
+	}
+	if len(b.Out) != 0 {
+		t.Fatalf("a subscriber on another clan received %d, want 0", len(b.Out))
+	}
+}
+
+func TestForwardHonoursGrantedStreams(t *testing.T) {
+	subs := NewSubscribers()
+	narrow := NewSubscription("narrow", "clan-1", []string{"xp"}, 4)
+	subs.Subscribe(narrow)
+
+	subs.Forward(tagged("clan-1", "loot"))
+	if len(narrow.Out) != 0 {
+		t.Fatalf("a stream the subscriber was not granted was delivered")
+	}
+
+	subs.Forward(tagged("clan-1", "xp"))
+	if len(narrow.Out) != 1 {
+		t.Fatalf("a granted stream was not delivered")
+	}
+}
+
+func TestEmptyStreamSetGrantsEveryStream(t *testing.T) {
+	subs := NewSubscribers()
+	all := NewSubscription("all", "clan-1", nil, 8)
+	subs.Subscribe(all)
+
+	for _, stream := range []string{"loot", "xp", "clan_chat", "anything"} {
+		subs.Forward(tagged("clan-1", stream))
+	}
+	if len(all.Out) != 4 {
+		t.Fatalf("an empty stream set delivered %d of 4 streams", len(all.Out))
+	}
+}
+
+func TestFullSubscriberDropsRatherThanBlocks(t *testing.T) {
+	subs := NewSubscribers()
+	slow := NewSubscription("slow", "clan-1", nil, 1)
+	subs.Subscribe(slow)
+
+	for i := 0; i < 3; i++ {
+		subs.Forward(tagged("clan-1", "loot"))
+	}
+
+	if len(slow.Out) != 1 {
+		t.Fatalf("the bounded channel holds %d, want its capacity of 1", len(slow.Out))
+	}
+	if subs.Dropped() != 2 {
+		t.Fatalf("dropped %d payloads, want 2", subs.Dropped())
+	}
+}
+
+func TestOneSlowSubscriberDoesNotStarveAnother(t *testing.T) {
+	subs := NewSubscribers()
+	slow := NewSubscription("slow", "clan-1", nil, 0)
+	fast := NewSubscription("fast", "clan-1", nil, 4)
+	subs.Subscribe(slow)
+	subs.Subscribe(fast)
+
+	subs.Forward(tagged("clan-1", "loot"))
+
+	if len(fast.Out) != 1 {
+		t.Fatalf("a live subscriber missed a payload a full peer dropped")
+	}
+	if subs.Dropped() != 1 {
+		t.Fatalf("the full subscriber's drop was not counted: %d", subs.Dropped())
+	}
+}
+
+func TestRuntimeSubscribeNarrowsThenUnsubscribeReopens(t *testing.T) {
+	subs := NewSubscribers()
+	sub := NewSubscription("a", "clan-1", nil, 8)
+	subs.Subscribe(sub)
+
+	sub.Subscribe([]string{"loot"})
+	subs.Forward(tagged("clan-1", "loot"))
+	subs.Forward(tagged("clan-1", "xp"))
+	if len(sub.Out) != 1 {
+		t.Fatalf("the runtime filter delivered %d, want 1 (loot only)", len(sub.Out))
+	}
+
+	sub.Unsubscribe([]string{"loot"})
+	subs.Forward(tagged("clan-1", "xp"))
+	if len(sub.Out) != 2 {
+		t.Fatalf("clearing the only filtered event did not reopen delivery: %d", len(sub.Out))
+	}
+}
+
+func TestRuntimeSubscribeCannotWidenBeyondTheGrant(t *testing.T) {
+	subs := NewSubscribers()
+	sub := NewSubscription("a", "clan-1", []string{"xp"}, 8)
+	subs.Subscribe(sub)
+
+	sub.Subscribe([]string{"loot", "xp"})
+
+	subs.Forward(tagged("clan-1", "loot"))
+	if len(sub.Out) != 0 {
+		t.Fatal("a runtime subscribe widened past the granted streams")
+	}
+	subs.Forward(tagged("clan-1", "xp"))
+	if len(sub.Out) != 1 {
+		t.Fatal("a granted and filtered stream was not delivered")
+	}
+}
+
+func TestUnsubscribeStopsDelivery(t *testing.T) {
+	subs := NewSubscribers()
+	a := NewSubscription("a", "clan-1", nil, 4)
+	subs.Subscribe(a)
+
+	subs.Unsubscribe("clan-1", "a")
+	subs.Forward(tagged("clan-1", "loot"))
+
+	if len(a.Out) != 0 {
+		t.Fatalf("a payload reached an unsubscribed connection")
+	}
+	if subs.Count() != 0 {
+		t.Fatalf("the table still holds %d subscriptions after unsubscribe", subs.Count())
+	}
+}
+
+func TestCountSpansEveryClan(t *testing.T) {
+	subs := NewSubscribers()
+	subs.Subscribe(NewSubscription("a", "clan-1", nil, 1))
+	subs.Subscribe(NewSubscription("b", "clan-1", nil, 1))
+	subs.Subscribe(NewSubscription("c", "clan-2", nil, 1))
+
+	if subs.Count() != 3 {
+		t.Fatalf("count across clans is %d, want 3", subs.Count())
+	}
+}

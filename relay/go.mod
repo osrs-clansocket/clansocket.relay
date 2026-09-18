@@ -1,4 +1,4 @@
-module github.com/osrs-clansocket/clansocket-go-app
+module clansocket-go-app
 
 go 1.25
 

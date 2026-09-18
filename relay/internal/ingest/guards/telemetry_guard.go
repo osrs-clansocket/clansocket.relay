@@ -3,7 +3,7 @@ package guards
 import (
 	"time"
 
-	"github.com/osrs-clansocket/clansocket-go-app/internal/ingest/types"
+	"clansocket-go-app/internal/ingest/types"
 )
 
 type Reason string

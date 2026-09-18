@@ -22,6 +22,18 @@ const (
 const (
 	TypeRSNVerifyResponse = "rsn_verify_response"
 	TypeClaimResponse     = "claim_consent_response"
+	TypeIdentity          = "identity"
+	TypeLoginState        = "login_state"
+)
+
+const (
+	StateLoggedIn    = "LOGGED_IN"
+	StateLoginScreen = "LOGIN_SCREEN"
+)
+
+const (
+	ActionConfirm = "confirm"
+	ActionReject  = "reject"
 )
 
 const (
@@ -34,6 +46,9 @@ const (
 	FieldRequestedClan  = "requestedClanName"
 	FieldExpiresAt      = "expiresAt"
 	FieldMessage        = "message"
+	FieldRSN            = "rsn"
+	FieldAccountHash    = "accountHash"
+	FieldState          = "state"
 )
 
 var ConsumerCommands = map[string]bool{

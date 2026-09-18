@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/osrs-clansocket/clansocket-go-app/internal/ingest/types"
+	"clansocket-go-app/internal/ingest/types"
 )
 
 func admitted(observedAgo time.Duration, now time.Time) Session {

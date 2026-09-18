@@ -8,10 +8,13 @@ import (
 	"os"
 	"time"
 
-	"github.com/osrs-clansocket/clansocket-go-app/internal/ingest/counters"
-	"github.com/osrs-clansocket/clansocket-go-app/internal/ingest/listeners"
-	"github.com/osrs-clansocket/clansocket-go-app/internal/ingest/stores"
-	"github.com/osrs-clansocket/clansocket-go-app/internal/ingest/types"
+	deliverylisteners "clansocket-go-app/internal/delivery/listeners"
+	"clansocket-go-app/internal/delivery/registries"
+	"clansocket-go-app/internal/identity/coordinators"
+	"clansocket-go-app/internal/identity/policies"
+	"clansocket-go-app/internal/ingest/counters"
+	"clansocket-go-app/internal/ingest/listeners"
+	"clansocket-go-app/internal/ingest/stores"
 )
 
 func main() {
@@ -23,21 +26,48 @@ func main() {
 		os.Exit(1)
 	}
 
+	seed, err := requireEnv("CLANSOCKET_SIGNING_SEED")
+	if err != nil {
+		log.Error("boot failed", "err", err)
+		os.Exit(1)
+	}
+	authority, err := policies.GrantAuthorityFromSeed(seed)
+	if err != nil {
+		log.Error("boot failed", "err", err)
+		os.Exit(1)
+	}
+
 	tally := counters.NewBatch()
 	sessions := stores.NewSessions()
+	subscribers := registries.NewSubscribers()
+	notary := coordinators.NewNotary(authority, 30*24*time.Hour)
 
-	listener := listeners.New(listeners.Config{
+	ingest := listeners.New(listeners.Config{
 		Freshness:      10 * time.Minute,
 		DedupWindow:    2 * time.Minute,
 		BucketSize:     120,
 		BucketRefill:   20,
 		SocketsPerHash: 2,
 		ReadLimit:      1 << 20,
-	}, sessions, discardSink{}, tally)
+	}, sessions, subscribers, tally, notary)
+
+	subscribe := deliverylisteners.New(deliverylisteners.Config{
+		Buffer:       256,
+		ReadLimit:    1 << 16,
+		AuthTimeout:  5 * time.Second,
+		PingInterval: 30 * time.Second,
+		PongTimeout:  90 * time.Second,
+	}, authority, subscribers)
+
+	commands := deliverylisteners.NewCommands(authority, sessions)
+	claim := deliverylisteners.NewClaimRequests(deliverylisteners.ClaimConfig{Wait: 60 * time.Second}, notary, sessions)
 
 	mux := http.NewServeMux()
-	mux.Handle("/data", listener)
-	mux.HandleFunc("/metrics", metricsHandler(tally, sessions))
+	mux.Handle("/data", ingest)
+	mux.Handle("GET /v1/clans/{clanId}/stream", subscribe)
+	mux.Handle("POST /v1/clans/{clanId}/commands", commands)
+	mux.Handle("POST /v1/clans/{clanId}/claim", claim)
+	mux.HandleFunc("/metrics", metricsHandler(tally, sessions, subscribers))
 
 	srv := &http.Server{
 		Addr:              addr,
@@ -60,20 +90,18 @@ func requireEnv(name string) (string, error) {
 	return v, nil
 }
 
-type discardSink struct{}
-
-func (discardSink) Forward(types.Tagged) {}
-
-func metricsHandler(tally *counters.Batch, sessions *stores.Sessions) http.HandlerFunc {
+func metricsHandler(tally *counters.Batch, sessions *stores.Sessions, subscribers *registries.Subscribers) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		snap := tally.Read()
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"sockets":    sessions.Count(),
-			"accepted":   snap.Accepted,
-			"refused":    snap.Refused,
-			"duplicates": snap.Duplicates,
-			"throttled":  snap.Throttled,
+			"sockets":     sessions.Count(),
+			"subscribers": subscribers.Count(),
+			"accepted":    snap.Accepted,
+			"refused":     snap.Refused,
+			"duplicates":  snap.Duplicates,
+			"throttled":   snap.Throttled,
+			"dropped":     subscribers.Dropped(),
 		})
 	}
 }
