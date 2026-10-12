@@ -13,6 +13,7 @@
         "plugin-wire": "go run ./cmd/pluginwire",
         "plugin-wire:check": "go run ./cmd/pluginwire -check",
         "contract": "go run ./cmd/contractgen",
+        "brand": "go run ./cmd/brandgen",
         "verify": "npm run web && go build ./... && go vet ./... && go test ./... && go run ./cmd/pluginwire -check"
     }
 }
