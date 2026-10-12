@@ -3,10 +3,14 @@
     "summary": "The provider relay the vision names: a from-scratch Go service that authenticates plugin telemetry, resolves which clan it belongs to and fans it out live to every authorised consumer, carrying commands back the other way. It transforms nothing, persists no payload, and keeps no configuration database — the game proves the plugin's identity, a signed grant proves the consumer's, and the relay holds only its signing key.",
     "maturity": "experimental",
     "domains": [
-        { "meta": "networking", "sub": "websockets" },
-        { "meta": "networking", "sub": "transport" },
-        { "meta": "security", "sub": "authentication" },
-        { "meta": "security", "sub": "rate-limiting" }
+        {"meta": "networking",
+            "sub": "websockets"},
+        {"meta": "networking",
+            "sub": "transport"},
+        {"meta": "security",
+            "sub": "authentication"},
+        {"meta": "security",
+            "sub": "rate-limiting"}
     ],
     "capabilities": [
         "plugin-ingest-gate",
@@ -23,17 +27,21 @@
         "plugin-command-delivery",
         "grant-authorized-command",
         "clan-claim-notary",
-        "rsn-verify-notary"
+        "rsn-verify-notary",
+        "grant-revocation",
+        "account-addressed-command",
+        "clanless-rsn-verify"
     ],
     "overlaps": [],
     "incompatibleWith": [],
     "supersedes": [],
-    "visibility": { "private": true, "hidden": false },
+    "visibility": {"private": true,
+        "hidden": false},
     "ecosystem": "go",
     "deliverAs": "source",
     "entries": ["cmd/clansocket/main.go"],
     "docs": {
-        "overview": "`cmd/clansocket/` is the one binary: it loads the relay signing key from an env seed, builds the batch counters, the plugin session store and the subscriber registry, mounts the plugin socket listener on `/data`, the consumer subscribe listener on `GET /v1/clans/{clanId}/stream` and the command endpoint on `POST /v1/clans/{clanId}/commands`, and serves a `/metrics` snapshot carrying socket, subscriber, accepted, refused, duplicate, throttled and dropped counts. `internal/ingest/` is the plugin-facing side — the socket accept, the telemetry guard a batch must pass, tenancy folded from the identity frame's clan name, per-socket throttling, the dedup cache, the batch counters and the session store — laid out as concern folders (`caches`, `constants`, `counters`, `factories`, `guards`, `listeners`, `stores`, `throttling`, `types`) under the one governed root the provider's `taxonomy.config.mjs` declares. `internal/ingest/listeners/socket_listener.go` runs the plugin identity handshake: it pulls identity and login-state events off a batch ahead of the gate, folds the in-game clan name into the tenant key with `types.FoldClan`, marks the session authenticated and acquires its socket-cap slot once, and sends `welcome` then `identity_ok` so the gate admits the session's telemetry. `internal/delivery/` is the consumer-facing fan-out: `internal/delivery/registries/subscriber_registry.go` holds the subscriber table indexed by clan and routes each tagged payload only to the subscriptions scoped to that clan whose runtime filter admits its event type, dropping on a full channel rather than queuing, so one slow subscriber never blocks another and no payload is persisted. Auth is stateless: the relay keeps no accounts, keys or grants. `internal/identity/policies/grant_policy.go` is the grant authority — it signs a canonical grant (folded clan name, the consumer's ed25519 public key, issued and expiry) with the relay key, verifies one, and checks a consumer's possession proof. On the subscribe edge `internal/delivery/listeners/subscriber_listener.go` reads a first `{type:auth,grant}` frame, verifies the grant is genuine and for the path clan, issues a nonce, and admits the connection only when the consumer signs that nonce with the key its grant binds; a bad grant or proof gets `{type:auth_fail,reason}`, a silent client closes with 4001, and `auth_ok` registers one subscription that pushes `{type:event}` frames and narrows on a runtime `{type:subscribe}`. The command direction verifies the same grant plus a request signature: `internal/delivery/listeners/command_listener.go` on `POST /v1/clans/{clanId}/commands` checks the grant, a fresh timestamp and a consumer signature over the body, validates the type against the frozen plugin's vocabulary, and submits the frame through `Sessions.Deliver` to the clan's plugin sockets. The relay mints grants itself, as a notary: `internal/delivery/listeners/consent_listener.go` on `POST /v1/clans/{clanId}/claim` opens a correlation through `internal/identity/coordinators/consent_coordinator.go`, fans a `claim_consent_request` to the clan's plugin sockets, and when an owner or deputy owner confirms — rank checked by `internal/identity/policies/rank_policy.go` — signs a grant and returns it, holding the consumer's request open across the consent window and then forgetting. The rsn-verify edge runs the same shape without minting a grant: `internal/delivery/listeners/rsn_listener.go` on `POST /v1/clans/{clanId}/verify` opens a correlation through `internal/identity/coordinators/rsn_coordinator.go`, fans an `rsn_verify_request` to the clan's plugin sockets, and when the in-game holder of the requested name confirms, correlates the responding socket's authenticated identity back to the caller as the `(rsn, accountHash)` proof. The design is fixed by the four positions in `clansocket.project/CLAUDE.md`: traffic runs both ways and both directions are relays, payloads are never persisted, delivery is best-effort end to end, and the two first-party surfaces are about access rather than data.",
+        "overview": "`cmd/clansocket/` is the one binary: it loads the relay signing key from an env seed, builds the batch counters, the plugin session store and the subscriber registry, mounts the plugin socket listener on `/data`, the consumer subscribe listener on `GET /v1/clans/{clanId}/stream` and the command endpoint on `POST /v1/clans/{clanId}/commands`, and serves a `/metrics` snapshot carrying socket, subscriber, accepted, refused, duplicate, throttled and dropped counts. `internal/ingest/` is the plugin-facing side — the socket accept, the telemetry guard a batch must pass, tenancy folded from the identity frame's clan name, per-socket throttling, the dedup cache, the batch counters and the session store — laid out as concern folders (`caches`, `constants`, `counters`, `factories`, `guards`, `listeners`, `stores`, `throttling`, `types`) under the one governed root the provider's `taxonomy.config.mjs` declares. `internal/ingest/listeners/socket_listener.go` holds the plugin connection: a per-IP upgrade limit, a 30 second identity timeout, a ping heartbeat, and the reader and writer loops. `internal/ingest/listeners/batch_listener.go` handles the frozen plugin's own frames: `hello` is answered with a flat `welcome` carrying the session id, a `batch` is read with its sequence checked, identity first, and each event charged against the session's token bucket. The identity event folds the in-game clan name into the tenant key with `types.FoldClan`, marks the session authenticated, and is answered with `identity_ok`. `internal/delivery/` is the consumer-facing fan-out: `internal/delivery/registries/subscriber_registry.go` holds the subscriber table indexed by clan and routes each tagged payload only to the subscriptions scoped to that clan whose runtime filter admits its event type, dropping on a full channel rather than queuing, so one slow subscriber never blocks another and no payload is persisted. Auth is stateless: the relay keeps no accounts, keys or grants. `internal/identity/policies/grant_policy.go` is the grant authority — it signs a canonical grant (folded clan name, the consumer's ed25519 public key, issued and expiry) with the relay key, verifies one, and checks a consumer's possession proof. On the subscribe edge `internal/delivery/listeners/subscriber_listener.go` reads a first `{type:auth,grant}` frame, verifies the grant is genuine and for the path clan, issues a nonce, and admits the connection only when the consumer signs that nonce with the key its grant binds; a bad grant or proof gets `{type:auth_fail,reason}`, a silent client closes with 4001, and `auth_ok` registers one subscription that pushes `{type:event}` frames and narrows on a runtime `{type:subscribe}`. The command direction verifies the same grant plus a request signature: `internal/delivery/listeners/command_listener.go` on `POST /v1/clans/{clanId}/commands` checks the grant, a fresh timestamp and a consumer signature over the body, validates the type against the frozen plugin's vocabulary, and submits the frame through `Sessions.Deliver` to the clan's plugin sockets. The relay mints grants itself, as a notary: `internal/delivery/listeners/consent_listener.go` on `POST /v1/clans/{clanId}/claim` opens a correlation through `internal/identity/coordinators/consent_coordinator.go`, fans a `claim_consent_request` to the clan's plugin sockets, and when an owner or deputy owner confirms — rank checked by `internal/identity/policies/rank_policy.go` — signs a grant and returns it, holding the consumer's request open across the consent window and then forgetting. The rsn-verify edge runs the same shape without minting a grant: `internal/delivery/listeners/rsn_listener.go` on `POST /v1/clans/{clanId}/verify` opens a correlation through `internal/identity/coordinators/rsn_coordinator.go`, fans an `rsn_verify_request` to the clan's plugin sockets, and when the in-game holder of the requested name confirms, correlates the responding socket's authenticated identity back to the caller as the `(rsn, accountHash)` proof. The design is fixed by the four positions in `clansocket.project/CLAUDE.md`: traffic runs both ways and both directions are relays, payloads are never persisted, delivery is best-effort end to end, and the two first-party surfaces are about access rather than data.",
         "whenToUse": [
             "Anything on the `plugin → clansocket → consumer` path: accepting a socket, gating a batch, folding tenancy, throttling, fanning out.",
             "Anything on the `consumer → clansocket → plugin` path: relaying a command the frozen plugin already accepts, authorised by a signed grant.",
@@ -71,11 +79,19 @@
         "apiNotes": [
             {
                 "name": "cmd/clansocket/main.go",
-                "note": "the single entry point; loads the relay signing key from an env seed, builds the counters, session store and subscriber registry, and mounts the plugin socket listener on `/data`, the consumer subscribe listener on `GET /v1/clans/{clanId}/stream`, the command endpoint on `POST /v1/clans/{clanId}/commands`, the claim endpoint on `POST /v1/clans/{clanId}/claim`, the rsn-verify endpoint on `POST /v1/clans/{clanId}/verify`, and `/metrics`."
+                "note": "the single entry point; loads the relay signing key from an env seed, builds the counters, session store and subscriber registry, and mounts the plugin socket listener on `/data`, the consumer subscribe listener on `GET /v1/clans/{clanId}/stream`, the command endpoint on `POST /v1/clans/{clanId}/commands`, the revoke endpoint on `POST /v1/clans/{clanId}/revoke`, the claim endpoint on `POST /v1/clans/{clanId}/claim`, the rsn-verify endpoints on `POST /v1/clans/{clanId}/verify` and `POST /v1/verify`, and `/metrics`, which also counts the revoked grants held in memory."
             },
             {
                 "name": "cmd/contractgen/main.go",
                 "note": "the wire-contract generator: renders `contract/wire-contract.generated.md` — the field-level reference of every endpoint, frame, consumer command and struct — from the `constants` vocabulary and reflection over the `types` structs. Its tests fail the build on three kinds of drift: a stale generated file, a consumer command missing from the contract, and a command whose factory output diverges from the documented fields. Regenerate with `go run ./cmd/contractgen`."
+            },
+            {
+                "name": "cmd/pluginwire/main.go",
+                "note": "the plugin wire generator: reads the frozen plugin's Java source from its live GitHub repository, or from a local checkout with `-source dir:<path>`, and writes `contract/plugin-wire.generated.json` with every frame the plugin sends, every batch event and its fields, every frame the plugin reads, the field names it knows, and its protocol version. `-check` fails when the source has drifted from the committed file. The relay's tests read that file: every frame the relay writes must be one the plugin reads, with fields it knows, and every frame and event the plugin sends is driven through a real socket."
+            },
+            {
+                "name": "internal/ingest/listeners/batch_listener.go",
+                "note": "the plugin frame handling: `hello` with its protocol check, `batch` with its sequence check (a restart at 1 is accepted), identity with its account-change refusal, login state, the telemetry gate and its answers (an error before identity or while logged out, `reidentify` on a stale identity, and a close after repeats), snapshot dedup on `hash`, the consent replies, and `clan_config_request`. Identity and login state reach the clan's stream with every other event."
             },
             {
                 "name": "internal/identity/policies/grant_policy.go",
@@ -87,15 +103,23 @@
             },
             {
                 "name": "internal/delivery/listeners/command_listener.go",
-                "note": "the command endpoint on `POST /v1/clans/{clanId}/commands`: verifies the grant is for the path clan, a fresh timestamp within the skew window, and the consumer's signature over the request body, validates the type against the frozen plugin's consumer-command set, and delivers through `Sessions.Deliver`."
+                "note": "the command endpoint on `POST /v1/clans/{clanId}/commands`: verifies the grant is for the path clan, a fresh timestamp within the skew window, and the consumer's signature over the request body, validates the type against the frozen plugin's consumer-command set, and delivers through `Sessions.Deliver`. A body with an `accountHash` reaches that member's sockets in the granted clan alone, through `Sessions.DeliverToAccount`. A revoked grant gets 401. The signed-request check is `readSignedGrantRequest`, which the revoke endpoint shares."
+            },
+            {
+                "name": "internal/delivery/listeners/grant_listener.go",
+                "note": "the revoke endpoint on `POST /v1/clans/{clanId}/revoke`: checks the grant and the request signature the same way a command does, records the grant in the in-memory denylist until its own expiry, and ends every stream that grant opened. It answers `{data:{revoked,closed}}`."
+            },
+            {
+                "name": "internal/identity/stores/grant_store.go",
+                "note": "the in-memory denylist of revoked grants, keyed by `policies.GrantID`, the sha256 of the token. An entry drops out at its grant's expiry, and a restart forgets every entry. The subscribe and command edges refuse a grant it holds."
             },
             {
                 "name": "internal/delivery/listeners/consent_listener.go",
-                "note": "the claim endpoint on `POST /v1/clans/{clanId}/claim`: opens a claim with the notary for the path clan and the body's consumer key, fans a `claim_consent_request` carrying the requesting name and the claiming owner's rsn the frozen plugin's banner shows, to the clan's plugin sockets (409 if none is online), then long-polls until the notary returns a signed grant or the consent window elapses (504). Rate-limited per clan through a shared `KeyedLimiter`, so a consent-prompt flood to a clan returns 429."
+                "note": "the claim endpoint on `POST /v1/clans/{clanId}/claim`: opens a claim with the notary for the path clan and the body's consumer key, fans a `claim_consent_request` carrying the requesting name and the claiming owner's rsn the frozen plugin's banner shows, to the clan's plugin sockets (409 if none is online), then long-polls until the notary returns a signed grant or the consent window elapses (504). The answer is `{data:{grant,confirmedBy:{rsn,clanRank},clanProof}}`, naming the player who confirmed and carrying the roster the plugin sent with the confirm. Rate-limited per clan through a shared `KeyedLimiter`, so a consent-prompt flood to a clan returns 429."
             },
             {
                 "name": "internal/delivery/listeners/rsn_listener.go",
-                "note": "the rsn-verify endpoint on `POST /v1/clans/{clanId}/verify`: opens a correlation with the verifier for the path clan and the body's `requestedRsn`, fans an `rsn_verify_request` carrying the requesting name the banner shows, to the clan's plugin sockets (409 if none is online), then long-polls until the holder confirms — returning `{data:{rsn,accountHash}}` — or the window elapses (504). Shares the claim endpoint's per-clan rate limiter, so a prompt flood returns 429."
+                "note": "the rsn-verify endpoint on `POST /v1/clans/{clanId}/verify`: opens a correlation with the verifier for the path clan and the body's `requestedRsn`, fans an `rsn_verify_request` carrying the requesting name the banner shows, to the clan's plugin sockets (409 if none is online), then long-polls until the holder confirms — returning `{data:{rsn,accountHash}}` — or the window elapses (504). Shares the claim endpoint's per-clan rate limiter, so a prompt flood returns 429. `NewClanlessVerifyRequests` serves `POST /v1/verify`, which has no clan in the path: it prompts the socket whose player holds the requested name, in any clan or none, and rate-limits per name."
             },
             {
                 "name": "internal/ingest",
@@ -107,19 +131,19 @@
             },
             {
                 "name": "internal/ingest/factories/command_factory.go",
-                "note": "builds each consumer command (broadcast, clan_reminder, the rsn-verify and claim-consent requests and cancels, clan_config request and push) as a wire-correct `Frame` keyed by the plugin's own field constants. The requesting name and requested rsn — consumer free text the frozen plugin renders into an HTML consent banner — are neutralized of markup and control characters at this choke point before any frame leaves."
+                "note": "builds every relay-to-plugin frame (welcome, identity_ok, reidentify, error, broadcast, clan_reminder, clan_config_push, the rsn-verify and claim-consent requests and cancels) as a flat `Frame` keyed by the plugin's own field constants, and `ConsumerCommand` builds a consumer's broadcast, clan_reminder or clan_config_push from the fields `constants.ConsumerCommands` declares, refusing a missing one. The requesting name and requested rsn — consumer free text the frozen plugin renders into an HTML consent banner — are neutralized of markup and control characters at this choke point before any frame leaves."
             },
             {
                 "name": "internal/ingest/stores/session_store.go",
-                "note": "the in-memory plugin sessions; a session's clan is set and read through a mutexed `SetClan`/`Clan` pair so the read loop that resolves identity and the goroutines that route commands never race, and `Deliver` sends a command frame to every session of a clan through its outbound channel, dropping on a full buffer."
+                "note": "the in-memory plugin sessions; a session's clan is set and read through a mutexed `SetClan`/`Clan` pair so the read loop that resolves identity and the goroutines that route commands never race, and `Deliver` sends a command frame to every session of a clan through its outbound channel, dropping on a full buffer. The account hash and the folded rsn sit behind the same mutex through `SetAccount`/`Account`, and `DeliverToAccount` and `DeliverToRSN` address one member's sockets."
             },
             {
                 "name": "internal/ingest/listeners/socket_listener.go",
-                "note": "the socket accept and read loop; splits a batch's identity and login-state control events from telemetry, folds the clan name and runs the identity handshake (welcome / identity_ok, socket-cap acquire) before the gate, then gates and forwards the remaining telemetry, and drains the session's outbound channel to the socket; a standalone `claim_consent_response` frame routes to the claim notary with the responder's clan and rank, and an `rsn_verify_response` frame routes to the rsn verifier with the responder's clan and authenticated identity."
+                "note": "the plugin connection: refuses an upgrade past the per-IP limit (reading `X-Forwarded-For` only when `CLANSOCKET_BEHIND_PROXY=1`), closes a socket that sends no identity inside the timeout, pings on an interval and closes on a missed pong, reads each frame into `batch_listener.go`, and drains the session's outbound channel to the socket as flat frames."
             },
             {
                 "name": "internal/identity/coordinators/consent_coordinator.go",
-                "note": "the claim notary: `Open` registers a pending claim (folded clan, consumer key) and returns a result channel; `Complete` matches an upstream response by numeric id, checks the responder's clan and owner-or-deputy rank, signs a grant with the authority and delivers it on the channel; `Cancel` drops an abandoned claim. It holds only in-flight claims, nothing durable."
+                "note": "the claim notary: `Open` registers a pending claim (folded clan, consumer key) and returns a result channel; `Complete` matches an upstream response by numeric id, checks the responder's clan and owner-or-deputy rank, signs a grant with the authority and delivers it on the channel with the confirming player's rsn, rank and roster; `Cancel` drops an abandoned claim. It holds only in-flight claims, nothing durable."
             },
             {
                 "name": "internal/identity/coordinators/rsn_coordinator.go",
@@ -127,7 +151,7 @@
             },
             {
                 "name": "internal/identity",
-                "note": "stateless auth: `internal/identity/policies/grant_policy.go` is the grant authority (sign, verify, possession), `internal/identity/policies/rank_policy.go` the owner and deputy eligibility the notary enforces, `internal/identity/coordinators/consent_coordinator.go` the claim notary that opens a claim and mints a grant on consent, and `internal/identity/coordinators/rsn_coordinator.go` the rsn-verify notary that proves name ownership without a grant. The relay keeps no accounts, keys or grants."
+                "note": "stateless auth: `internal/identity/policies/grant_policy.go` is the grant authority (sign, verify, possession), `internal/identity/policies/rank_policy.go` the owner and deputy eligibility the notary enforces, `internal/identity/coordinators/consent_coordinator.go` the claim notary that opens a claim and mints a grant on consent, `internal/identity/coordinators/rsn_coordinator.go` the rsn-verify notary that proves name ownership without a grant, and `internal/identity/stores/grant_store.go` the in-memory denylist of revoked grants. The relay keeps no accounts, keys or grants on disk."
             }
         ]
     }

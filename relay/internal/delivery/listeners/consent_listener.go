@@ -50,7 +50,7 @@ func (c *ClaimRequests) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	key, err := base64.RawURLEncoding.DecodeString(body.ConsumerKey)
+	key, err := base64.RawURLEncoding.Strict().DecodeString(body.ConsumerKey)
 	if err != nil || len(key) != ed25519.PublicKeySize {
 		w.WriteHeader(http.StatusBadRequest)
 		return
@@ -65,13 +65,33 @@ func (c *ClaimRequests) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	select {
-	case grant := <-result:
+	case claimed := <-result:
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{constants.FieldGrant: grant}})
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": claimAnswer(claimed)})
 	case <-time.After(c.cfg.Wait):
-		c.notary.Cancel(id)
+		c.withdraw(clan, id)
 		w.WriteHeader(http.StatusGatewayTimeout)
 	case <-r.Context().Done():
-		c.notary.Cancel(id)
+		c.withdraw(clan, id)
+	}
+}
+
+func (c *ClaimRequests) withdraw(clan string, id int64) {
+	c.notary.Cancel(id)
+	c.sessions.Deliver(clan, factories.ClaimConsentCancelled(id))
+}
+
+func claimAnswer(claimed coordinators.ClaimResult) map[string]any {
+	proof := claimed.Confirmer.ClanProof
+	if len(proof) == 0 {
+		proof = json.RawMessage("null")
+	}
+	return map[string]any{
+		constants.FieldGrant: claimed.Grant,
+		constants.FieldConfirmedBy: map[string]any{
+			constants.FieldRSN:      claimed.Confirmer.RSN,
+			constants.FieldClanRank: claimed.Confirmer.ClanRank,
+		},
+		constants.FieldClanProof: proof,
 	}
 }

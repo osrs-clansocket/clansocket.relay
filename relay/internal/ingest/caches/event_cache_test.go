@@ -1,54 +1,31 @@
 package caches
 
-import (
-	"testing"
-	"time"
-)
+import "testing"
 
-func TestRepeatInsideWindowIsDropped(t *testing.T) {
-	now := time.Now()
-	d := NewDedup(time.Minute, now)
-
-	if !d.Fresh("a", now) {
-		t.Fatal("first sighting reported as duplicate")
+func TestSnapshotRepeatIsDropped(t *testing.T) {
+	snapshots := NewSnapshots()
+	if !snapshots.Changed("stats:", "h-1") {
+		t.Fatal("the first snapshot was dropped")
 	}
-	if d.Fresh("a", now.Add(time.Second)) {
-		t.Fatal("repeat inside the window was admitted")
+	if snapshots.Changed("stats:", "h-1") {
+		t.Fatal("a repeated snapshot hash was forwarded")
+	}
+	if !snapshots.Changed("stats:", "h-2") {
+		t.Fatal("a changed snapshot was dropped")
 	}
 }
 
-func TestRepeatOutsideWindowIsAdmitted(t *testing.T) {
-	now := time.Now()
-	d := NewDedup(time.Minute, now)
-
-	d.Fresh("a", now)
-	if !d.Fresh("a", now.Add(2*time.Minute)) {
-		t.Fatal("repeat outside the window was dropped")
+func TestSnapshotKeysAreSeparate(t *testing.T) {
+	snapshots := NewSnapshots()
+	snapshots.Changed("container:inventory", "h-1")
+	if !snapshots.Changed("container:equipment", "h-1") {
+		t.Fatal("one container's hash suppressed another container")
 	}
 }
 
-func TestEmptyHashIsAlwaysFresh(t *testing.T) {
-	now := time.Now()
-	d := NewDedup(time.Minute, now)
-
-	for i := 0; i < 3; i++ {
-		if !d.Fresh("", now) {
-			t.Fatal("an unhashed event was dropped as a duplicate")
-		}
-	}
-	if d.Size() != 0 {
-		t.Fatalf("unhashed events occupied %d map slots", d.Size())
-	}
-}
-
-func TestSweepBoundsGrowth(t *testing.T) {
-	now := time.Now()
-	d := NewDedup(time.Minute, now)
-
-	d.Fresh("old", now)
-	d.Fresh("new", now.Add(3*time.Minute))
-
-	if d.Size() != 1 {
-		t.Fatalf("size = %d, want 1 — the expired entry was not swept", d.Size())
+func TestEventWithoutHashIsAlwaysForwarded(t *testing.T) {
+	snapshots := NewSnapshots()
+	if !snapshots.Changed("xp_gained:", "") || !snapshots.Changed("xp_gained:", "") {
+		t.Fatal("an event without a hash was dropped")
 	}
 }

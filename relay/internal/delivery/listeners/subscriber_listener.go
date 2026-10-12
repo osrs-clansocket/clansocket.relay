@@ -12,6 +12,7 @@ import (
 
 	"clansocket-go-app/internal/delivery/registries"
 	"clansocket-go-app/internal/identity/policies"
+	identitystores "clansocket-go-app/internal/identity/stores"
 	"clansocket-go-app/internal/ingest/constants"
 	"clansocket-go-app/internal/ingest/factories"
 	"clansocket-go-app/internal/ingest/types"
@@ -33,11 +34,12 @@ type Config struct {
 type Listener struct {
 	cfg         Config
 	authority   *policies.GrantAuthority
+	revocations *identitystores.Revocations
 	subscribers *registries.Subscribers
 }
 
-func New(cfg Config, authority *policies.GrantAuthority, subscribers *registries.Subscribers) *Listener {
-	return &Listener{cfg: cfg, authority: authority, subscribers: subscribers}
+func New(cfg Config, authority *policies.GrantAuthority, revocations *identitystores.Revocations, subscribers *registries.Subscribers) *Listener {
+	return &Listener{cfg: cfg, authority: authority, revocations: revocations, subscribers: subscribers}
 }
 
 func (l *Listener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -61,11 +63,13 @@ func (l *Listener) run(parent context.Context, conn *websocket.Conn, clan string
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 
-	if !l.authenticate(ctx, conn, clan) {
+	grantID, ok := l.authenticate(ctx, conn, clan)
+	if !ok {
 		return
 	}
 
 	sub := registries.NewSubscription(factories.NewSessionID(time.Now()), clan, nil, l.cfg.Buffer)
+	sub.GrantID = grantID
 	l.subscribers.Subscribe(sub)
 	defer l.subscribers.Unsubscribe(clan, sub.ID)
 
@@ -73,6 +77,7 @@ func (l *Listener) run(parent context.Context, conn *websocket.Conn, clan string
 	defer live.stop()
 
 	go l.write(ctx, conn, sub.Out)
+	go closeOnEnd(ctx, conn, sub)
 
 	for {
 		_, data, err := conn.Read(ctx)
@@ -83,7 +88,7 @@ func (l *Listener) run(parent context.Context, conn *websocket.Conn, clan string
 	}
 }
 
-func (l *Listener) authenticate(ctx context.Context, conn *websocket.Conn, clan string) bool {
+func (l *Listener) authenticate(ctx context.Context, conn *websocket.Conn, clan string) (string, bool) {
 	timer := time.AfterFunc(l.cfg.AuthTimeout, func() {
 		_ = conn.Close(closeAuthTimeout, "auth timeout")
 	})
@@ -94,12 +99,14 @@ func (l *Listener) authenticate(ctx context.Context, conn *websocket.Conn, clan 
 		Grant string `json:"grant"`
 	}
 	if !readJSON(ctx, conn, &auth) || auth.Type != constants.TypeAuth {
-		return l.deny(ctx, conn, "auth expected")
+		return "", l.deny(ctx, conn, "auth expected")
 	}
 
-	grant, ok := l.authority.Verify(auth.Grant, time.Now())
-	if !ok || grant.ClanName != clan {
-		return l.deny(ctx, conn, "invalid-grant")
+	now := time.Now()
+	grantID := policies.GrantID(auth.Grant)
+	grant, ok := l.authority.Verify(auth.Grant, now)
+	if !ok || grant.ClanName != clan || l.revocations.Revoked(grantID, now) {
+		return "", l.deny(ctx, conn, "invalid-grant")
 	}
 
 	nonce := newNonce()
@@ -110,24 +117,32 @@ func (l *Listener) authenticate(ctx context.Context, conn *websocket.Conn, clan 
 		Signature string `json:"signature"`
 	}
 	if !readJSON(ctx, conn, &proof) || proof.Type != constants.TypeProof {
-		return l.deny(ctx, conn, "proof expected")
+		return "", l.deny(ctx, conn, "proof expected")
 	}
-	sig, err := base64.RawURLEncoding.DecodeString(proof.Signature)
+	sig, err := base64.RawURLEncoding.Strict().DecodeString(proof.Signature)
 	if err != nil || !policies.VerifyPossession(grant.ConsumerKey, []byte(nonce), sig) {
-		return l.deny(ctx, conn, "invalid-proof")
+		return "", l.deny(ctx, conn, "invalid-proof")
 	}
 
 	if !timer.Stop() {
-		return false
+		return "", false
 	}
 	l.send(ctx, conn, map[string]any{constants.FieldType: constants.TypeAuthOK})
-	return true
+	return grantID, true
 }
 
 func (l *Listener) deny(ctx context.Context, conn *websocket.Conn, reason string) bool {
 	l.send(ctx, conn, map[string]any{constants.FieldType: constants.TypeAuthFail, constants.FieldReason: reason})
 	_ = conn.Close(websocket.StatusPolicyViolation, "auth failed")
 	return false
+}
+
+func closeOnEnd(ctx context.Context, conn *websocket.Conn, sub *registries.Subscription) {
+	select {
+	case <-sub.Ended():
+		_ = conn.Close(websocket.StatusPolicyViolation, "grant revoked")
+	case <-ctx.Done():
+	}
 }
 
 func (l *Listener) write(ctx context.Context, conn *websocket.Conn, out chan types.Tagged) {
@@ -144,10 +159,11 @@ func (l *Listener) write(ctx context.Context, conn *websocket.Conn, out chan typ
 			return
 		case t := <-out:
 			frame := map[string]any{
-				constants.FieldType:  constants.TypeEvent,
-				constants.FieldEvent: t.EventType,
-				constants.FieldID:    factories.NewSessionID(time.Now()),
-				constants.FieldData:  t.Body,
+				constants.FieldType:        constants.TypeEvent,
+				constants.FieldEvent:       t.EventType,
+				constants.FieldID:          factories.NewSessionID(time.Now()),
+				constants.FieldAccountHash: t.AccountHash,
+				constants.FieldData:        t.Body,
 			}
 			if err := writeFrame(ctx, conn, frame); err != nil {
 				return

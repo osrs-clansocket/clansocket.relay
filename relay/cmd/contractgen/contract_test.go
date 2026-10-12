@@ -1,92 +1,86 @@
 package main
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
-	"sort"
 	"testing"
 
 	"clansocket-go-app/internal/ingest/constants"
-	"clansocket-go-app/internal/ingest/factories"
-	"clansocket-go-app/internal/ingest/types"
 )
 
+func testWire(t *testing.T) pluginWire {
+	t.Helper()
+	wire, err := readPluginWire(filepath.Join("..", "..", pluginWirePath))
+	if err != nil {
+		t.Fatalf("the plugin wire contract is unreadable (%v); run `go run ./cmd/pluginwire`", err)
+	}
+	return wire
+}
+
+func setOf(values []string) map[string]bool {
+	set := make(map[string]bool, len(values))
+	for _, v := range values {
+		set[v] = true
+	}
+	return set
+}
+
 func TestGeneratedContractIsNotStale(t *testing.T) {
-	path := filepath.Join("..", "..", relativePath)
-	committed, err := os.ReadFile(path)
+	committed, err := os.ReadFile(filepath.Join("..", "..", relativePath))
 	if err != nil {
 		t.Fatalf("the generated contract is missing (%v); run `go run ./cmd/contractgen`", err)
 	}
-	if string(committed) != render() {
+	if string(committed) != render(testWire(t)) {
 		t.Fatalf("the generated contract is stale; run `go run ./cmd/contractgen` and commit %s", relativePath)
 	}
 }
 
-func TestEveryConsumerCommandIsDocumented(t *testing.T) {
-	documented := make(map[string]bool)
-	for _, c := range commandSpecs() {
-		documented[c.Type] = true
+func TestProtocolVersionMatchesThePlugin(t *testing.T) {
+	if wire := testWire(t); wire.ProtocolVersion != constants.ProtocolVersion {
+		t.Fatalf("the relay speaks protocol %d and the plugin speaks %d", constants.ProtocolVersion, wire.ProtocolVersion)
 	}
-	for command := range constants.ConsumerCommands {
-		if !documented[command] {
-			t.Fatalf("consumer command %q is not documented in the wire contract", command)
+}
+
+func TestEveryRelayFrameIsOneThePluginReads(t *testing.T) {
+	wire := testWire(t)
+	receives := setOf(wire.Receives)
+	fields := setOf(wire.FieldNames)
+	for _, f := range pluginFrames() {
+		if f.Type != constants.TypeError && !receives[f.Type] {
+			t.Errorf("the relay writes %q, which the plugin does not read", f.Type)
+		}
+		for _, name := range frameFieldNames(f) {
+			if !fields[name] {
+				t.Errorf("the relay writes field %q on %q, which the plugin does not know", name, f.Type)
+			}
 		}
 	}
 }
 
-func TestCommandSpecsMatchTheFactory(t *testing.T) {
-	built := map[string]types.Frame{
-		constants.TypeBroadcast:       factories.Broadcast("hi"),
-		constants.TypeClanReminder:    factories.ClanReminder("reason", "clan"),
-		constants.TypeRSNVerifyReq:    factories.RSNVerifyRequest(1, "name", "rsn", 2),
-		constants.TypeRSNVerifyCancel: factories.RSNVerifyCancelled(1),
-		constants.TypeClaimReq:        factories.ClaimConsentRequest(1, "name", "rsn", "clan", 2),
-		constants.TypeClaimCancel:     factories.ClaimConsentCancelled(1),
+func TestEveryFrameThePluginReadsHasAFactory(t *testing.T) {
+	built := make(map[string]bool)
+	for _, f := range pluginFrames() {
+		built[f.Type] = true
 	}
-
-	for _, c := range commandSpecs() {
-		if c.Fields == nil {
-			continue
-		}
-		frame, ok := built[c.Type]
-		if !ok {
-			t.Fatalf("command %q declares fields but has no factory sample in this test", c.Type)
-		}
-		got := payloadKeys(t, frame)
-		want := append([]string(nil), c.Fields...)
-		sort.Strings(got)
-		sort.Strings(want)
-		if !equal(got, want) {
-			t.Fatalf("command %q factory emits %v, the contract declares %v", c.Type, got, want)
+	for _, frameType := range testWire(t).Receives {
+		if !built[frameType] {
+			t.Errorf("the plugin reads %q and the relay has no factory for it", frameType)
 		}
 	}
 }
 
-func payloadKeys(t *testing.T, frame types.Frame) []string {
-	t.Helper()
-	if len(frame.Payload) == 0 {
-		return nil
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(frame.Payload, &fields); err != nil {
-		t.Fatalf("the command payload is not an object: %v", err)
-	}
-	keys := make([]string, 0, len(fields))
-	for k := range fields {
-		keys = append(keys, k)
-	}
-	return keys
-}
-
-func equal(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
+func TestEveryConsumerCommandIsAPluginFrame(t *testing.T) {
+	wire := testWire(t)
+	receives := setOf(wire.Receives)
+	fields := setOf(wire.FieldNames)
+	for commandType, shape := range constants.ConsumerCommands {
+		if !receives[commandType] {
+			t.Errorf("consumer command %q is not a frame the plugin reads", commandType)
+		}
+		for _, name := range shape.Fields {
+			if !fields[name] {
+				t.Errorf("consumer command %q carries field %q, which the plugin does not know", commandType, name)
+			}
 		}
 	}
-	return true
 }

@@ -34,6 +34,18 @@ func (b *Bucket) Allow(now time.Time) bool {
 	return true
 }
 
+func (b *Bucket) Reconfigure(capacity, refillPerSec float64, now time.Time) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	b.advance(now)
+	b.capacity = capacity
+	b.refill = refillPerSec
+	if b.tokens > capacity {
+		b.tokens = capacity
+	}
+}
+
 func (b *Bucket) advance(now time.Time) {
 	elapsed := now.Sub(b.last).Seconds()
 	if elapsed <= 0 {

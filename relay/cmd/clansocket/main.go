@@ -12,6 +12,7 @@ import (
 	"clansocket-go-app/internal/delivery/registries"
 	"clansocket-go-app/internal/identity/coordinators"
 	"clansocket-go-app/internal/identity/policies"
+	identitystores "clansocket-go-app/internal/identity/stores"
 	"clansocket-go-app/internal/ingest/counters"
 	"clansocket-go-app/internal/ingest/listeners"
 	"clansocket-go-app/internal/ingest/stores"
@@ -41,16 +42,23 @@ func main() {
 	tally := counters.NewBatch()
 	sessions := stores.NewSessions()
 	subscribers := registries.NewSubscribers()
-	notary := coordinators.NewNotary(authority, 30*24*time.Hour)
+	revocations := identitystores.NewRevocations()
+	notary := coordinators.NewNotary(authority, 180*24*time.Hour)
 	verifier := coordinators.NewVerifier()
 
 	ingest := listeners.New(listeners.Config{
-		Freshness:      10 * time.Minute,
-		DedupWindow:    2 * time.Minute,
-		BucketSize:     120,
-		BucketRefill:   20,
-		SocketsPerHash: 2,
-		ReadLimit:      1 << 20,
+		Freshness:       10 * time.Minute,
+		UnauthedBurst:   30,
+		UnauthedRefill:  10,
+		AuthedBurst:     500,
+		AuthedRefill:    200,
+		SocketsPerHash:  2,
+		ReadLimit:       1 << 20,
+		IdentityTimeout: 30 * time.Second,
+		PingInterval:    30 * time.Second,
+		PongTimeout:     10 * time.Second,
+		UpgradeLimiter:  throttling.NewKeyedLimiter(20, 20.0/60.0, 10*time.Minute),
+		TrustForwarded:  os.Getenv("CLANSOCKET_BEHIND_PROXY") == "1",
 	}, sessions, subscribers, tally, notary, verifier)
 
 	subscribe := deliverylisteners.New(deliverylisteners.Config{
@@ -59,21 +67,26 @@ func main() {
 		AuthTimeout:  5 * time.Second,
 		PingInterval: 30 * time.Second,
 		PongTimeout:  90 * time.Second,
-	}, authority, subscribers)
+	}, authority, revocations, subscribers)
 
 	consentLimiter := throttling.NewKeyedLimiter(5, 0.1, 10*time.Minute)
+	verifyConfig := deliverylisteners.VerifyConfig{Wait: 60 * time.Second}
 
-	commands := deliverylisteners.NewCommands(authority, sessions)
+	commands := deliverylisteners.NewCommands(authority, revocations, sessions)
+	revoke := deliverylisteners.NewRevokes(authority, revocations, subscribers)
 	claim := deliverylisteners.NewClaimRequests(deliverylisteners.ClaimConfig{Wait: 60 * time.Second}, notary, sessions, consentLimiter)
-	verify := deliverylisteners.NewVerifyRequests(deliverylisteners.VerifyConfig{Wait: 60 * time.Second}, verifier, sessions, consentLimiter)
+	verify := deliverylisteners.NewVerifyRequests(verifyConfig, verifier, sessions, consentLimiter)
+	verifyClanless := deliverylisteners.NewClanlessVerifyRequests(verifyConfig, verifier, sessions, consentLimiter)
 
 	mux := http.NewServeMux()
 	mux.Handle("/data", ingest)
 	mux.Handle("GET /v1/clans/{clanId}/stream", subscribe)
 	mux.Handle("POST /v1/clans/{clanId}/commands", commands)
+	mux.Handle("POST /v1/clans/{clanId}/revoke", revoke)
 	mux.Handle("POST /v1/clans/{clanId}/claim", claim)
 	mux.Handle("POST /v1/clans/{clanId}/verify", verify)
-	mux.HandleFunc("/metrics", metricsHandler(tally, sessions, subscribers))
+	mux.Handle("POST /v1/verify", verifyClanless)
+	mux.HandleFunc("/metrics", metricsHandler(tally, sessions, subscribers, revocations))
 
 	srv := &http.Server{
 		Addr:              addr,
@@ -96,7 +109,7 @@ func requireEnv(name string) (string, error) {
 	return v, nil
 }
 
-func metricsHandler(tally *counters.Batch, sessions *stores.Sessions, subscribers *registries.Subscribers) http.HandlerFunc {
+func metricsHandler(tally *counters.Batch, sessions *stores.Sessions, subscribers *registries.Subscribers, revocations *identitystores.Revocations) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		snap := tally.Read()
 		w.Header().Set("Content-Type", "application/json")
@@ -108,6 +121,7 @@ func metricsHandler(tally *counters.Batch, sessions *stores.Sessions, subscriber
 			"duplicates":  snap.Duplicates,
 			"throttled":   snap.Throttled,
 			"dropped":     subscribers.Dropped(),
+			"revoked":     revocations.Count(),
 		})
 	}
 }

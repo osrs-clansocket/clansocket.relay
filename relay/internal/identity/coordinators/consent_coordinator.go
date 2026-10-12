@@ -6,12 +6,18 @@ import (
 	"time"
 
 	"clansocket-go-app/internal/identity/policies"
+	"clansocket-go-app/internal/ingest/types"
 )
+
+type ClaimResult struct {
+	Grant     string
+	Confirmer types.Confirmer
+}
 
 type claim struct {
 	clanName    string
 	consumerKey ed25519.PublicKey
-	result      chan string
+	result      chan ClaimResult
 }
 
 type Notary struct {
@@ -26,12 +32,12 @@ func NewNotary(authority *policies.GrantAuthority, grantTTL time.Duration) *Nota
 	return &Notary{authority: authority, ttl: grantTTL, pending: make(map[int64]claim)}
 }
 
-func (n *Notary) Open(clanName string, consumerKey ed25519.PublicKey) (int64, <-chan string) {
+func (n *Notary) Open(clanName string, consumerKey ed25519.PublicKey) (int64, <-chan ClaimResult) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.next++
 	id := n.next
-	result := make(chan string, 1)
+	result := make(chan ClaimResult, 1)
 	n.pending[id] = claim{clanName: clanName, consumerKey: consumerKey, result: result}
 	return id, result
 }
@@ -42,7 +48,7 @@ func (n *Notary) Cancel(id int64) {
 	delete(n.pending, id)
 }
 
-func (n *Notary) Complete(id int64, respondingClan, rank string, now time.Time) bool {
+func (n *Notary) Complete(id int64, respondingClan string, confirmer types.Confirmer, now time.Time) bool {
 	n.mu.Lock()
 	c, ok := n.pending[id]
 	if ok {
@@ -50,15 +56,18 @@ func (n *Notary) Complete(id int64, respondingClan, rank string, now time.Time) 
 	}
 	n.mu.Unlock()
 
-	if !ok || c.clanName != respondingClan || !policies.RankEligible(rank) {
+	if !ok || c.clanName != respondingClan || !policies.RankEligible(confirmer.ClanRank) {
 		return false
 	}
 
-	c.result <- n.authority.Sign(policies.Grant{
-		ClanName:    c.clanName,
-		ConsumerKey: c.consumerKey,
-		IssuedAt:    now.UnixMilli(),
-		ExpiresAt:   now.Add(n.ttl).UnixMilli(),
-	})
+	c.result <- ClaimResult{
+		Grant: n.authority.Sign(policies.Grant{
+			ClanName:    c.clanName,
+			ConsumerKey: c.consumerKey,
+			IssuedAt:    now.UnixMilli(),
+			ExpiresAt:   now.Add(n.ttl).UnixMilli(),
+		}),
+		Confirmer: confirmer,
+	}
 	return true
 }

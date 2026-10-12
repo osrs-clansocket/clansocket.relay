@@ -1,5 +1,7 @@
 package constants
 
+const ProtocolVersion = 1
+
 const (
 	FieldType    = "type"
 	FieldPayload = "payload"
@@ -9,6 +11,7 @@ const (
 	TypeWelcome         = "welcome"
 	TypeIdentityOK      = "identity_ok"
 	TypeReidentify      = "reidentify"
+	TypeError           = "error"
 	TypeClanReminder    = "clan_reminder"
 	TypeBroadcast       = "broadcast"
 	TypeClanConfigPush  = "clan_config_push"
@@ -20,6 +23,8 @@ const (
 )
 
 const (
+	TypeHello             = "hello"
+	TypeBatch             = "batch"
 	TypeRSNVerifyResponse = "rsn_verify_response"
 	TypeClaimResponse     = "claim_consent_response"
 	TypeIdentity          = "identity"
@@ -50,28 +55,34 @@ const (
 )
 
 const (
-	FieldSessionID      = "sessionId"
-	FieldClanName       = "clanName"
-	FieldReason         = "reason"
-	FieldRequestID      = "requestId"
-	FieldRequestingName = "requestingDisplayName"
-	FieldRequestedRSN   = "requestedRsn"
-	FieldRequestedClan  = "requestedClanName"
-	FieldExpiresAt      = "expiresAt"
-	FieldMessage        = "message"
-	FieldRSN            = "rsn"
-	FieldAccountHash    = "accountHash"
-	FieldState          = "state"
-	FieldGrant          = "grant"
-	FieldNonce          = "nonce"
-	FieldSignature      = "signature"
-	FieldEvent          = "event"
-	FieldID             = "id"
-	FieldData           = "data"
-	FieldEvents         = "events"
-	FieldTimestamp      = "ts"
-	FieldConsumerKey    = "consumerKey"
-	FieldDelivered      = "delivered"
+	FieldSessionID       = "sessionId"
+	FieldClanName        = "clanName"
+	FieldReason          = "reason"
+	FieldRequestID       = "requestId"
+	FieldRequestingName  = "requestingDisplayName"
+	FieldRequestedRSN    = "requestedRsn"
+	FieldRequestedClan   = "requestedClanName"
+	FieldExpiresAt       = "expiresAt"
+	FieldMessage         = "message"
+	FieldProtocolVersion = "protocolVersion"
+	FieldRSN             = "rsn"
+	FieldAccountHash     = "accountHash"
+	FieldState           = "state"
+	FieldGrant           = "grant"
+	FieldNonce           = "nonce"
+	FieldSignature       = "signature"
+	FieldEvent           = "event"
+	FieldID              = "id"
+	FieldData            = "data"
+	FieldEvents          = "events"
+	FieldTimestamp       = "ts"
+	FieldConsumerKey     = "consumerKey"
+	FieldDelivered       = "delivered"
+	FieldConfirmedBy     = "confirmedBy"
+	FieldClanRank        = "clanRank"
+	FieldClanProof       = "clanProof"
+	FieldRevoked         = "revoked"
+	FieldClosed          = "closed"
 )
 
 const (
@@ -80,17 +91,33 @@ const (
 	HeaderSignature = "X-ClanSocket-Signature"
 )
 
-var ConsumerCommands = map[string]bool{
-	TypeBroadcast:       true,
-	TypeClanConfigPush:  true,
-	TypeClanConfigReq:   true,
-	TypeClanReminder:    true,
-	TypeRSNVerifyReq:    true,
-	TypeRSNVerifyCancel: true,
-	TypeClaimReq:        true,
-	TypeClaimCancel:     true,
+const (
+	ReasonRateLimit       = "rate limit"
+	ReasonInvalidJSON     = "invalid json"
+	ReasonUnknownType     = "unknown message type"
+	ReasonAuthRequired    = "auth required"
+	ReasonNotLoggedIn     = "not logged in"
+	ReasonAccountChanged  = "account changed"
+	ReasonIdentityTimeout = "identity timeout"
+	ReasonPongTimeout     = "pong timeout"
+	ReasonUnauthedFlood   = "unauthed event flood"
+	ReasonReidentifyIdle  = "reidentify ignored"
+	ReasonLoggedOutFlood  = "telemetry while logged out"
+	ReasonProtocolPrefix  = "protocol_version_mismatch"
+)
+
+type CommandShape struct {
+	Fields  []string
+	Wrapped bool
+}
+
+var ConsumerCommands = map[string]CommandShape{
+	TypeBroadcast:      {Fields: []string{FieldMessage}},
+	TypeClanReminder:   {Fields: []string{FieldReason, FieldClanName}},
+	TypeClanConfigPush: {Fields: []string{FieldPayload}, Wrapped: true},
 }
 
 func IsConsumerCommand(frameType string) bool {
-	return ConsumerCommands[frameType]
+	_, ok := ConsumerCommands[frameType]
+	return ok
 }

@@ -50,9 +50,17 @@ func TestClaimMintsAGrantOnOwnerConsent(t *testing.T) {
 
 	srv := serveClaims(t, NewClaimRequests(ClaimConfig{Wait: 3 * time.Second}, notary, sessions, testLimiter()))
 
+	type answer struct {
+		Grant       string `json:"grant"`
+		ConfirmedBy struct {
+			RSN      string `json:"rsn"`
+			ClanRank string `json:"clanRank"`
+		} `json:"confirmedBy"`
+		ClanProof json.RawMessage `json:"clanProof"`
+	}
 	type result struct {
 		status int
-		grant  string
+		answer answer
 	}
 	done := make(chan result, 1)
 	go func() {
@@ -63,12 +71,10 @@ func TestClaimMintsAGrantOnOwnerConsent(t *testing.T) {
 		}
 		defer func() { _ = resp.Body.Close() }()
 		var out struct {
-			Data struct {
-				Grant string `json:"grant"`
-			} `json:"data"`
+			Data answer `json:"data"`
 		}
 		_ = json.NewDecoder(resp.Body).Decode(&out)
-		done <- result{status: resp.StatusCode, grant: out.Data.Grant}
+		done <- result{status: resp.StatusCode, answer: out.Data}
 	}()
 
 	var request types.Frame
@@ -81,10 +87,11 @@ func TestClaimMintsAGrantOnOwnerConsent(t *testing.T) {
 	var payload struct {
 		RequestID int64 `json:"requestId"`
 	}
-	if err := json.Unmarshal(request.Payload, &payload); err != nil {
+	if err := json.Unmarshal(request.Field("requestId"), &payload.RequestID); err != nil {
 		t.Fatalf("the claim request payload is not readable: %v", err)
 	}
-	if !notary.Complete(payload.RequestID, "clan-1", "Owner", time.Now()) {
+	confirmer := types.Confirmer{RSN: "Bane", ClanRank: "Owner", ClanProof: json.RawMessage(`{"roster":["Bane"]}`)}
+	if !notary.Complete(payload.RequestID, "clan-1", confirmer, time.Now()) {
 		t.Fatal("the notary refused a valid owner consent")
 	}
 
@@ -92,9 +99,12 @@ func TestClaimMintsAGrantOnOwnerConsent(t *testing.T) {
 	if got.status != http.StatusOK {
 		t.Fatalf("the claim returned %d, want 200", got.status)
 	}
-	grant, ok := authority.Verify(got.grant, time.Now())
+	grant, ok := authority.Verify(got.answer.Grant, time.Now())
 	if !ok || grant.ClanName != "clan-1" || string(grant.ConsumerKey) != string(consumerKey) {
 		t.Fatalf("the returned grant did not match the claim: %+v", grant)
+	}
+	if got.answer.ConfirmedBy.RSN != "Bane" || got.answer.ConfirmedBy.ClanRank != "Owner" || string(got.answer.ClanProof) != `{"roster":["Bane"]}` {
+		t.Fatalf("the claim answer did not name its confirmer and roster: %+v", got.answer)
 	}
 }
 

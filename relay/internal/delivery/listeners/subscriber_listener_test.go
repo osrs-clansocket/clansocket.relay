@@ -15,6 +15,7 @@ import (
 
 	"clansocket-go-app/internal/delivery/registries"
 	"clansocket-go-app/internal/identity/policies"
+	identitystores "clansocket-go-app/internal/identity/stores"
 	"clansocket-go-app/internal/ingest/types"
 )
 
@@ -59,7 +60,7 @@ func grantFor(authority *policies.GrantAuthority, consumerKey ed25519.PublicKey,
 }
 
 func newListener(authority *policies.GrantAuthority, subscribers *registries.Subscribers, ping, pong time.Duration) *Listener {
-	return New(Config{Buffer: 16, ReadLimit: 1 << 16, AuthTimeout: time.Second, PingInterval: ping, PongTimeout: pong}, authority, subscribers)
+	return New(Config{Buffer: 16, ReadLimit: 1 << 16, AuthTimeout: time.Second, PingInterval: ping, PongTimeout: pong}, authority, identitystores.NewRevocations(), subscribers)
 }
 
 func serve(t *testing.T, l *Listener) *httptest.Server {
@@ -137,11 +138,11 @@ func TestSubscriberAuthenticatesAndReceivesEvents(t *testing.T) {
 	defer func() { _ = conn.CloseNow() }()
 
 	waitFor(t, func() bool { return subscribers.Count() == 1 })
-	subscribers.Forward(types.Tagged{ClanID: "clan-1", EventType: "telemetry", Body: json.RawMessage(`{"x":1}`)})
+	subscribers.Forward(types.Tagged{ClanID: "clan-1", AccountHash: "h-1", EventType: "telemetry", Body: json.RawMessage(`{"x":1}`)})
 
 	event := readFrame(ctx, t, conn)
-	if event["type"] != "event" || event["event"] != "telemetry" {
-		t.Fatalf("the subscriber received %v, want a telemetry event frame", event)
+	if event["type"] != "event" || event["event"] != "telemetry" || event["accountHash"] != "h-1" {
+		t.Fatalf("the subscriber received %v, want a telemetry event frame from h-1", event)
 	}
 }
 
@@ -216,7 +217,7 @@ func TestBadPossessionProofIsRejected(t *testing.T) {
 func TestSilentClientIsClosedOnAuthTimeout(t *testing.T) {
 	authority := testAuthority(t)
 	subscribers := registries.NewSubscribers()
-	srv := serve(t, New(Config{Buffer: 16, ReadLimit: 1 << 16, AuthTimeout: 50 * time.Millisecond}, authority, subscribers))
+	srv := serve(t, New(Config{Buffer: 16, ReadLimit: 1 << 16, AuthTimeout: 50 * time.Millisecond}, authority, identitystores.NewRevocations(), subscribers))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

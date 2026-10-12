@@ -13,6 +13,7 @@ type VerifyResult struct {
 
 type verification struct {
 	clanName     string
+	anyClan      bool
 	requestedRSN string
 	result       chan VerifyResult
 }
@@ -28,13 +29,21 @@ func NewVerifier() *Verifier {
 }
 
 func (v *Verifier) Open(clanName, requestedRSN string) (int64, <-chan VerifyResult) {
+	return v.open(verification{clanName: clanName, requestedRSN: types.FoldRSN(requestedRSN)})
+}
+
+func (v *Verifier) OpenAnyClan(requestedRSN string) (int64, <-chan VerifyResult) {
+	return v.open(verification{anyClan: true, requestedRSN: types.FoldRSN(requestedRSN)})
+}
+
+func (v *Verifier) open(pending verification) (int64, <-chan VerifyResult) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.next++
 	id := v.next
-	result := make(chan VerifyResult, 1)
-	v.pending[id] = verification{clanName: clanName, requestedRSN: types.FoldRSN(requestedRSN), result: result}
-	return id, result
+	pending.result = make(chan VerifyResult, 1)
+	v.pending[id] = pending
+	return id, pending.result
 }
 
 func (v *Verifier) Cancel(id int64) {
@@ -51,7 +60,7 @@ func (v *Verifier) Complete(id int64, respondingClan, rsn, accountHash string) b
 	}
 	v.mu.Unlock()
 
-	if !ok || c.clanName != respondingClan || types.FoldRSN(rsn) != c.requestedRSN {
+	if !ok || (!c.anyClan && c.clanName != respondingClan) || types.FoldRSN(rsn) != c.requestedRSN {
 		return false
 	}
 

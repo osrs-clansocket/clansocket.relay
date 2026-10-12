@@ -2,6 +2,7 @@ package factories
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -22,68 +23,36 @@ func wire(t *testing.T, f types.Frame) map[string]any {
 	return out
 }
 
-func payloadOf(t *testing.T, m map[string]any) map[string]any {
-	t.Helper()
-	p, ok := m[constants.FieldPayload].(map[string]any)
-	if !ok {
-		t.Fatalf("frame carries no object payload: %v", m)
+func TestBroadcastCarriesTheMessageFlat(t *testing.T) {
+	m := wire(t, Broadcast("hello clan"))
+	if m[constants.FieldType] != constants.TypeBroadcast || m[constants.FieldMessage] != "hello clan" {
+		t.Fatalf("the broadcast reached the wire as %v", m)
 	}
-	return p
 }
 
-func TestBroadcastCarriesTheMessage(t *testing.T) {
-	m := wire(t, Broadcast("hello clan"))
-	if m[constants.FieldType] != constants.TypeBroadcast {
-		t.Fatalf("type is %v, want %s", m[constants.FieldType], constants.TypeBroadcast)
-	}
-	if payloadOf(t, m)[constants.FieldMessage] != "hello clan" {
-		t.Fatalf("the message did not survive: %v", m)
+func TestWelcomeCarriesTheSessionIDFlat(t *testing.T) {
+	if m := wire(t, Welcome("s-1")); m[constants.FieldSessionID] != "s-1" {
+		t.Fatalf("the welcome reached the wire as %v", m)
 	}
 }
 
 func TestClanReminderNamesReasonAndClan(t *testing.T) {
-	p := payloadOf(t, wire(t, ClanReminder("not_registered", "Varietyz")))
-	if p[constants.FieldReason] != "not_registered" || p[constants.FieldClanName] != "Varietyz" {
-		t.Fatalf("reason or clan name wrong: %v", p)
+	m := wire(t, ClanReminder("not_registered", "Varietyz"))
+	if m[constants.FieldReason] != "not_registered" || m[constants.FieldClanName] != "Varietyz" {
+		t.Fatalf("reason or clan name wrong: %v", m)
 	}
 }
 
-func TestClanConfigRequestHasNoPayload(t *testing.T) {
-	m := wire(t, ClanConfigRequest())
-	if m[constants.FieldType] != constants.TypeClanConfigReq {
-		t.Fatalf("type is %v", m[constants.FieldType])
-	}
-	if _, present := m[constants.FieldPayload]; present {
-		t.Fatalf("a request with no fields still carried a payload: %v", m)
+func TestClanConfigPushCarriesThePresetAsPayload(t *testing.T) {
+	m := wire(t, ClanConfigPush(json.RawMessage(`{"slots":[1,2,3]}`)))
+	preset, ok := m[constants.FieldPayload].(map[string]any)
+	if m[constants.FieldType] != constants.TypeClanConfigPush || !ok || preset["slots"] == nil {
+		t.Fatalf("the preset was not carried as payload: %v", m)
 	}
 }
 
-func TestClanConfigPushPassesThePresetThrough(t *testing.T) {
-	preset := json.RawMessage(`{"slots":[1,2,3]}`)
-	m := wire(t, ClanConfigPush(preset))
-	if m[constants.FieldType] != constants.TypeClanConfigPush {
-		t.Fatalf("type is %v", m[constants.FieldType])
-	}
-	if payloadOf(t, m)["slots"] == nil {
-		t.Fatalf("the preset payload was not passed through: %v", m)
-	}
-}
-
-func TestRSNVerifyRequestCarriesItsCorrelation(t *testing.T) {
-	p := payloadOf(t, wire(t, RSNVerifyRequest(1, "OSRS Clans", "Bane", 1700000000000)))
-	if p[constants.FieldRequestID] == nil || p[constants.FieldRequestedRSN] != "Bane" {
-		t.Fatalf("request id or rsn wrong: %v", p)
-	}
-	if p[constants.FieldRequestingName] != "OSRS Clans" {
-		t.Fatalf("the verify request dropped its requesting name: %v", p)
-	}
-	if p[constants.FieldExpiresAt] == nil {
-		t.Fatalf("no expiry on a verify request: %v", p)
-	}
-}
-
-func TestClaimConsentRequestCarriesEveryField(t *testing.T) {
-	p := payloadOf(t, wire(t, ClaimConsentRequest(2, "OSRS Clans", "Bane", "Varietyz", 1700000000000)))
+func TestClaimConsentRequestCarriesEveryFieldFlat(t *testing.T) {
+	m := wire(t, ClaimConsentRequest(2, "OSRS Clans", "Bane", "Varietyz", 1700000000000))
 	for _, field := range []string{
 		constants.FieldRequestID,
 		constants.FieldRequestingName,
@@ -91,47 +60,51 @@ func TestClaimConsentRequestCarriesEveryField(t *testing.T) {
 		constants.FieldRequestedClan,
 		constants.FieldExpiresAt,
 	} {
-		if p[field] == nil {
-			t.Fatalf("claim request missing %s: %v", field, p)
+		if m[field] == nil {
+			t.Fatalf("claim request missing %s: %v", field, m)
 		}
 	}
 }
 
 func TestConsumerTextIsNeutralizedForTheBanner(t *testing.T) {
-	p := payloadOf(t, wire(t, ClaimConsentRequest(1, "<b>Evil</b> & co", "Bane\x00\x1b", "Varietyz", 1)))
-	name, _ := p[constants.FieldRequestingName].(string)
-	if strings.ContainsAny(name, "<>&") {
-		t.Fatalf("the requesting name still carries banner markup: %q", name)
-	}
-	rsn, _ := p[constants.FieldRequestedRSN].(string)
-	if strings.ContainsAny(rsn, "<>&") || strings.ContainsRune(rsn, 0) {
-		t.Fatalf("the requested rsn still carries markup or control chars: %q", rsn)
+	m := wire(t, ClaimConsentRequest(1, "<b>Evil</b> & co", "Bane\x00\x1b", "Varietyz", 1))
+	name, _ := m[constants.FieldRequestingName].(string)
+	rsn, _ := m[constants.FieldRequestedRSN].(string)
+	if strings.ContainsAny(name, "<>&") || strings.ContainsAny(rsn, "<>&") || strings.ContainsRune(rsn, 0) {
+		t.Fatalf("banner text still carries markup or control characters: %q, %q", name, rsn)
 	}
 }
 
-func TestCancelsCarryOnlyTheRequestID(t *testing.T) {
-	for _, f := range []types.Frame{RSNVerifyCancelled(1), ClaimConsentCancelled(2)} {
-		p := payloadOf(t, wire(t, f))
-		if p[constants.FieldRequestID] == nil {
-			t.Fatalf("a cancel dropped its request id: %v", p)
-		}
+func TestConsumerCommandCopiesOnlyItsDeclaredFields(t *testing.T) {
+	f, err := ConsumerCommand(constants.TypeBroadcast, json.RawMessage(`{"message":"hi","extra":"dropped"}`))
+	if err != nil {
+		t.Fatalf("a valid broadcast was refused: %v", err)
+	}
+	m := wire(t, f)
+	if m[constants.FieldMessage] != "hi" || m["extra"] != nil {
+		t.Fatalf("the broadcast command reached the wire as %v", m)
 	}
 }
 
-func TestEveryBuilderEmitsAConsumerCommand(t *testing.T) {
-	frames := []types.Frame{
-		Broadcast("m"),
-		ClanReminder("r", "c"),
-		ClanConfigRequest(),
-		ClanConfigPush(json.RawMessage(`{}`)),
-		RSNVerifyRequest(1, "n", "rsn", 1),
-		RSNVerifyCancelled(1),
-		ClaimConsentRequest(1, "n", "rsn", "c", 1),
-		ClaimConsentCancelled(1),
+func TestConsumerCommandWrapsTheConfigPreset(t *testing.T) {
+	f, err := ConsumerCommand(constants.TypeClanConfigPush, json.RawMessage(`{"version":1,"values":{}}`))
+	if err != nil {
+		t.Fatalf("a valid config push was refused: %v", err)
 	}
-	for _, f := range frames {
-		if !constants.IsConsumerCommand(f.Type) {
-			t.Fatalf("builder emitted %q, which is not a consumer command", f.Type)
+	if _, ok := wire(t, f)[constants.FieldPayload].(map[string]any); !ok {
+		t.Fatalf("the config push did not carry its preset as payload")
+	}
+}
+
+func TestConsumerCommandRefusesAMissingField(t *testing.T) {
+	for commandType, payload := range map[string]string{
+		constants.TypeBroadcast:      `{}`,
+		constants.TypeClanReminder:   `{"reason":"not_member"}`,
+		constants.TypeClanConfigPush: `"not an object"`,
+		constants.TypeClaimReq:       `{}`,
+	} {
+		if _, err := ConsumerCommand(commandType, json.RawMessage(payload)); !errors.Is(err, ErrCommandShape) {
+			t.Errorf("%s with %s was accepted", commandType, payload)
 		}
 	}
 }

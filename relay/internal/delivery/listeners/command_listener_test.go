@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"clansocket-go-app/internal/identity/policies"
+	identitystores "clansocket-go-app/internal/identity/stores"
 	"clansocket-go-app/internal/ingest/constants"
 	ingeststores "clansocket-go-app/internal/ingest/stores"
 	"clansocket-go-app/internal/ingest/types"
@@ -63,7 +65,7 @@ func TestGrantHolderCommandReachesThePlugin(t *testing.T) {
 	sessions := ingeststores.NewSessions()
 	sess := pluginSession(sessions, "clan-1")
 
-	srv := serveCommands(t, NewCommands(authority, sessions))
+	srv := serveCommands(t, NewCommands(authority, identitystores.NewRevocations(), sessions))
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
@@ -84,13 +86,62 @@ func TestGrantHolderCommandReachesThePlugin(t *testing.T) {
 	}
 }
 
+func TestAccountCommandReachesOnlyThatAccount(t *testing.T) {
+	authority := testAuthority(t)
+	consumerKey, consumerPriv := testConsumer(t)
+	sessions := ingeststores.NewSessions()
+	target := &ingeststores.Session{ID: "plugin-a", Out: make(chan types.Frame, 4)}
+	target.SetClan("clan-1", true)
+	target.SetAccount("hash-a", "Alpha")
+	other := &ingeststores.Session{ID: "plugin-b", Out: make(chan types.Frame, 4)}
+	other.SetClan("clan-1", true)
+	other.SetAccount("hash-b", "Bravo")
+	sessions.Open(target)
+	sessions.Open(other)
+
+	srv := serveCommands(t, NewCommands(authority, identitystores.NewRevocations(), sessions))
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	resp := signedCommand(ctx, t, srv.URL, "clan-1", grantFor(authority, consumerKey, "clan-1"), consumerPriv, time.Now().UnixMilli(), `{"type":"broadcast","payload":{"message":"hi"},"accountHash":"hash-a"}`)
+	defer drain(resp)
+
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("the account command returned %d, want 200", resp.StatusCode)
+	}
+	if len(target.Out) != 1 || len(other.Out) != 0 {
+		t.Fatalf("the account command reached %d frames on the target and %d on another member, want 1 and 0", len(target.Out), len(other.Out))
+	}
+}
+
+func TestRevokedGrantCommandIsUnauthorized(t *testing.T) {
+	authority := testAuthority(t)
+	consumerKey, consumerPriv := testConsumer(t)
+	sessions := ingeststores.NewSessions()
+	sess := pluginSession(sessions, "clan-1")
+	revocations := identitystores.NewRevocations()
+	grant := grantFor(authority, consumerKey, "clan-1")
+	revocations.Revoke(policies.GrantID(grant), time.Now().Add(time.Hour).UnixMilli(), time.Now())
+
+	srv := serveCommands(t, NewCommands(authority, revocations, sessions))
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	resp := signedCommand(ctx, t, srv.URL, "clan-1", grant, consumerPriv, time.Now().UnixMilli(), `{"type":"broadcast","payload":{}}`)
+	defer drain(resp)
+
+	if resp.StatusCode != http.StatusUnauthorized || len(sess.Out) != 0 {
+		t.Fatalf("a revoked grant got %d and delivered %d frames, want 401 and none", resp.StatusCode, len(sess.Out))
+	}
+}
+
 func TestUnknownCommandIsRejected(t *testing.T) {
 	authority := testAuthority(t)
 	consumerKey, consumerPriv := testConsumer(t)
 	sessions := ingeststores.NewSessions()
 	pluginSession(sessions, "clan-1")
 
-	srv := serveCommands(t, NewCommands(authority, sessions))
+	srv := serveCommands(t, NewCommands(authority, identitystores.NewRevocations(), sessions))
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
@@ -107,7 +158,7 @@ func TestCommandWithNoGrantIsUnauthorized(t *testing.T) {
 	sessions := ingeststores.NewSessions()
 	pluginSession(sessions, "clan-1")
 
-	srv := serveCommands(t, NewCommands(authority, sessions))
+	srv := serveCommands(t, NewCommands(authority, identitystores.NewRevocations(), sessions))
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
@@ -133,7 +184,7 @@ func TestCommandWithWrongSignatureIsUnauthorized(t *testing.T) {
 	sessions := ingeststores.NewSessions()
 	pluginSession(sessions, "clan-1")
 
-	srv := serveCommands(t, NewCommands(authority, sessions))
+	srv := serveCommands(t, NewCommands(authority, identitystores.NewRevocations(), sessions))
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
@@ -151,7 +202,7 @@ func TestStaleCommandTimestampIsRejected(t *testing.T) {
 	sessions := ingeststores.NewSessions()
 	pluginSession(sessions, "clan-1")
 
-	srv := serveCommands(t, NewCommands(authority, sessions))
+	srv := serveCommands(t, NewCommands(authority, identitystores.NewRevocations(), sessions))
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 

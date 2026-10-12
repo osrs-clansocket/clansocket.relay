@@ -8,6 +8,9 @@
         "build": "go build ./...",
         "vet": "go vet ./...",
         "test": "go test ./...",
-        "verify": "go build ./... && go vet ./... && go test ./..."
+        "plugin-wire": "go run ./cmd/pluginwire",
+        "plugin-wire:check": "go run ./cmd/pluginwire -check",
+        "contract": "go run ./cmd/contractgen",
+        "verify": "go build ./... && go vet ./... && go test ./... && go run ./cmd/pluginwire -check"
     }
 }

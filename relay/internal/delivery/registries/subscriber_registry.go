@@ -8,13 +8,24 @@ import (
 )
 
 type Subscription struct {
-	ID     string
-	ClanID string
-	Out    chan types.Tagged
+	ID      string
+	ClanID  string
+	GrantID string
+	Out     chan types.Tagged
 
 	mu      sync.RWMutex
 	granted map[string]struct{}
 	filter  map[string]struct{}
+	ended   chan struct{}
+	endOnce sync.Once
+}
+
+func (s *Subscription) End() {
+	s.endOnce.Do(func() { close(s.ended) })
+}
+
+func (s *Subscription) Ended() <-chan struct{} {
+	return s.ended
 }
 
 func NewSubscription(id, clanID string, streams []string, buffer int) *Subscription {
@@ -28,6 +39,7 @@ func NewSubscriptionTo(id, clanID string, streams []string, out chan types.Tagge
 		Out:     out,
 		granted: streamSet(streams),
 		filter:  make(map[string]struct{}),
+		ended:   make(chan struct{}),
 	}
 }
 
@@ -99,6 +111,22 @@ func (s *Subscribers) Unsubscribe(clanID, id string) {
 	if len(subs) == 0 {
 		delete(s.byClan, clanID)
 	}
+}
+
+func (s *Subscribers) EndGrant(clanID, grantID string) int {
+	s.mu.RLock()
+	matched := make([]*Subscription, 0)
+	for _, sub := range s.byClan[clanID] {
+		if sub.GrantID == grantID {
+			matched = append(matched, sub)
+		}
+	}
+	s.mu.RUnlock()
+
+	for _, sub := range matched {
+		sub.End()
+	}
+	return len(matched)
 }
 
 func (s *Subscribers) Count() int {

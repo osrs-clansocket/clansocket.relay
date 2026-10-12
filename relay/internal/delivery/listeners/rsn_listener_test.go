@@ -62,7 +62,7 @@ func TestVerifyResolvesOnTheHoldersConfirmation(t *testing.T) {
 	var payload struct {
 		RequestID int64 `json:"requestId"`
 	}
-	if err := json.Unmarshal(request.Payload, &payload); err != nil {
+	if err := json.Unmarshal(request.Field("requestId"), &payload.RequestID); err != nil {
 		t.Fatalf("the verify request payload is not readable: %v", err)
 	}
 	if !verifier.Complete(payload.RequestID, "clan-1", "Bane", "hash-1") {
@@ -75,6 +75,56 @@ func TestVerifyResolvesOnTheHoldersConfirmation(t *testing.T) {
 	}
 	if got.rsn != "Bane" || got.accountHash != "hash-1" {
 		t.Fatalf("the verify resolved to (%q, %q), want (Bane, hash-1)", got.rsn, got.accountHash)
+	}
+}
+
+func TestClanlessVerifyPromptsOnlyThePlayersOwnSocket(t *testing.T) {
+	verifier := coordinators.NewVerifier()
+	sessions := ingeststores.NewSessions()
+	holder := &ingeststores.Session{ID: "plugin-holder", Out: make(chan types.Frame, 4)}
+	holder.SetAccount("hash-1", "Bane")
+	stranger := &ingeststores.Session{ID: "plugin-stranger", Out: make(chan types.Frame, 4)}
+	stranger.SetAccount("hash-2", "Zezima")
+	sessions.Open(holder)
+	sessions.Open(stranger)
+
+	mux := http.NewServeMux()
+	mux.Handle("POST /v1/verify", NewClanlessVerifyRequests(VerifyConfig{Wait: 3 * time.Second}, verifier, sessions, testLimiter()))
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	done := make(chan int, 1)
+	go func() {
+		resp, err := http.Post(srv.URL+"/v1/verify", "application/json", strings.NewReader(`{"requestedRsn":"Bane"}`))
+		if err != nil {
+			done <- 0
+			return
+		}
+		_ = resp.Body.Close()
+		done <- resp.StatusCode
+	}()
+
+	var request types.Frame
+	select {
+	case request = <-holder.Out:
+	case <-time.After(2 * time.Second):
+		t.Fatal("no rsn_verify_request reached the holder's socket")
+	}
+	if len(stranger.Out) != 0 {
+		t.Fatal("a clanless verify prompted a player with another name")
+	}
+
+	var payload struct {
+		RequestID int64 `json:"requestId"`
+	}
+	if err := json.Unmarshal(request.Field("requestId"), &payload.RequestID); err != nil {
+		t.Fatalf("the verify request payload is not readable: %v", err)
+	}
+	if !verifier.Complete(payload.RequestID, "", "Bane", "hash-1") {
+		t.Fatal("the verifier refused the clanless holder's confirmation")
+	}
+	if status := <-done; status != http.StatusOK {
+		t.Fatalf("the clanless verify returned %d, want 200", status)
 	}
 }
 

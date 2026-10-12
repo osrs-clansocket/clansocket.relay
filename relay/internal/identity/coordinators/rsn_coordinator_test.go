@@ -39,6 +39,18 @@ func TestVerifierRefusesAClanMismatch(t *testing.T) {
 	}
 }
 
+func TestClanlessVerificationResolvesFromAnyClan(t *testing.T) {
+	verifier := NewVerifier()
+	id, result := verifier.OpenAnyClan("Zezima")
+
+	if !verifier.Complete(id, "", "Zezima", "hash-6") {
+		t.Fatal("a clanless player could not confirm a clanless verification")
+	}
+	if res := <-result; res.AccountHash != "hash-6" {
+		t.Fatalf("the clanless verification resolved to %+v, want hash-6", res)
+	}
+}
+
 func TestVerifierRefusesAnUnknownRequest(t *testing.T) {
 	verifier := NewVerifier()
 	if verifier.Complete(999, "varietyz", "Zezima", "hash-4") {

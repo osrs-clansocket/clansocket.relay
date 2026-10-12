@@ -3,7 +3,9 @@ package listeners
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/coder/websocket"
@@ -17,7 +19,10 @@ import (
 	"clansocket-go-app/internal/ingest/types"
 )
 
-const commandBuffer = 64
+const (
+	commandBuffer      = 64
+	forwardedForHeader = "X-Forwarded-For"
+)
 
 type Sink interface {
 	Forward(types.Tagged)
@@ -31,7 +36,7 @@ type Counters interface {
 }
 
 type ClaimSink interface {
-	Complete(id int64, respondingClan, rank string, now time.Time) bool
+	Complete(id int64, respondingClan string, confirmer types.Confirmer, now time.Time) bool
 }
 
 type VerifySink interface {
@@ -39,12 +44,18 @@ type VerifySink interface {
 }
 
 type Config struct {
-	Freshness      time.Duration
-	DedupWindow    time.Duration
-	BucketSize     float64
-	BucketRefill   float64
-	SocketsPerHash int
-	ReadLimit      int64
+	Freshness       time.Duration
+	UnauthedBurst   float64
+	UnauthedRefill  float64
+	AuthedBurst     float64
+	AuthedRefill    float64
+	SocketsPerHash  int
+	ReadLimit       int64
+	IdentityTimeout time.Duration
+	PingInterval    time.Duration
+	PongTimeout     time.Duration
+	UpgradeLimiter  *throttling.KeyedLimiter
+	TrustForwarded  bool
 }
 
 type Listener struct {
@@ -72,6 +83,10 @@ func New(cfg Config, sessions *stores.Sessions, sink Sink, counters Counters, cl
 }
 
 func (l *Listener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if l.cfg.UpgradeLimiter != nil && !l.cfg.UpgradeLimiter.Allow(l.clientIP(r), time.Now()) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		return
+	}
 	conn, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		return
@@ -82,29 +97,53 @@ func (l *Listener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	l.run(r.Context(), conn)
 }
 
+func (l *Listener) clientIP(r *http.Request) string {
+	if l.cfg.TrustForwarded {
+		first, _, _ := strings.Cut(r.Header.Get(forwardedForHeader), ",")
+		if first = strings.TrimSpace(first); first != "" {
+			return first
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
 func (l *Listener) run(parent context.Context, conn *websocket.Conn) {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 
 	now := time.Now()
 	sess := &stores.Session{
-		ID:       factories.NewSessionID(now),
-		Bucket:   throttling.NewBucket(l.cfg.BucketSize, l.cfg.BucketRefill, now),
-		Dedup:    caches.NewDedup(l.cfg.DedupWindow, now),
-		Out:      make(chan types.Frame, commandBuffer),
-		OpenedAt: now,
+		ID:        factories.NewSessionID(now),
+		Bucket:    throttling.NewBucket(l.cfg.UnauthedBurst, l.cfg.UnauthedRefill, now),
+		Snapshots: caches.NewSnapshots(),
+		Out:       make(chan types.Frame, commandBuffer),
+		OpenedAt:  now,
 	}
 	l.sessions.Open(sess)
 	defer l.closeSession(sess)
 
+	if l.cfg.IdentityTimeout > 0 {
+		timer := time.AfterFunc(l.cfg.IdentityTimeout, func() {
+			if !sess.Authenticated() {
+				_ = conn.Close(websocket.StatusPolicyViolation, constants.ReasonIdentityTimeout)
+			}
+		})
+		defer timer.Stop()
+	}
+
 	go l.write(ctx, conn, sess)
+	go l.heartbeat(ctx, conn)
 
 	for {
 		_, data, err := conn.Read(ctx)
 		if err != nil {
 			return
 		}
-		l.consume(sess, data)
+		l.consume(conn, sess, data)
 	}
 }
 
@@ -125,155 +164,33 @@ func (l *Listener) write(ctx context.Context, conn *websocket.Conn, sess *stores
 	}
 }
 
-func (l *Listener) closeSession(sess *stores.Session) {
-	if sess.Identity.AccountHash != "" {
-		l.cap.Release(sess.Identity.AccountHash)
-	}
-	l.sessions.Close(sess.ID)
-}
-
-func (l *Listener) consume(sess *stores.Session, data []byte) {
-	now := time.Now()
-
-	if !sess.Bucket.Allow(now) {
-		l.counters.Throttled()
+func (l *Listener) heartbeat(ctx context.Context, conn *websocket.Conn) {
+	if l.cfg.PingInterval <= 0 {
 		return
 	}
-
-	var head struct {
-		Type string `json:"type"`
-	}
-	if json.Unmarshal(data, &head) == nil && head.Type != "" {
-		l.handleResponse(sess, head.Type, data, now)
-		return
-	}
-
-	var env types.Envelope
-	if err := json.Unmarshal(data, &env); err != nil {
-		return
-	}
-
-	telemetry := make([]types.Event, 0, len(env.Events))
-	for _, ev := range env.Events {
-		switch ev.Type {
-		case constants.TypeIdentity:
-			l.handleIdentity(sess, ev, now)
-		case constants.TypeLoginState:
-			l.handleLoginState(sess, ev)
-		default:
-			telemetry = append(telemetry, ev)
+	ticker := time.NewTicker(l.cfg.PingInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			pingCtx, cancel := context.WithTimeout(ctx, l.cfg.PongTimeout)
+			err := conn.Ping(pingCtx)
+			cancel()
+			if err != nil {
+				_ = conn.Close(websocket.StatusPolicyViolation, constants.ReasonPongTimeout)
+				return
+			}
 		}
 	}
-
-	if len(telemetry) == 0 {
-		return
-	}
-
-	clanID, clanVerified := sess.Clan()
-	admitted, reason := l.guard.Admit(guards.Session{
-		Authenticated: sess.Authenticated,
-		ClanID:        clanID,
-		ClanVerified:  clanVerified,
-		Identity:      sess.Identity,
-	}, now)
-	if !admitted {
-		l.counters.Refused(reason)
-		return
-	}
-
-	for _, ev := range telemetry {
-		l.forward(sess, clanID, ev, now)
-	}
 }
 
-func (l *Listener) handleIdentity(sess *stores.Session, ev types.Event, now time.Time) {
-	var in struct {
-		RSN         string `json:"rsn"`
-		AccountHash string `json:"accountHash"`
-		ClanName    string `json:"clanName"`
-		ClanRank    string `json:"clanRank"`
+func (l *Listener) closeSession(sess *stores.Session) {
+	if hash, _ := sess.Account(); hash != "" {
+		l.cap.Release(hash)
 	}
-	if err := json.Unmarshal(ev.Fields, &in); err != nil || in.AccountHash == "" {
-		return
-	}
-
-	if sess.Identity.AccountHash == "" && !l.cap.Acquire(in.AccountHash) {
-		l.counters.Refused(guards.ReasonUnauthenticated)
-		return
-	}
-
-	sess.Authenticated = true
-	sess.Identity.AccountHash = in.AccountHash
-	sess.Identity.RSN = in.RSN
-	sess.Identity.ClanName = in.ClanName
-	sess.Identity.ClanRank = in.ClanRank
-	sess.Identity.LoggedIn = true
-	sess.Identity.ObservedAt = now.UnixMilli()
-
-	clan := types.FoldClan(in.ClanName)
-	sess.SetClan(clan, clan != "")
-
-	if !sess.Welcomed {
-		l.send(sess, factories.Welcome(sess.ID))
-		sess.Welcomed = true
-	}
-	if clan != "" {
-		l.send(sess, factories.IdentityOK())
-	}
-}
-
-func (l *Listener) handleLoginState(sess *stores.Session, ev types.Event) {
-	var in struct {
-		State string `json:"state"`
-	}
-	if err := json.Unmarshal(ev.Fields, &in); err != nil {
-		return
-	}
-	switch in.State {
-	case constants.StateLoggedIn:
-		sess.Identity.LoggedIn = true
-	case constants.StateLoginScreen:
-		sess.Identity.LoggedIn = false
-	}
-}
-
-func (l *Listener) handleResponse(sess *stores.Session, frameType string, data []byte, now time.Time) {
-	switch frameType {
-	case constants.TypeClaimResponse:
-		l.handleClaimResponse(sess, data, now)
-	case constants.TypeRSNVerifyResponse:
-		l.handleVerifyResponse(sess, data)
-	}
-}
-
-func (l *Listener) handleClaimResponse(sess *stores.Session, data []byte, now time.Time) {
-	if l.claims == nil {
-		return
-	}
-	var in struct {
-		RequestID int64  `json:"requestId"`
-		Action    string `json:"action"`
-	}
-	if json.Unmarshal(data, &in) != nil || in.Action != constants.ActionConfirm {
-		return
-	}
-	clanID, _ := sess.Clan()
-	l.claims.Complete(in.RequestID, clanID, sess.Identity.ClanRank, now)
-}
-
-func (l *Listener) handleVerifyResponse(sess *stores.Session, data []byte) {
-	if l.verifies == nil {
-		return
-	}
-	var in struct {
-		RequestID int64  `json:"requestId"`
-		Action    string `json:"action"`
-	}
-	if json.Unmarshal(data, &in) != nil || in.Action != constants.ActionConfirm {
-		return
-	}
-	clanID, _ := sess.Clan()
-	l.verifies.Complete(in.RequestID, clanID, sess.Identity.RSN, sess.Identity.AccountHash)
+	l.sessions.Close(sess.ID)
 }
 
 func (l *Listener) send(sess *stores.Session, f types.Frame) {
@@ -281,19 +198,4 @@ func (l *Listener) send(sess *stores.Session, f types.Frame) {
 	case sess.Out <- f:
 	default:
 	}
-}
-
-func (l *Listener) forward(sess *stores.Session, clanID string, ev types.Event, now time.Time) {
-	if !sess.Dedup.Fresh(ev.DedupHash, now) {
-		l.counters.Duplicate()
-		return
-	}
-	l.counters.Accepted(clanID, ev.Type)
-	l.sink.Forward(types.Tagged{
-		ClanID:      clanID,
-		AccountHash: sess.Identity.AccountHash,
-		EventType:   ev.Type,
-		ReceivedAt:  now.UnixMilli(),
-		Body:        ev.Fields,
-	})
 }

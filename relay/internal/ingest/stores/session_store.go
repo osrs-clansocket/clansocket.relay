@@ -2,6 +2,7 @@ package stores
 
 import (
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"clansocket-go-app/internal/ingest/caches"
@@ -9,19 +10,36 @@ import (
 	"clansocket-go-app/internal/ingest/types"
 )
 
-type Session struct {
-	ID            string
-	Authenticated bool
-	Welcomed      bool
-	Identity      types.Identity
-	Bucket        *throttling.Bucket
-	Dedup         *caches.Dedup
-	Out           chan types.Frame
-	OpenedAt      time.Time
+type RejectCounts struct {
+	Unauthed  int
+	Stale     int
+	LoggedOut int
+}
 
-	mu           sync.RWMutex
-	clanID       string
-	clanVerified bool
+type Session struct {
+	ID        string
+	Identity  types.Identity
+	Bucket    *throttling.Bucket
+	Snapshots *caches.Snapshots
+	Out       chan types.Frame
+	OpenedAt  time.Time
+	LastSeq   int64
+	Rejects   RejectCounts
+
+	authenticated atomic.Bool
+	mu            sync.RWMutex
+	clanID        string
+	clanVerified  bool
+	accountHash   string
+	foldedRSN     string
+}
+
+func (s *Session) MarkAuthenticated() bool {
+	return !s.authenticated.Swap(true)
+}
+
+func (s *Session) Authenticated() bool {
+	return s.authenticated.Load()
 }
 
 func (s *Session) SetClan(id string, verified bool) {
@@ -35,6 +53,19 @@ func (s *Session) Clan() (string, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.clanID, s.clanVerified
+}
+
+func (s *Session) SetAccount(accountHash, rsn string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.accountHash = accountHash
+	s.foldedRSN = types.FoldRSN(rsn)
+}
+
+func (s *Session) Account() (string, string) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.accountHash, s.foldedRSN
 }
 
 type Sessions struct {
@@ -85,10 +116,33 @@ func (s *Sessions) ForClan(clanID string) []*Session {
 }
 
 func (s *Sessions) Deliver(clanID string, f types.Frame) int {
+	return s.deliverWhere(f, func(sess *Session) bool {
+		id, _ := sess.Clan()
+		return id == clanID
+	})
+}
+
+func (s *Sessions) DeliverToAccount(clanID, accountHash string, f types.Frame) int {
+	return s.deliverWhere(f, func(sess *Session) bool {
+		id, _ := sess.Clan()
+		hash, _ := sess.Account()
+		return id == clanID && hash == accountHash
+	})
+}
+
+func (s *Sessions) DeliverToRSN(rsn string, f types.Frame) int {
+	folded := types.FoldRSN(rsn)
+	return s.deliverWhere(f, func(sess *Session) bool {
+		_, sessionRSN := sess.Account()
+		return folded != "" && sessionRSN == folded
+	})
+}
+
+func (s *Sessions) deliverWhere(f types.Frame, matches func(*Session) bool) int {
 	s.mu.RLock()
 	targets := make([]*Session, 0)
 	for _, sess := range s.byID {
-		if id, _ := sess.Clan(); id == clanID && sess.Out != nil {
+		if sess.Out != nil && matches(sess) {
 			targets = append(targets, sess)
 		}
 	}

@@ -2,6 +2,7 @@ package policies
 
 import (
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"strconv"
@@ -26,7 +27,7 @@ func NewGrantAuthority(priv ed25519.PrivateKey) *GrantAuthority {
 }
 
 func GrantAuthorityFromSeed(seed string) (*GrantAuthority, error) {
-	raw, err := base64.RawURLEncoding.DecodeString(seed)
+	raw, err := base64.RawURLEncoding.Strict().DecodeString(seed)
 	if err != nil || len(raw) != ed25519.SeedSize {
 		return nil, errors.New("signing seed must be a base64url ed25519 seed")
 	}
@@ -44,11 +45,11 @@ func (a *GrantAuthority) Verify(token string, now time.Time) (Grant, bool) {
 	if dot < 0 {
 		return Grant{}, false
 	}
-	payload, err := base64.RawURLEncoding.DecodeString(token[:dot])
+	payload, err := base64.RawURLEncoding.Strict().DecodeString(token[:dot])
 	if err != nil {
 		return Grant{}, false
 	}
-	sig, err := base64.RawURLEncoding.DecodeString(token[dot+1:])
+	sig, err := base64.RawURLEncoding.Strict().DecodeString(token[dot+1:])
 	if err != nil || !ed25519.Verify(a.pub, payload, sig) {
 		return Grant{}, false
 	}
@@ -60,6 +61,11 @@ func (a *GrantAuthority) Verify(token string, now time.Time) (Grant, bool) {
 		return Grant{}, false
 	}
 	return g, true
+}
+
+func GrantID(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
 func VerifyPossession(consumerKey ed25519.PublicKey, nonce, sig []byte) bool {
@@ -80,7 +86,7 @@ func parseCanonicalGrant(payload []byte) (Grant, bool) {
 	if len(parts) != 4 {
 		return Grant{}, false
 	}
-	key, err := base64.RawURLEncoding.DecodeString(parts[1])
+	key, err := base64.RawURLEncoding.Strict().DecodeString(parts[1])
 	if err != nil || len(key) != ed25519.PublicKeySize {
 		return Grant{}, false
 	}
