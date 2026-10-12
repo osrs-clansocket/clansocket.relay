@@ -1,0 +1,24 @@
+<!doctype html>
+<section aria-labelledby="consumers-h">
+    <h2 id="consumers-h">Consumers</h2>
+    <p class="lead">A consumer is a site or service that a clan's Owner or Deputy Owner has allowed to receive the clan's stream. The consumer stores, shows and decides; the relay only delivers.</p>
+    <div class="grid grid--wide" data-consumers="directory">
+        <p class="notice">Loading the consumer directory.</p>
+    </div>
+</section>
+<section aria-labelledby="become-h">
+    <h2 id="become-h">Become a consumer</h2>
+    <p class="lead">Any service can build on the relay. There is no sign-up: a clan grants access in game, and the grant is the key.</p>
+    <div class="card">
+        <ol class="steps">
+            <li>Generate an Ed25519 key pair and keep the private key on your server.</li>
+            <li>Send <code>POST /v1/clans/{clanId}/claim</code> with your public key. The relay asks an online Owner or Deputy Owner of that clan to confirm in game.</li>
+            <li>On their confirmation you receive a signed grant. Store it; the relay does not keep it.</li>
+            <li>Open <code>GET /v1/clans/{clanId}/stream</code>, send the grant, and sign the challenge with your private key. Events arrive as they happen.</li>
+            <li>Send commands to the clan's plugins with <code>POST /v1/clans/{clanId}/commands</code>, signed with the same key.</li>
+            <li>End access at any time with <code>POST /v1/clans/{clanId}/revoke</code>. Open streams close and the grant is refused until it expires.</li>
+            <li>Delivery is live only. Events sent while your stream is down are not kept, so rebuild state from the next snapshots the plugin sends.</li>
+        </ol>
+        <p>The full request and frame shapes are on the <a href="#api">API</a> tab.</p>
+    </div>
+</section>

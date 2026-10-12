@@ -10,6 +10,7 @@ import (
 	"github.com/coder/websocket"
 
 	"clansocket-go-app/internal/ingest/constants"
+	"clansocket-go-app/internal/ingest/counters"
 	"clansocket-go-app/internal/ingest/factories"
 	"clansocket-go-app/internal/ingest/guards"
 	"clansocket-go-app/internal/ingest/stores"
@@ -61,7 +62,7 @@ func (l *Listener) handleHello(conn *websocket.Conn, sess *stores.Session, data 
 		ProtocolVersion *int `json:"protocolVersion"`
 	}
 	if json.Unmarshal(data, &in) == nil && in.ProtocolVersion != nil && *in.ProtocolVersion != constants.ProtocolVersion {
-		l.refuseNow(conn, fmt.Sprintf("%s: client=%d server=%d", constants.ReasonProtocolPrefix, *in.ProtocolVersion, constants.ProtocolVersion))
+		l.refuseNow(conn, sess, counters.CauseProtocolMismatch, fmt.Sprintf("%s: client=%d server=%d", constants.ReasonProtocolPrefix, *in.ProtocolVersion, constants.ProtocolVersion))
 		return
 	}
 	l.send(sess, factories.Welcome(sess.ID))
@@ -136,7 +137,7 @@ func (l *Listener) handleIdentity(conn *websocket.Conn, sess *stores.Session, ev
 
 	held, _ := sess.Account()
 	if held != "" && held != in.AccountHash {
-		l.refuseNow(conn, constants.ReasonAccountChanged)
+		l.refuseNow(conn, sess, counters.CauseAccountChanged, constants.ReasonAccountChanged)
 		return false
 	}
 	if held == "" && !l.cap.Acquire(in.AccountHash) {
@@ -155,6 +156,7 @@ func (l *Listener) handleIdentity(conn *websocket.Conn, sess *stores.Session, ev
 	sess.Rejects.LoggedOut = 0
 	if sess.MarkAuthenticated() {
 		sess.Bucket.Reconfigure(l.cfg.AuthedBurst, l.cfg.AuthedRefill, now)
+		l.sockets.Authenticated()
 	}
 
 	clan := types.FoldClan(in.ClanName)
@@ -213,30 +215,37 @@ func (l *Listener) answerRefusal(conn *websocket.Conn, sess *stores.Session, rea
 	switch reason {
 	case guards.ReasonUnauthenticated:
 		sess.Rejects.Unauthed++
-		l.answerOrClose(conn, sess, factories.Error(constants.ReasonAuthRequired), sess.Rejects.Unauthed, unauthedRejectCap, constants.ReasonUnauthedFlood)
+		l.answerOrClose(conn, sess, factories.Error(constants.ReasonAuthRequired), sess.Rejects.Unauthed, rejectLimit{unauthedRejectCap, counters.CauseUnauthedFlood, constants.ReasonUnauthedFlood})
 	case guards.ReasonIdentityStale:
 		sess.Rejects.Stale++
-		l.answerOrClose(conn, sess, factories.Reidentify(), sess.Rejects.Stale, staleRejectCap, constants.ReasonReidentifyIdle)
+		l.answerOrClose(conn, sess, factories.Reidentify(), sess.Rejects.Stale, rejectLimit{staleRejectCap, counters.CauseReidentifyIgnored, constants.ReasonReidentifyIdle})
 	case guards.ReasonLoggedOut:
 		sess.Rejects.LoggedOut++
-		l.answerOrClose(conn, sess, factories.Error(constants.ReasonNotLoggedIn), sess.Rejects.LoggedOut, loggedOutRejectCap, constants.ReasonLoggedOutFlood)
+		l.answerOrClose(conn, sess, factories.Error(constants.ReasonNotLoggedIn), sess.Rejects.LoggedOut, rejectLimit{loggedOutRejectCap, counters.CauseLoggedOutFlood, constants.ReasonLoggedOutFlood})
 	case guards.ReasonClanUnverified:
 	}
 }
 
-func (l *Listener) answerOrClose(conn *websocket.Conn, sess *stores.Session, answer types.Frame, count, limit int, closeReason string) {
-	if count >= limit {
-		l.refuseNow(conn, closeReason)
+type rejectLimit struct {
+	count  int
+	cause  counters.Cause
+	reason string
+}
+
+func (l *Listener) answerOrClose(conn *websocket.Conn, sess *stores.Session, answer types.Frame, count int, limit rejectLimit) {
+	if count >= limit.count {
+		l.refuseNow(conn, sess, limit.cause, limit.reason)
 		return
 	}
 	l.send(sess, answer)
 }
 
-func (l *Listener) refuseNow(conn *websocket.Conn, reason string) {
+func (l *Listener) refuseNow(conn *websocket.Conn, sess *stores.Session, cause counters.Cause, reason string) {
+	sess.Closing.Mark(cause)
 	ctx, cancel := context.WithTimeout(context.Background(), refuseWriteTimeout)
 	defer cancel()
-	if data, err := json.Marshal(factories.Error(reason)); err == nil {
-		_ = conn.Write(ctx, websocket.MessageText, data)
+	if data, err := json.Marshal(factories.Error(reason)); err == nil && conn.Write(ctx, websocket.MessageText, data) == nil {
+		l.sockets.Sent(len(data), time.Now())
 	}
 	_ = conn.Close(websocket.StatusPolicyViolation, reason)
 }
@@ -282,7 +291,7 @@ func (l *Listener) handleConfigRequest(sess *stores.Session, data []byte, now ti
 		l.counters.Refused(guards.ReasonUnauthenticated)
 		return
 	}
-	l.counters.Accepted(clanID, constants.TypeClanConfigReq)
+	l.counters.Accepted(constants.TypeClanConfigReq, now)
 	l.sink.Forward(types.Tagged{
 		ClanID:      clanID,
 		AccountHash: sess.Identity.AccountHash,
@@ -293,7 +302,7 @@ func (l *Listener) handleConfigRequest(sess *stores.Session, data []byte, now ti
 }
 
 func (l *Listener) forward(sess *stores.Session, clanID string, ev types.Event, now time.Time) {
-	l.counters.Accepted(clanID, ev.Type)
+	l.counters.Accepted(ev.Type, now)
 	l.sink.Forward(types.Tagged{
 		ClanID:      clanID,
 		AccountHash: sess.Identity.AccountHash,

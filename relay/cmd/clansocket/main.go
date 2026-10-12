@@ -1,26 +1,62 @@
 package main
 
 import (
-	"encoding/json"
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
+	"runtime"
+	"runtime/debug"
 	"time"
 
+	"clansocket-go-app/contract"
+	deliverycounters "clansocket-go-app/internal/delivery/counters"
+	"clansocket-go-app/internal/delivery/emitters"
 	deliverylisteners "clansocket-go-app/internal/delivery/listeners"
 	"clansocket-go-app/internal/delivery/registries"
+	"clansocket-go-app/internal/delivery/reporters"
+	deliverytypes "clansocket-go-app/internal/delivery/types"
 	"clansocket-go-app/internal/identity/coordinators"
 	"clansocket-go-app/internal/identity/policies"
 	identitystores "clansocket-go-app/internal/identity/stores"
+	"clansocket-go-app/internal/ingest/constants"
 	"clansocket-go-app/internal/ingest/counters"
 	"clansocket-go-app/internal/ingest/listeners"
 	"clansocket-go-app/internal/ingest/stores"
 	"clansocket-go-app/internal/ingest/throttling"
+	"clansocket-go-app/web"
+)
+
+var version = "dev"
+
+const (
+	grantLifetime   = 180 * 24 * time.Hour
+	consentWait     = 60 * time.Second
+	consentBurst    = 5
+	consentRefill   = 0.1
+	upgradeBurst    = 20
+	upgradeRefill   = 20.0 / 60.0
+	limiterIdle     = 10 * time.Minute
+	statsBurst      = 30
+	statsRefill     = 1
+	statsInterval   = time.Second
+	statsReaders    = 256
+	statsKeepalive  = 30 * time.Second
+	vcsRevision     = "vcs.revision"
+	vcsTime         = "vcs.time"
+	vcsModified     = "vcs.modified"
+	modifiedSuffix  = "+modified"
+	fingerprintSize = 16
 )
 
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	started := time.Now()
 
 	addr, err := requireEnv("CLANSOCKET_ADDR")
 	if err != nil {
@@ -39,14 +75,14 @@ func main() {
 		os.Exit(1)
 	}
 
-	tally := counters.NewBatch()
-	sessions := stores.NewSessions()
-	subscribers := registries.NewSubscribers()
-	revocations := identitystores.NewRevocations()
-	notary := coordinators.NewNotary(authority, 180*24*time.Hour)
-	verifier := coordinators.NewVerifier()
+	eventTypes, err := contract.EventTypes()
+	if err != nil {
+		log.Error("boot failed", "err", err)
+		os.Exit(1)
+	}
 
-	ingest := listeners.New(listeners.Config{
+	trustForwarded := os.Getenv("CLANSOCKET_BEHIND_PROXY") == "1"
+	ingestConfig := listeners.Config{
 		Freshness:       10 * time.Minute,
 		UnauthedBurst:   30,
 		UnauthedRefill:  10,
@@ -57,36 +93,89 @@ func main() {
 		IdentityTimeout: 30 * time.Second,
 		PingInterval:    30 * time.Second,
 		PongTimeout:     10 * time.Second,
-		UpgradeLimiter:  throttling.NewKeyedLimiter(20, 20.0/60.0, 10*time.Minute),
-		TrustForwarded:  os.Getenv("CLANSOCKET_BEHIND_PROXY") == "1",
-	}, sessions, subscribers, tally, notary, verifier)
-
-	subscribe := deliverylisteners.New(deliverylisteners.Config{
+		UpgradeLimiter:  throttling.NewKeyedLimiter(upgradeBurst, upgradeRefill, limiterIdle),
+		TrustForwarded:  trustForwarded,
+	}
+	streamConfig := deliverylisteners.Config{
 		Buffer:       256,
 		ReadLimit:    1 << 16,
 		AuthTimeout:  5 * time.Second,
 		PingInterval: 30 * time.Second,
 		PongTimeout:  90 * time.Second,
-	}, authority, revocations, subscribers)
+	}
 
-	consentLimiter := throttling.NewKeyedLimiter(5, 0.1, 10*time.Minute)
-	verifyConfig := deliverylisteners.VerifyConfig{Wait: 60 * time.Second}
+	pulse := counters.NewPulse()
+	batches := counters.NewBatch(pulse, append(eventTypes, constants.TypeClanConfigReq))
+	sockets := counters.NewSocket(pulse)
+	streams := deliverycounters.NewSubscriber(pulse)
+	consents := deliverycounters.NewConsent(pulse)
+	commandTally := deliverycounters.NewCommand(pulse)
 
-	commands := deliverylisteners.NewCommands(authority, revocations, sessions)
-	revoke := deliverylisteners.NewRevokes(authority, revocations, subscribers)
-	claim := deliverylisteners.NewClaimRequests(deliverylisteners.ClaimConfig{Wait: 60 * time.Second}, notary, sessions, consentLimiter)
+	sessions := stores.NewSessions()
+	subscribers := registries.NewSubscribers()
+	revocations := identitystores.NewRevocations()
+	notary := coordinators.NewNotary(authority, grantLifetime)
+	verifier := coordinators.NewVerifier()
+
+	ingest := listeners.New(ingestConfig, sessions, subscribers, batches, sockets, notary, verifier)
+	subscribe := deliverylisteners.New(streamConfig, authority, revocations, subscribers, streams)
+
+	consentLimiter := throttling.NewKeyedLimiter(consentBurst, consentRefill, limiterIdle)
+	verifyConfig := deliverylisteners.VerifyConfig{Wait: consentWait}
+
+	commands := deliverylisteners.NewCommands(authority, revocations, sessions, commandTally)
+	revoke := deliverylisteners.NewRevokes(authority, revocations, subscribers, commandTally)
+	claim := deliverylisteners.NewClaimRequests(deliverylisteners.ClaimConfig{Wait: consentWait}, notary, sessions, consentLimiter)
 	verify := deliverylisteners.NewVerifyRequests(verifyConfig, verifier, sessions, consentLimiter)
 	verifyClanless := deliverylisteners.NewClanlessVerifyRequests(verifyConfig, verifier, sessions, consentLimiter)
+
+	facts := relayFacts(started, authority, ingestConfig, streamConfig)
+	facts.Version, facts.Commit, facts.BuiltAt = buildFacts(version)
+	reporter := reporters.New(reporters.Sources{
+		Facts:       facts,
+		Batches:     batches,
+		Sockets:     sockets,
+		Streams:     streams,
+		Consents:    consents,
+		Commands:    commandTally,
+		Sessions:    sessions,
+		Subscribers: subscribers,
+		Revocations: revocations,
+	})
+	emitter := emitters.New(reporter, pulse, statsInterval, statsReaders)
+	stats := deliverylisteners.NewStats(deliverylisteners.StatsConfig{
+		Limiter:        throttling.NewKeyedLimiter(statsBurst, statsRefill, limiterIdle),
+		TrustForwarded: trustForwarded,
+		Keepalive:      statsKeepalive,
+	}, emitter)
+	go emitter.Run(context.Background())
 
 	mux := http.NewServeMux()
 	mux.Handle("/data", ingest)
 	mux.Handle("GET /v1/clans/{clanId}/stream", subscribe)
-	mux.Handle("POST /v1/clans/{clanId}/commands", commands)
-	mux.Handle("POST /v1/clans/{clanId}/revoke", revoke)
-	mux.Handle("POST /v1/clans/{clanId}/claim", claim)
-	mux.Handle("POST /v1/clans/{clanId}/verify", verify)
-	mux.Handle("POST /v1/verify", verifyClanless)
-	mux.HandleFunc("/metrics", metricsHandler(tally, sessions, subscribers, revocations))
+	mux.Handle("POST /v1/clans/{clanId}/commands", deliverycounters.Counted(commands, commandTally.Request))
+	mux.Handle("POST /v1/clans/{clanId}/revoke", deliverycounters.Counted(revoke, commandTally.Revoke))
+	mux.Handle("POST /v1/clans/{clanId}/claim", deliverycounters.Counted(claim, consents.Claim))
+	mux.Handle("POST /v1/clans/{clanId}/verify", deliverycounters.Counted(verify, consents.Verify))
+	mux.Handle("POST /v1/verify", deliverycounters.Counted(verifyClanless, consents.Verify))
+	mux.Handle("GET /v1/stats", stats.Snapshot())
+	mux.Handle("GET /v1/stats/stream", stats.Stream())
+	var uptime deliverylisteners.UptimeSource
+	if raw := os.Getenv("CLANSOCKET_WATCHDOG_URL"); raw != "" {
+		watchdog, err := url.Parse(raw)
+		if err != nil || watchdog.Scheme == "" || watchdog.Host == "" {
+			log.Error("boot failed", "err", "CLANSOCKET_WATCHDOG_URL must be an absolute URL")
+			os.Exit(1)
+		}
+		history := stats.History(watchdog)
+		mux.Handle("GET /v1/history", history)
+		mux.Handle("GET /v1/incidents", history)
+		uptime = deliverylisteners.WatchdogUptime(watchdog)
+	}
+	mux.Handle("GET /v1/status.svg", stats.Badge(uptime))
+	mux.Handle("GET /{$}", web.Page())
+	mux.Handle("GET /assets/", web.Assets())
+	mux.Handle("GET /.well-known/security.txt", web.SecurityTxt())
 
 	srv := &http.Server{
 		Addr:              addr,
@@ -109,19 +198,65 @@ func requireEnv(name string) (string, error) {
 	return v, nil
 }
 
-func metricsHandler(tally *counters.Batch, sessions *stores.Sessions, subscribers *registries.Subscribers, revocations *identitystores.Revocations) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
-		snap := tally.Read()
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"sockets":     sessions.Count(),
-			"subscribers": subscribers.Count(),
-			"accepted":    snap.Accepted,
-			"refused":     snap.Refused,
-			"duplicates":  snap.Duplicates,
-			"throttled":   snap.Throttled,
-			"dropped":     subscribers.Dropped(),
-			"revoked":     revocations.Count(),
-		})
+func relayFacts(started time.Time, authority *policies.GrantAuthority, ingest listeners.Config, stream deliverylisteners.Config) deliverytypes.RelayFacts {
+	key := authority.PublicKey()
+	sum := sha256.Sum256(key)
+	return deliverytypes.RelayFacts{
+		GoVersion:             runtime.Version(),
+		ProtocolVersion:       constants.ProtocolVersion,
+		ContractSha256:        contract.Hash(),
+		StartedAtMs:           started.UnixMilli(),
+		SigningKey:            base64.RawURLEncoding.EncodeToString(key),
+		SigningKeyFingerprint: hex.EncodeToString(sum[:fingerprintSize]),
+		GrantLifetimeSeconds:  int64(grantLifetime.Seconds()),
+		Limits: deliverytypes.Limits{
+			IdentityFreshnessSeconds:  int64(ingest.Freshness.Seconds()),
+			UnauthedBurst:             ingest.UnauthedBurst,
+			UnauthedRefillPerSecond:   ingest.UnauthedRefill,
+			AuthedBurst:               ingest.AuthedBurst,
+			AuthedRefillPerSecond:     ingest.AuthedRefill,
+			SocketsPerAccount:         ingest.SocketsPerHash,
+			PluginFrameBytesMax:       ingest.ReadLimit,
+			StreamFrameBytesMax:       stream.ReadLimit,
+			StreamBufferEvents:        stream.Buffer,
+			IdentityTimeoutSeconds:    int64(ingest.IdentityTimeout.Seconds()),
+			PluginPingIntervalSeconds: int64(ingest.PingInterval.Seconds()),
+			PluginPongTimeoutSeconds:  int64(ingest.PongTimeout.Seconds()),
+			StreamAuthTimeoutSeconds:  int64(stream.AuthTimeout.Seconds()),
+			StreamPingIntervalSeconds: int64(stream.PingInterval.Seconds()),
+			StreamPongTimeoutSeconds:  int64(stream.PongTimeout.Seconds()),
+			ConsentWaitSeconds:        int64(consentWait.Seconds()),
+			UpgradeBurst:              upgradeBurst,
+			UpgradeRefillPerSecond:    upgradeRefill,
+			ConsentBurst:              consentBurst,
+			ConsentRefillPerSecond:    consentRefill,
+		},
 	}
+}
+
+func buildFacts(release string) (string, string, string) {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return release, "", ""
+	}
+	return vcsFacts(release, info.Settings)
+}
+
+func vcsFacts(release string, settings []debug.BuildSetting) (string, string, string) {
+	var commit, builtAt string
+	modified := false
+	for _, s := range settings {
+		switch s.Key {
+		case vcsRevision:
+			commit = s.Value
+		case vcsTime:
+			builtAt = s.Value
+		case vcsModified:
+			modified = s.Value == "true"
+		}
+	}
+	if modified && commit != "" {
+		commit += modifiedSuffix
+	}
+	return release, commit, builtAt
 }

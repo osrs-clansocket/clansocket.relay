@@ -1,6 +1,7 @@
 package registries
 
 import (
+	"fmt"
 	"testing"
 
 	"clansocket-go-app/internal/ingest/types"
@@ -139,6 +140,39 @@ func TestUnsubscribeStopsDelivery(t *testing.T) {
 	}
 	if subs.Count() != 0 {
 		t.Fatalf("the table still holds %d subscriptions after unsubscribe", subs.Count())
+	}
+}
+
+func TestCensusCountsStreamsConsumersAndClans(t *testing.T) {
+	subs := NewSubscribers()
+	for i, spec := range []struct{ clan, consumer string }{{"clan-1", "key-a"}, {"clan-1", "key-a"}, {"clan-2", "key-b"}} {
+		sub := NewSubscription(fmt.Sprintf("s-%d", i), spec.clan, nil, 1)
+		sub.Consumer = spec.consumer
+		subs.Subscribe(sub)
+	}
+
+	census := subs.Census()
+	if census.Streams != 3 || census.Consumers != 2 || census.Clans != 2 {
+		t.Fatalf("the census reads %+v, want 3 streams, 2 consumers, 2 clans", census)
+	}
+}
+
+func BenchmarkForward(b *testing.B) {
+	subs := NewSubscribers()
+	for i := 0; i < 4; i++ {
+		sub := NewSubscription(fmt.Sprintf("sub-%d", i), "clan-1", nil, 1024)
+		subs.Subscribe(sub)
+		go func() {
+			for range sub.Out {
+			}
+		}()
+	}
+	payload := tagged("clan-1", "xp_drop")
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		subs.Forward(payload)
 	}
 }
 

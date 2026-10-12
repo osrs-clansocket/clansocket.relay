@@ -1,0 +1,19 @@
+<!doctype html>
+<section aria-labelledby="stability-h">
+    <h2 id="stability-h">Stability</h2>
+    <p class="lead">Uptime, downtime and incidents, recorded by a watchdog that runs beside the relay and checks it every ten seconds.</p>
+    <p class="notice" data-history-state="loading">Loading the history.</p>
+    <div class="uptime" data-history-uptime="ranges" hidden="hidden"></div>
+    <div class="strip" data-history-strip="90d" role="img" aria-label="Uptime per day over 90 days" hidden="hidden"></div>
+    <nav class="ranges" aria-label="Chart range" data-history-ranges="ranges" hidden="hidden">
+        <a class="ranges__range" href="#stability?range=24h" data-range="24h">24 hours</a>
+        <a class="ranges__range" href="#stability?range=7d" data-range="7d">7 days</a>
+        <a class="ranges__range" href="#stability?range=30d" data-range="30d">30 days</a>
+        <a class="ranges__range" href="#stability?range=90d" data-range="90d">90 days</a>
+    </nav>
+    <div class="grid grid--wide" data-history-charts="selected" hidden="hidden"></div>
+    <div class="card" data-history-incidents="all" hidden="hidden">
+        <h3>Incidents</h3>
+        <table><caption class="skip">Incidents</caption><thead><tr><th scope="col">Started</th><th scope="col">Ended</th><th scope="col">Length</th><th scope="col">Cause</th></tr></thead><tbody></tbody></table>
+    </div>
+</section>

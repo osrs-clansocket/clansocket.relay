@@ -3,8 +3,10 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
+	deliverytypes "clansocket-go-app/internal/delivery/types"
 	"clansocket-go-app/internal/ingest/constants"
 )
 
@@ -32,6 +34,24 @@ func TestGeneratedContractIsNotStale(t *testing.T) {
 	}
 	if string(committed) != render(testWire(t)) {
 		t.Fatalf("the generated contract is stale; run `go run ./cmd/contractgen` and commit %s", relativePath)
+	}
+}
+
+func TestGeneratedReferenceIsNotStale(t *testing.T) {
+	committed, err := os.ReadFile(filepath.Join("..", "..", htmlPath))
+	if err != nil {
+		t.Fatalf("the generated API reference is missing (%v); run `go run ./cmd/contractgen`", err)
+	}
+	if string(committed) != renderHTML(testWire(t)) {
+		t.Fatalf("the generated API reference is stale; run `go run ./cmd/contractgen` and commit %s", htmlPath)
+	}
+}
+
+func TestEveryStatsFieldIsDescribed(t *testing.T) {
+	for _, f := range statsFields(reflect.TypeOf(deliverytypes.Stats{}), "") {
+		if f.Note == "" {
+			t.Errorf("stats field %q has no desc tag", f.JSON)
+		}
 	}
 }
 

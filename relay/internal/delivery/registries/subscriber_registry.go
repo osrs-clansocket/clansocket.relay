@@ -18,6 +18,8 @@ type Subscription struct {
 	filter  map[string]struct{}
 	ended   chan struct{}
 	endOnce sync.Once
+
+	Consumer string
 }
 
 func (s *Subscription) End() {
@@ -137,6 +139,28 @@ func (s *Subscribers) Count() int {
 		total += len(subs)
 	}
 	return total
+}
+
+type SubscriberCensus struct {
+	Streams   int
+	Consumers int
+	Clans     int
+}
+
+func (s *Subscribers) Census() SubscriberCensus {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	census := SubscriberCensus{Clans: len(s.byClan)}
+	consumers := make(map[string]struct{})
+	for _, subs := range s.byClan {
+		census.Streams += len(subs)
+		for _, sub := range subs {
+			consumers[sub.Consumer] = struct{}{}
+		}
+	}
+	census.Consumers = len(consumers)
+	return census
 }
 
 func (s *Subscribers) Dropped() uint64 {

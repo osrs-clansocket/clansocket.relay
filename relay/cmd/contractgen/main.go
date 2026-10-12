@@ -3,12 +3,14 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"os"
 	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
 
+	deliverytypes "clansocket-go-app/internal/delivery/types"
 	"clansocket-go-app/internal/ingest/constants"
 	"clansocket-go-app/internal/ingest/factories"
 	"clansocket-go-app/internal/ingest/types"
@@ -16,6 +18,7 @@ import (
 
 const (
 	relativePath     = "contract/wire-contract.generated.md"
+	htmlPath         = "web/assets/contract.generated.html"
 	pluginWirePath   = "contract/plugin-wire.generated.json"
 	sampleRequestID  = 1
 	sampleExpiresAt  = 2
@@ -88,7 +91,13 @@ func endpoints() []endpoint {
 		{Method: "POST", Path: "POST /v1/clans/{clanId}/claim", Auth: "in-game owner or deputy consent", Request: "{consumerKey, requestingName, requestedRsn}", Response: "{data:{grant, confirmedBy:{rsn, clanRank}, clanProof}} · 409 · 429 · 504"},
 		{Method: "POST", Path: "POST /v1/clans/{clanId}/verify", Auth: "in-game rsn holder consent", Request: "{requestedRsn, requestingName}", Response: "{data:{rsn, accountHash}} · 409 · 429 · 504"},
 		{Method: "POST", Path: "POST /v1/verify", Auth: "in-game rsn holder consent, any clan or none", Request: "{requestedRsn, requestingName}", Response: "{data:{rsn, accountHash}} · 409 · 429 · 504"},
-		{Method: "GET", Path: "/metrics", Auth: "none", Request: "—", Response: "socket, subscriber, batch and revocation counters"},
+		{Method: "GET", Path: "GET /v1/stats", Auth: "none, rate-limited per address", Request: "none", Response: "the relay-wide `Stats` snapshot as JSON; no clan, member or payload data"},
+		{Method: "SSE", Path: "GET /v1/stats/stream", Auth: "none, rate-limited per address, capped readers (503)", Request: "none", Response: "`event: stats` frames carrying the `Stats` snapshot, sent on change and at most once per second"},
+		{Method: "GET", Path: "GET /v1/history?range=24h|7d|30d|90d", Auth: "none, rate-limited per address", Request: "none", Response: "uptime share, peaks, at most 288 merged samples and one row per day for the range, from the watchdog beside the relay"},
+		{Method: "GET", Path: "GET /v1/incidents", Auth: "none, rate-limited per address", Request: "none", Response: "every unreachable, slow and restart incident of the last 90 days, newest first, from the watchdog"},
+		{Method: "GET", Path: "GET /v1/status.svg", Auth: "none, rate-limited per address", Request: "none", Response: "an SVG badge with the relay state, the plugins online and the 24-hour uptime from the watchdog"},
+		{Method: "GET", Path: "GET /", Auth: "none", Request: "none", Response: "the relay insight page; its assets under `/assets/`, self-hosted, under a self-only content security policy"},
+		{Method: "GET", Path: "GET /.well-known/security.txt", Auth: "none", Request: "none", Response: "the security contact"},
 	}
 }
 
@@ -180,12 +189,15 @@ func wireType(t reflect.Type) string {
 	if t == rawJSON {
 		return "json.RawMessage"
 	}
+	if t.Kind() == reflect.Pointer {
+		return wireType(t.Elem()) + " or null"
+	}
 	return t.String()
 }
 
 func render(wire pluginWire) string {
 	var b strings.Builder
-	b.WriteString("# ClanSocket relay — wire contract\n\n")
+	b.WriteString("# ClanSocket relay wire contract\n\n")
 	b.WriteString("Generated from the Go wire types and `" + pluginWirePath + "` by `cmd/contractgen`. Do not edit; change the source and run `go run ./cmd/contractgen`.\n\n")
 
 	b.WriteString("## endpoints\n\n")
@@ -244,12 +256,138 @@ func render(wire pluginWire) string {
 		b.WriteString("\n")
 	}
 
+	fmt.Fprintf(&b, "## stats\n\nThe body of `GET /v1/stats` and of each `event: stats` frame on `GET /v1/stats/stream`, schema %d. Fields are only ever added; a consumer ignores a field it does not know. Every figure is relay-wide and carries no clan, member, account or payload data.\n\n", deliverytypes.StatsSchema)
+	b.WriteString("| field | type | meaning |\n| --- | --- | --- |\n")
+	for _, f := range statsFields(reflect.TypeOf(deliverytypes.Stats{}), "") {
+		fmt.Fprintf(&b, "| `%s` | `%s` | %s |\n", f.JSON, f.Type, f.Note)
+	}
+	b.WriteString("\n")
+
 	b.WriteString("## actions and states\n\n")
 	fmt.Fprintf(&b, "- consent actions: `%s`, `%s`\n", constants.ActionConfirm, constants.ActionReject)
 	fmt.Fprintf(&b, "- login states: `%s`, `%s`\n", constants.StateLoggedIn, constants.StateLoginScreen)
 	fmt.Fprintf(&b, "- command headers: `%s`, `%s`, `%s`\n", constants.HeaderGrant, constants.HeaderTimestamp, constants.HeaderSignature)
 
 	return b.String()
+}
+
+func htmlTable(b *strings.Builder, caption string, head []string, rows [][]string) {
+	fmt.Fprintf(b, "<table><caption class=\"skip\">%s</caption><thead><tr>", html.EscapeString(caption))
+	for _, h := range head {
+		fmt.Fprintf(b, "<th scope=\"col\">%s</th>", html.EscapeString(h))
+	}
+	b.WriteString("</tr></thead><tbody>")
+	for _, row := range rows {
+		b.WriteString("<tr>")
+		for i, c := range row {
+			column := html.EscapeString(head[i])
+			if i == 0 {
+				fmt.Fprintf(b, "<td data-label=\"%s\"><code>%s</code></td>", column, html.EscapeString(c))
+				continue
+			}
+			fmt.Fprintf(b, "<td data-label=\"%s\">%s</td>", column, inlineCode(c))
+		}
+		b.WriteString("</tr>")
+	}
+	b.WriteString("</tbody></table>\n")
+}
+
+func inlineCode(s string) string {
+	parts := strings.Split(s, "`")
+	var b strings.Builder
+	for i, part := range parts {
+		escaped := html.EscapeString(part)
+		if i%2 == 1 && i < len(parts)-1 {
+			b.WriteString("<code>" + escaped + "</code>")
+			continue
+		}
+		if i%2 == 1 {
+			b.WriteString("`")
+		}
+		b.WriteString(escaped)
+	}
+	return b.String()
+}
+
+func plainList(fields []string) string {
+	if len(fields) == 0 {
+		return "none"
+	}
+	return strings.Join(fields, ", ")
+}
+
+func renderHTML(wire pluginWire) string {
+	var b strings.Builder
+
+	b.WriteString("<!doctype html>\n<h3>Endpoints</h3>\n")
+	rows := make([][]string, 0, len(endpoints()))
+	for _, e := range endpoints() {
+		route := e.Path
+		if _, after, ok := strings.Cut(e.Path, " "); ok {
+			route = after
+		}
+		rows = append(rows, []string{route, e.Method, e.Auth, e.Request, e.Response})
+	}
+	htmlTable(&b, "Endpoints", []string{"Route", "Transport", "Auth", "Request", "Response"}, rows)
+
+	b.WriteString("<h3>Consumer commands</h3>\n")
+	rows = rows[:0]
+	for _, c := range commandSpecs() {
+		rows = append(rows, []string{c.Type, plainList(c.Fields)})
+	}
+	htmlTable(&b, "Consumer commands", []string{"Command", "Payload fields"}, rows)
+
+	for _, g := range frameGroups() {
+		fmt.Fprintf(&b, "<h3>Frames, %s</h3>\n<p>%s: ", html.EscapeString(g.Title), inlineCode(g.Note))
+		for i, f := range g.Frames {
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			fmt.Fprintf(&b, "<code>%s</code>", html.EscapeString(f))
+		}
+		b.WriteString(".</p>\n")
+	}
+
+	fmt.Fprintf(&b, "<h3>Plugin events, protocol %d</h3>\n", wire.ProtocolVersion)
+	rows = rows[:0]
+	for _, m := range wire.Events {
+		rows = append(rows, []string{m.Type, plainList(m.Fields)})
+	}
+	htmlTable(&b, "Plugin events", []string{"Event", "Fields"}, rows)
+
+	b.WriteString("<h3>Stats payload</h3>\n")
+	rows = rows[:0]
+	for _, f := range statsFields(reflect.TypeOf(deliverytypes.Stats{}), "") {
+		rows = append(rows, []string{f.JSON, f.Type, f.Note})
+	}
+	htmlTable(&b, "Stats payload", []string{"Field", "Type", "Meaning"}, rows)
+
+	return b.String()
+}
+
+type statsField struct {
+	JSON string
+	Type string
+	Note string
+}
+
+func statsFields(t reflect.Type, prefix string) []statsField {
+	out := make([]statsField, 0, t.NumField())
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		name := strings.Split(f.Tag.Get("json"), ",")[0]
+		if name == "" || name == "-" {
+			continue
+		}
+		path := prefix + name
+		if f.Type.Kind() == reflect.Struct {
+			out = append(out, statsField{JSON: path, Type: "object", Note: f.Tag.Get("desc")})
+			out = append(out, statsFields(f.Type, path+".")...)
+			continue
+		}
+		out = append(out, statsField{JSON: path, Type: wireType(f.Type), Note: f.Tag.Get("desc")})
+	}
+	return out
 }
 
 func fieldList(fields []string) string {
@@ -286,4 +424,9 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Println("wrote", out)
+	if err := os.WriteFile(htmlPath, []byte(renderHTML(wire)), 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	fmt.Println("wrote", htmlPath)
 }

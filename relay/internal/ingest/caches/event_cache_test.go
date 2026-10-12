@@ -25,7 +25,9 @@ func TestSnapshotKeysAreSeparate(t *testing.T) {
 
 func TestEventWithoutHashIsAlwaysForwarded(t *testing.T) {
 	snapshots := NewSnapshots()
-	if !snapshots.Changed("xp_gained:", "") || !snapshots.Changed("xp_gained:", "") {
-		t.Fatal("an event without a hash was dropped")
+	for range 2 {
+		if !snapshots.Changed("xp_gained:", "") {
+			t.Fatal("an event without a hash was dropped")
+		}
 	}
 }

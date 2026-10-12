@@ -106,6 +106,13 @@ const (
 	ReasonProtocolPrefix  = "protocol_version_mismatch"
 )
 
+const (
+	AuthFailAuthExpected  = "auth expected"
+	AuthFailInvalidGrant  = "invalid-grant"
+	AuthFailProofExpected = "proof expected"
+	AuthFailInvalidProof  = "invalid-proof"
+)
+
 type CommandShape struct {
 	Fields  []string
 	Wrapped bool

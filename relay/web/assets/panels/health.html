@@ -1,0 +1,25 @@
+<!doctype html>
+<section aria-labelledby="health-h">
+    <h2 id="health-h">Health</h2>
+    <p class="lead">What the relay refused, dropped or closed, and why.</p>
+    <div class="grid">
+        <div class="card"><span class="card__label">Duplicates dropped</span><span class="card__value" data-k="health.duplicates" data-f="count">-</span></div>
+        <div class="card"><span class="card__label">Rate-limited frames</span><span class="card__value" data-k="health.throttled" data-f="count">-</span></div>
+        <div class="card"><span class="card__label">Slow-consumer drops</span><span class="card__value" data-k="health.slowConsumerDrops" data-f="count">-</span></div>
+        <div class="card"><span class="card__label">Outdated plugins refused</span><span class="card__value" data-k="health.protocolRefusals" data-f="count">-</span></div>
+        <div class="card"><span class="card__label">Identity timeouts</span><span class="card__value" data-k="health.identityTimeouts" data-f="count">-</span></div>
+        <div class="card"><span class="card__label">Dedup ratio</span><span class="card__value" data-k="health.dedupRatio" data-f="ratio">-</span></div>
+        <div class="card"><span class="card__label">Delivery ratio</span><span class="card__value" data-k="health.deliveryRatio" data-f="ratio">-</span></div>
+        <div class="card"><span class="card__label">Fan-out</span><span class="card__value" data-k="health.fanOutRatio" data-f="factor">-</span></div>
+        <div class="card"><span class="card__label">Plugin ping p95 / p99</span><span class="card__value"><span data-k="latency.pluginPingP95Ms" data-f="ms">-</span> / <span data-k="latency.pluginPingP99Ms" data-f="ms">-</span></span></div>
+        <div class="card"><span class="card__label">Stream ping p95 / p99</span><span class="card__value"><span data-k="latency.streamPingP95Ms" data-f="ms">-</span> / <span data-k="latency.streamPingP99Ms" data-f="ms">-</span></span></div>
+        <div class="card"><span class="card__label">Plugin session p50</span><span class="card__value" data-k="latency.pluginSessionP50Seconds" data-f="duration">-</span></div>
+        <div class="card"><span class="card__label">Stream session p50</span><span class="card__value" data-k="latency.streamSessionP50Seconds" data-f="duration">-</span></div>
+    </div>
+    <div class="grid grid--wide">
+        <div class="card"><h3>Telemetry refused</h3><table><caption class="skip">Telemetry refused by reason</caption><thead><tr><th scope="col">Reason</th><th scope="col">Count</th></tr></thead><tbody data-map="health.refusals"></tbody></table></div>
+        <div class="card"><h3>Plugin disconnects</h3><table><caption class="skip">Plugin disconnects by cause</caption><thead><tr><th scope="col">Cause</th><th scope="col">Count</th></tr></thead><tbody data-map="health.pluginDisconnects"></tbody></table></div>
+        <div class="card"><h3>Stream disconnects</h3><table><caption class="skip">Stream disconnects by cause</caption><thead><tr><th scope="col">Cause</th><th scope="col">Count</th></tr></thead><tbody data-map="health.streamDisconnects"></tbody></table></div>
+        <div class="card"><h3>Stream handshakes refused</h3><table><caption class="skip">Stream handshakes refused by reason</caption><thead><tr><th scope="col">Reason</th><th scope="col">Count</th></tr></thead><tbody data-map="health.streamAuthFailures"></tbody></table></div>
+    </div>
+</section>

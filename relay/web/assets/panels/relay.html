@@ -1,0 +1,52 @@
+<!doctype html>
+<section aria-labelledby="relay-h">
+    <h2 id="relay-h">Relay</h2>
+    <p class="lead">What this relay is and how it is configured. The signing key lets a consumer check a grant without asking the relay.</p>
+    <div class="grid grid--wide">
+        <div class="card">
+            <h3>Build</h3>
+            <table>
+                <caption class="skip">Build facts</caption>
+                <tbody>
+                    <tr><th scope="row">Version</th><td data-k="relay.version">-</td></tr>
+                    <tr><th scope="row">Commit</th><td class="key" data-k="relay.commit">-</td></tr>
+                    <tr><th scope="row">Built</th><td data-k="relay.builtAt">-</td></tr>
+                    <tr><th scope="row">Go</th><td data-k="relay.goVersion">-</td></tr>
+                    <tr><th scope="row">Plugin protocol</th><td data-k="relay.protocolVersion">-</td></tr>
+                    <tr><th scope="row">Contract sha256</th><td class="key" data-k="relay.contractSha256">-</td></tr>
+                    <tr><th scope="row">Started</th><td data-k="relay.startedAtMs" data-f="time">-</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card">
+            <h3>Grants</h3>
+            <table>
+                <caption class="skip">Grant facts</caption>
+                <tbody>
+                    <tr><th scope="row">Signing key</th><td class="key"><code data-k="relay.signingKey">-</code></td></tr>
+                    <tr><th scope="row">Fingerprint</th><td class="key"><code data-k="relay.signingKeyFingerprint">-</code></td></tr>
+                    <tr><th scope="row">Grant lifetime</th><td data-k="relay.grantLifetimeSeconds" data-f="duration">-</td></tr>
+                    <tr><th scope="row">Revoked grants held</th><td data-k="live.revocationsHeld" data-f="count">-</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card">
+            <h3>Operating limits</h3>
+            <table><caption class="skip">Operating limits</caption><tbody data-map="relay.limits" data-plain="units"></tbody></table>
+        </div>
+        <div class="card">
+            <h3>Process</h3>
+            <table>
+                <caption class="skip">Process figures</caption>
+                <tbody>
+                    <tr><th scope="row">Memory</th><td data-k="process.memoryBytes" data-f="bytes">-</td></tr>
+                    <tr><th scope="row">Live heap</th><td data-k="process.heapBytes" data-f="bytes">-</td></tr>
+                    <tr><th scope="row">Goroutines</th><td data-k="process.goroutines" data-f="count">-</td></tr>
+                    <tr><th scope="row">Garbage collections</th><td data-k="process.gcCycles" data-f="count">-</td></tr>
+                    <tr><th scope="row">Last GC pause</th><td data-k="process.gcPauseMs" data-f="ms">-</td></tr>
+                    <tr><th scope="row">Open files</th><td data-k="process.openFiles" data-f="count">-</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>

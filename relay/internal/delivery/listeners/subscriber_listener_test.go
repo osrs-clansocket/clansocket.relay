@@ -13,9 +13,11 @@ import (
 
 	"github.com/coder/websocket"
 
+	"clansocket-go-app/internal/delivery/counters"
 	"clansocket-go-app/internal/delivery/registries"
 	"clansocket-go-app/internal/identity/policies"
 	identitystores "clansocket-go-app/internal/identity/stores"
+	ingestcounters "clansocket-go-app/internal/ingest/counters"
 	"clansocket-go-app/internal/ingest/types"
 )
 
@@ -59,8 +61,16 @@ func grantFor(authority *policies.GrantAuthority, consumerKey ed25519.PublicKey,
 	})
 }
 
+func streamCounters() *counters.Subscriber {
+	return counters.NewSubscriber(ingestcounters.NewPulse())
+}
+
+func commandCounters() *counters.Command {
+	return counters.NewCommand(ingestcounters.NewPulse())
+}
+
 func newListener(authority *policies.GrantAuthority, subscribers *registries.Subscribers, ping, pong time.Duration) *Listener {
-	return New(Config{Buffer: 16, ReadLimit: 1 << 16, AuthTimeout: time.Second, PingInterval: ping, PongTimeout: pong}, authority, identitystores.NewRevocations(), subscribers)
+	return New(Config{Buffer: 16, ReadLimit: 1 << 16, AuthTimeout: time.Second, PingInterval: ping, PongTimeout: pong}, authority, identitystores.NewRevocations(), subscribers, streamCounters())
 }
 
 func serve(t *testing.T, l *Listener) *httptest.Server {
@@ -146,6 +156,41 @@ func TestSubscriberAuthenticatesAndReceivesEvents(t *testing.T) {
 	}
 }
 
+func TestStreamCountsItsLifecycle(t *testing.T) {
+	authority := testAuthority(t)
+	consumerKey, consumerPriv := testConsumer(t)
+	subscribers := registries.NewSubscribers()
+	tally := streamCounters()
+	srv := serve(t, New(Config{Buffer: 16, ReadLimit: 1 << 16, AuthTimeout: time.Second}, authority, identitystores.NewRevocations(), subscribers, tally))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	conn := subscribeOK(ctx, t, srv.URL, "clan-1", grantFor(authority, consumerKey, "clan-1"), consumerPriv)
+	waitFor(t, func() bool { return subscribers.Census().Consumers == 1 })
+	subscribers.Forward(types.Tagged{ClanID: "clan-1", EventType: "telemetry", Body: json.RawMessage(`{"x":1}`)})
+	readFrame(ctx, t, conn)
+	_ = conn.Close(websocket.StatusNormalClosure, "")
+
+	bad := dial(ctx, t, srv.URL, "clan-1")
+	defer func() { _ = bad.CloseNow() }()
+	writeJSON(ctx, t, bad, map[string]any{"type": "auth", "grant": "not-a-real-grant"})
+	readFrame(ctx, t, bad)
+	_, _, _ = bad.Read(ctx)
+
+	waitFor(t, func() bool { return len(tally.Read(time.Now().Unix()).Disconnects) == 2 })
+	r := tally.Read(time.Now().Unix() + 1)
+	if r.Connections != 2 || r.Authenticated != 1 || r.EventsDelivered != 1 {
+		t.Fatalf("the stream counted %+v, want 2 connections, 1 authenticated, 1 delivered", r)
+	}
+	if r.AuthFailures["invalid-grant"] != 1 || r.Disconnects["auth_failed"] != 1 || r.Disconnects["client_closed"] != 1 {
+		t.Fatalf("the stream counted failures %v and disconnects %v", r.AuthFailures, r.Disconnects)
+	}
+	if r.BytesIn == 0 || r.BytesOut == 0 {
+		t.Fatalf("the stream counted %d bytes in and %d out, want both above 0", r.BytesIn, r.BytesOut)
+	}
+}
+
 func TestBadGrantIsRejected(t *testing.T) {
 	authority := testAuthority(t)
 	subscribers := registries.NewSubscribers()
@@ -217,7 +262,7 @@ func TestBadPossessionProofIsRejected(t *testing.T) {
 func TestSilentClientIsClosedOnAuthTimeout(t *testing.T) {
 	authority := testAuthority(t)
 	subscribers := registries.NewSubscribers()
-	srv := serve(t, New(Config{Buffer: 16, ReadLimit: 1 << 16, AuthTimeout: 50 * time.Millisecond}, authority, identitystores.NewRevocations(), subscribers))
+	srv := serve(t, New(Config{Buffer: 16, ReadLimit: 1 << 16, AuthTimeout: 50 * time.Millisecond}, authority, identitystores.NewRevocations(), subscribers, streamCounters()))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

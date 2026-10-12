@@ -44,8 +44,9 @@ func TestRevokeEndsTheStreamAndRefusesTheGrant(t *testing.T) {
 	revocations := identitystores.NewRevocations()
 
 	mux := http.NewServeMux()
-	mux.Handle("GET /v1/clans/{clanId}/stream", New(Config{Buffer: 16, ReadLimit: 1 << 16, AuthTimeout: time.Second}, authority, revocations, subscribers))
-	mux.Handle("POST /v1/clans/{clanId}/revoke", NewRevokes(authority, revocations, subscribers))
+	commands := commandCounters()
+	mux.Handle("GET /v1/clans/{clanId}/stream", New(Config{Buffer: 16, ReadLimit: 1 << 16, AuthTimeout: time.Second}, authority, revocations, subscribers, streamCounters()))
+	mux.Handle("POST /v1/clans/{clanId}/revoke", NewRevokes(authority, revocations, subscribers, commands))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
@@ -65,6 +66,9 @@ func TestRevokeEndsTheStreamAndRefusesTheGrant(t *testing.T) {
 
 	if _, _, err := conn.Read(ctx); websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
 		t.Fatalf("the open stream ended with %v, want a policy-violation close", err)
+	}
+	if got := commands.Read().StreamsRevoked; got != 1 {
+		t.Fatalf("the revoke counted %d closed streams, want 1", got)
 	}
 
 	again := dial(ctx, t, srv.URL, "clan-1")

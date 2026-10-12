@@ -59,14 +59,19 @@ func readSignedGrantRequest(authority *policies.GrantAuthority, revocations *ide
 	return signedGrantRequest{clan: clan, grantID: grantID, grant: grant, body: body}, http.StatusOK
 }
 
+type CommandCounters interface {
+	Sent(commandType string, delivered int)
+}
+
 type Commands struct {
 	authority   *policies.GrantAuthority
 	revocations *identitystores.Revocations
 	sessions    *ingeststores.Sessions
+	counters    CommandCounters
 }
 
-func NewCommands(authority *policies.GrantAuthority, revocations *identitystores.Revocations, sessions *ingeststores.Sessions) *Commands {
-	return &Commands{authority: authority, revocations: revocations, sessions: sessions}
+func NewCommands(authority *policies.GrantAuthority, revocations *identitystores.Revocations, sessions *ingeststores.Sessions, counters CommandCounters) *Commands {
+	return &Commands{authority: authority, revocations: revocations, sessions: sessions, counters: counters}
 }
 
 func (c *Commands) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -97,6 +102,7 @@ func (c *Commands) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	} else {
 		delivered = c.sessions.DeliverToAccount(req.clan, cmd.AccountHash, frame)
 	}
+	c.counters.Sent(cmd.Type, delivered)
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{constants.FieldDelivered: delivered}})

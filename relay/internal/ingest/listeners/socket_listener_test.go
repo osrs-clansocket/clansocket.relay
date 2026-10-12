@@ -15,6 +15,7 @@ import (
 	"github.com/coder/websocket"
 
 	"clansocket-go-app/internal/ingest/constants"
+	"clansocket-go-app/internal/ingest/counters"
 	"clansocket-go-app/internal/ingest/factories"
 	"clansocket-go-app/internal/ingest/guards"
 	"clansocket-go-app/internal/ingest/stores"
@@ -46,10 +47,16 @@ func readPluginWire(t *testing.T) pluginWire {
 
 type noopCounters struct{}
 
-func (noopCounters) Accepted(string, string) {}
-func (noopCounters) Refused(guards.Reason)   {}
-func (noopCounters) Duplicate()              {}
-func (noopCounters) Throttled()              {}
+func (noopCounters) Accepted(string, time.Time)           {}
+func (noopCounters) Refused(guards.Reason)                {}
+func (noopCounters) Duplicate()                           {}
+func (noopCounters) Throttled()                           {}
+func (noopCounters) Opened()                              {}
+func (noopCounters) Authenticated()                       {}
+func (noopCounters) Closed(counters.Cause, time.Duration) {}
+func (noopCounters) Received(int, time.Time)              {}
+func (noopCounters) Sent(int, time.Time)                  {}
+func (noopCounters) Pinged(time.Duration)                 {}
 
 type recordingSink struct {
 	mu     sync.Mutex
@@ -144,7 +151,7 @@ func testConfig() Config {
 func newHarness(t *testing.T, cfg Config) *harness {
 	t.Helper()
 	h := &harness{sessions: stores.NewSessions(), sink: &recordingSink{}, claims: &fakeClaimSink{}, verifies: &fakeVerifySink{}}
-	srv := httptest.NewServer(New(cfg, h.sessions, h.sink, noopCounters{}, h.claims, h.verifies))
+	srv := httptest.NewServer(New(cfg, h.sessions, h.sink, noopCounters{}, noopCounters{}, h.claims, h.verifies))
 	t.Cleanup(srv.Close)
 	h.url = "ws" + strings.TrimPrefix(srv.URL, "http")
 	return h
@@ -228,6 +235,33 @@ func TestHelloWithAnotherProtocolIsRefused(t *testing.T) {
 	}
 	if _, _, err := conn.Read(ctx); websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
 		t.Fatalf("a mismatched hello left the socket open: %v", err)
+	}
+}
+
+func TestSocketCountsItsLifecycle(t *testing.T) {
+	pulse := counters.NewPulse()
+	sockets := counters.NewSocket(pulse)
+	srv := httptest.NewServer(New(testConfig(), stores.NewSessions(), &recordingSink{}, counters.NewBatch(pulse, nil), sockets, nil, nil))
+	t.Cleanup(srv.Close)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http"), nil)
+	if err != nil {
+		t.Fatalf("the plugin socket could not connect: %v", err)
+	}
+	t.Cleanup(func() { _ = conn.CloseNow() })
+	send(ctx, t, conn, map[string]any{"type": "hello", "protocolVersion": constants.ProtocolVersion + 1})
+	readFlat(ctx, t, conn)
+	_, _, _ = conn.Read(ctx)
+
+	waitFor(t, func() bool { return len(sockets.Read(time.Now().Unix()).Disconnects) == 1 })
+	r := sockets.Read(time.Now().Unix() + 1)
+	if r.Connections != 1 || r.Disconnects[string(counters.CauseProtocolMismatch)] != 1 {
+		t.Fatalf("the socket counted %d connections and disconnects %v, want 1 protocol mismatch", r.Connections, r.Disconnects)
+	}
+	if r.BytesIn == 0 || r.BytesOut == 0 {
+		t.Fatalf("the socket counted %d bytes in and %d out, want both above 0", r.BytesIn, r.BytesOut)
 	}
 }
 

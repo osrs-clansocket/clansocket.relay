@@ -3,15 +3,14 @@ package listeners
 import (
 	"context"
 	"encoding/json"
-	"net"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/coder/websocket"
 
 	"clansocket-go-app/internal/ingest/caches"
 	"clansocket-go-app/internal/ingest/constants"
+	"clansocket-go-app/internal/ingest/counters"
 	"clansocket-go-app/internal/ingest/factories"
 	"clansocket-go-app/internal/ingest/guards"
 	"clansocket-go-app/internal/ingest/stores"
@@ -19,20 +18,26 @@ import (
 	"clansocket-go-app/internal/ingest/types"
 )
 
-const (
-	commandBuffer      = 64
-	forwardedForHeader = "X-Forwarded-For"
-)
+const commandBuffer = 64
 
 type Sink interface {
 	Forward(types.Tagged)
 }
 
 type Counters interface {
-	Accepted(clanID, eventType string)
+	Accepted(eventType string, now time.Time)
 	Refused(reason guards.Reason)
 	Duplicate()
 	Throttled()
+}
+
+type SocketCounters interface {
+	Opened()
+	Authenticated()
+	Closed(cause counters.Cause, lived time.Duration)
+	Received(bytes int, now time.Time)
+	Sent(bytes int, now time.Time)
+	Pinged(rtt time.Duration)
 }
 
 type ClaimSink interface {
@@ -65,25 +70,27 @@ type Listener struct {
 	cap      *throttling.AccountCap
 	sink     Sink
 	counters Counters
+	sockets  SocketCounters
 	claims   ClaimSink
 	verifies VerifySink
 }
 
-func New(cfg Config, sessions *stores.Sessions, sink Sink, counters Counters, claims ClaimSink, verifies VerifySink) *Listener {
+func New(cfg Config, sessions *stores.Sessions, sink Sink, batches Counters, sockets SocketCounters, claims ClaimSink, verifies VerifySink) *Listener {
 	return &Listener{
 		cfg:      cfg,
 		guard:    guards.New(cfg.Freshness),
 		sessions: sessions,
 		cap:      throttling.NewAccountCap(cfg.SocketsPerHash),
 		sink:     sink,
-		counters: counters,
+		counters: batches,
+		sockets:  sockets,
 		claims:   claims,
 		verifies: verifies,
 	}
 }
 
 func (l *Listener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if l.cfg.UpgradeLimiter != nil && !l.cfg.UpgradeLimiter.Allow(l.clientIP(r), time.Now()) {
+	if l.cfg.UpgradeLimiter != nil && !l.cfg.UpgradeLimiter.Allow(throttling.ClientIP(r, l.cfg.TrustForwarded), time.Now()) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		return
 	}
@@ -95,20 +102,6 @@ func (l *Listener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer func() { _ = conn.CloseNow() }()
 
 	l.run(r.Context(), conn)
-}
-
-func (l *Listener) clientIP(r *http.Request) string {
-	if l.cfg.TrustForwarded {
-		first, _, _ := strings.Cut(r.Header.Get(forwardedForHeader), ",")
-		if first = strings.TrimSpace(first); first != "" {
-			return first
-		}
-	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
 }
 
 func (l *Listener) run(parent context.Context, conn *websocket.Conn) {
@@ -124,11 +117,13 @@ func (l *Listener) run(parent context.Context, conn *websocket.Conn) {
 		OpenedAt:  now,
 	}
 	l.sessions.Open(sess)
+	l.sockets.Opened()
 	defer l.closeSession(sess)
 
 	if l.cfg.IdentityTimeout > 0 {
 		timer := time.AfterFunc(l.cfg.IdentityTimeout, func() {
 			if !sess.Authenticated() {
+				sess.Closing.Mark(counters.CauseIdentityTimeout)
 				_ = conn.Close(websocket.StatusPolicyViolation, constants.ReasonIdentityTimeout)
 			}
 		})
@@ -136,13 +131,15 @@ func (l *Listener) run(parent context.Context, conn *websocket.Conn) {
 	}
 
 	go l.write(ctx, conn, sess)
-	go l.heartbeat(ctx, conn)
+	go l.heartbeat(ctx, conn, sess)
 
 	for {
 		_, data, err := conn.Read(ctx)
 		if err != nil {
+			sess.Closing.Mark(counters.PeerCause(err))
 			return
 		}
+		l.sockets.Received(len(data), time.Now())
 		l.consume(conn, sess, data)
 	}
 }
@@ -160,11 +157,12 @@ func (l *Listener) write(ctx context.Context, conn *websocket.Conn, sess *stores
 			if err := conn.Write(ctx, websocket.MessageText, data); err != nil {
 				return
 			}
+			l.sockets.Sent(len(data), time.Now())
 		}
 	}
 }
 
-func (l *Listener) heartbeat(ctx context.Context, conn *websocket.Conn) {
+func (l *Listener) heartbeat(ctx context.Context, conn *websocket.Conn, sess *stores.Session) {
 	if l.cfg.PingInterval <= 0 {
 		return
 	}
@@ -176,12 +174,15 @@ func (l *Listener) heartbeat(ctx context.Context, conn *websocket.Conn) {
 			return
 		case <-ticker.C:
 			pingCtx, cancel := context.WithTimeout(ctx, l.cfg.PongTimeout)
+			sent := time.Now()
 			err := conn.Ping(pingCtx)
 			cancel()
 			if err != nil {
+				sess.Closing.Mark(counters.CausePongTimeout)
 				_ = conn.Close(websocket.StatusPolicyViolation, constants.ReasonPongTimeout)
 				return
 			}
+			l.sockets.Pinged(time.Since(sent))
 		}
 	}
 }
@@ -191,6 +192,7 @@ func (l *Listener) closeSession(sess *stores.Session) {
 		l.cap.Release(hash)
 	}
 	l.sessions.Close(sess.ID)
+	l.sockets.Closed(sess.Closing.Or(counters.CauseConnectionLost), time.Since(sess.OpenedAt))
 }
 
 func (l *Listener) send(sess *stores.Session, f types.Frame) {

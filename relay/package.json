@@ -3,14 +3,16 @@
     "version": "0.1.0",
     "private": true,
     "type": "module",
-    "description": "The ClanSocket relay, written from scratch in Go: plugin-facing ingest, consumer-facing fan-out, the command surface, identity and the access API. A workspace shell over a Go module; the gate is Go's own.",
+    "description": "The ClanSocket relay, written from scratch in Go: plugin-facing ingest, consumer-facing fan-out, the command surface, identity with its grant endpoints, and the relay page. A workspace shell over a Go module; the gate is Go's own.",
     "scripts": {
-        "build": "go build ./...",
-        "vet": "go vet ./...",
-        "test": "go test ./...",
+        "web": "tsc -p web/tsconfig.json",
+        "build": "npm run web && go build ./...",
+        "release": "npm run web && go build -ldflags \"-X main.version=$npm_package_version\" -o dist/clansocket ./cmd/clansocket",
+        "vet": "npm run web && go vet ./...",
+        "test": "npm run web && go test ./...",
         "plugin-wire": "go run ./cmd/pluginwire",
         "plugin-wire:check": "go run ./cmd/pluginwire -check",
         "contract": "go run ./cmd/contractgen",
-        "verify": "go build ./... && go vet ./... && go test ./... && go run ./cmd/pluginwire -check"
+        "verify": "npm run web && go build ./... && go vet ./... && go test ./... && go run ./cmd/pluginwire -check"
     }
 }

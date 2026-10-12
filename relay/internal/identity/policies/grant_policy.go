@@ -34,6 +34,10 @@ func GrantAuthorityFromSeed(seed string) (*GrantAuthority, error) {
 	return NewGrantAuthority(ed25519.NewKeyFromSeed(raw)), nil
 }
 
+func (a *GrantAuthority) PublicKey() ed25519.PublicKey {
+	return a.pub
+}
+
 func (a *GrantAuthority) Sign(g Grant) string {
 	payload := canonicalGrant(g)
 	sig := ed25519.Sign(a.priv, payload)

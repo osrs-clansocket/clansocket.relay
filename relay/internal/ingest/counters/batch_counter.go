@@ -1,72 +1,76 @@
 package counters
 
 import (
-	"sync"
+	"sync/atomic"
+	"time"
 
 	"clansocket-go-app/internal/ingest/guards"
 )
 
+const OtherEventType = "other"
+
 type Batch struct {
-	mu         sync.Mutex
-	accepted   map[string]int64
-	refused    map[guards.Reason]int64
-	duplicates int64
-	throttled  int64
+	pulse      *Pulse
+	known      map[string]struct{}
+	accepted   *Keyed
+	refused    *Keyed
+	eventsIn   *Meter
+	duplicates atomic.Uint64
+	throttled  atomic.Uint64
 }
 
-func NewBatch() *Batch {
+func NewBatch(pulse *Pulse, eventTypes []string) *Batch {
+	known := make(map[string]struct{}, len(eventTypes))
+	for _, t := range eventTypes {
+		known[t] = struct{}{}
+	}
 	return &Batch{
-		accepted: make(map[string]int64),
-		refused:  make(map[guards.Reason]int64),
+		pulse:    pulse,
+		known:    known,
+		accepted: NewKeyed(pulse),
+		refused:  NewKeyed(pulse),
+		eventsIn: NewMeter(pulse),
 	}
 }
 
-func (i *Batch) Accepted(_ string, eventType string) {
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	i.accepted[eventType]++
-}
-
-func (i *Batch) Refused(reason guards.Reason) {
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	i.refused[reason]++
-}
-
-func (i *Batch) Duplicate() {
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	i.duplicates++
-}
-
-func (i *Batch) Throttled() {
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	i.throttled++
-}
-
-type Snapshot struct {
-	Accepted   map[string]int64
-	Refused    map[string]int64
-	Duplicates int64
-	Throttled  int64
-}
-
-func (i *Batch) Read() Snapshot {
-	i.mu.Lock()
-	defer i.mu.Unlock()
-
-	out := Snapshot{
-		Accepted:   make(map[string]int64, len(i.accepted)),
-		Refused:    make(map[string]int64, len(i.refused)),
-		Duplicates: i.duplicates,
-		Throttled:  i.throttled,
+func (b *Batch) Accepted(eventType string, now time.Time) {
+	if _, ok := b.known[eventType]; !ok {
+		eventType = OtherEventType
 	}
-	for k, v := range i.accepted {
-		out.Accepted[k] = v
+	b.accepted.Add(eventType, 1)
+	b.eventsIn.Add(1, now.Unix())
+}
+
+func (b *Batch) Refused(reason guards.Reason) {
+	b.refused.Add(string(reason), 1)
+}
+
+func (b *Batch) Duplicate() {
+	b.duplicates.Add(1)
+	b.pulse.Mark()
+}
+
+func (b *Batch) Throttled() {
+	b.throttled.Add(1)
+	b.pulse.Mark()
+}
+
+type BatchReading struct {
+	Accepted        map[string]uint64
+	Refused         map[string]uint64
+	EventsAccepted  uint64
+	EventsPerSecond float64
+	Duplicates      uint64
+	Throttled       uint64
+}
+
+func (b *Batch) Read(second int64) BatchReading {
+	return BatchReading{
+		Accepted:        b.accepted.Read(),
+		Refused:         b.refused.Read(),
+		EventsAccepted:  b.eventsIn.Total(),
+		EventsPerSecond: b.eventsIn.Rate(second),
+		Duplicates:      b.duplicates.Load(),
+		Throttled:       b.throttled.Load(),
 	}
-	for k, v := range i.refused {
-		out.Refused[string(k)] = v
-	}
-	return out
 }

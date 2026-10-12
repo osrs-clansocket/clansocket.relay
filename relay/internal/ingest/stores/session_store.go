@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"clansocket-go-app/internal/ingest/caches"
+	"clansocket-go-app/internal/ingest/counters"
 	"clansocket-go-app/internal/ingest/throttling"
 	"clansocket-go-app/internal/ingest/types"
 )
@@ -25,6 +26,7 @@ type Session struct {
 	OpenedAt  time.Time
 	LastSeq   int64
 	Rejects   RejectCounts
+	Closing   counters.Closing
 
 	authenticated atomic.Bool
 	mu            sync.RWMutex
@@ -100,6 +102,31 @@ func (s *Sessions) Count() int {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return len(s.byID)
+}
+
+type SessionCensus struct {
+	Open          int
+	Authenticated int
+	Clans         int
+}
+
+func (s *Sessions) Census() SessionCensus {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	census := SessionCensus{Open: len(s.byID)}
+	clans := make(map[string]struct{})
+	for _, sess := range s.byID {
+		if !sess.Authenticated() {
+			continue
+		}
+		census.Authenticated++
+		if id, verified := sess.Clan(); verified && id != "" {
+			clans[id] = struct{}{}
+		}
+	}
+	census.Clans = len(clans)
+	return census
 }
 
 func (s *Sessions) ForClan(clanID string) []*Session {

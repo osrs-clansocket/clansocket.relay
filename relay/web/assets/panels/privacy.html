@@ -1,0 +1,31 @@
+<!doctype html>
+<section aria-labelledby="data-h">
+    <h2 id="data-h">What happens to your data</h2>
+    <div class="grid grid--wide">
+        <div class="card">
+            <h3>In the relay</h3>
+            <p>The relay checks that a plugin is really in the clan it reports, tags each event with that clan, and writes it to the streams that clan has allowed. The event exists in memory only while it is being delivered.</p>
+            <p>The relay writes no event to disk. It keeps no log of events, no retry queue and no copy for later.</p>
+        </div>
+        <div class="card">
+            <h3>At a consumer</h3>
+            <p>A consumer receives the events of a clan only after an Owner or Deputy Owner of that clan confirms it in game. From then on the consumer stores and uses the data under its own privacy policy.</p>
+            <p>A clan with no consumer sends its events nowhere; the relay drops them.</p>
+        </div>
+        <div class="card">
+            <h3>On this page</h3>
+            <p>This page shows counts across the whole relay. It never shows a clan name, a player name, an account or the content of an event.</p>
+        </div>
+    </div>
+</section>
+<section aria-labelledby="policy-h">
+    <h2 id="policy-h">Privacy policy</h2>
+    <div class="card">
+        <p>ClanSocket processes the data the plugin sends for one purpose: delivering it live to the consumers a clan has authorized. It does not sell, share or analyze that data, and it stores none of it.</p>
+        <p>The relay records connection counts, error counts and timings across all users. These figures contain no personal data.</p>
+        <p>The relay holds your network address for the length of a connection to apply rate limits. It does not log it.</p>
+        <p>Data a consumer has received is held by that consumer. To see, export or delete it, contact the consumer listed on the <a href="#consumers">Consumers</a> tab.</p>
+        <p>To stop sending data, turn off the streams you do not want in the plugin's side panel, or disable the plugin.</p>
+        <p>For questions about the relay, open an issue at <a href="https://github.com/osrs-clansocket/clansocket-plugin/issues">github.com/osrs-clansocket/clansocket-plugin/issues</a>.</p>
+    </div>
+</section>
