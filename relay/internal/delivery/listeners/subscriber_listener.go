@@ -22,7 +22,7 @@ import (
 )
 
 const (
-	closeAuthTimeout = websocket.StatusCode(4001)
+	CloseAuthTimeout = websocket.StatusCode(4001)
 	nonceSize        = 32
 )
 
@@ -121,7 +121,7 @@ func (l *Listener) run(parent context.Context, conn *websocket.Conn, clan string
 func (l *Listener) authenticate(ctx context.Context, s *stream, clan string) (policies.Grant, string, bool) {
 	timer := time.AfterFunc(l.cfg.AuthTimeout, func() {
 		s.closing.Mark(counters.CauseAuthTimeout)
-		_ = s.conn.Close(closeAuthTimeout, "auth timeout")
+		_ = s.conn.Close(CloseAuthTimeout, "auth timeout")
 	})
 	defer timer.Stop()
 

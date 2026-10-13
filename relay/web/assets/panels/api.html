@@ -1,8 +1,16 @@
 <!doctype html>
 <section aria-labelledby="api-h">
     <h2 id="api-h">API reference</h2>
-    <p class="lead">Generated from the relay's own wire types. The plugin's frames come from the plugin's published source.</p>
-    <div class="contract card" data-contract="generated">
-        <p class="notice">Loading the API reference.</p>
+    <p class="lead">Generated from the relay's own wire types and the plugin's published source. New to the relay? The step-by-step guide is on the <a href="#consumers?step=overview">Consumers</a> tab. The same reference as JSON, for code generators and tests: <a href="/assets/contract.generated.json"><code>/assets/contract.generated.json</code></a>.</p>
+    <div class="api">
+        <nav class="api__nav" aria-label="Reference sections">
+            <label class="tool__label" for="api-search">Search routes, events and fields</label>
+            <input id="api-search" class="tool__input" type="search" autocomplete="off" data-api-search />
+            <p class="meta" role="status" data-api-count></p>
+            <ol class="api__index" data-api-index></ol>
+        </nav>
+        <div class="contract card" data-contract="generated">
+            <p class="notice">Loading the API reference.</p>
+        </div>
     </div>
 </section>

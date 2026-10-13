@@ -1,6 +1,566 @@
 # ClanSocket relay wire contract
 
-Generated from the Go wire types and `contract/plugin-wire.generated.json` by `cmd/contractgen`. Do not edit; change the source and run `go run ./cmd/contractgen`.
+Generated from the Go wire types, `contract/plugin-wire.generated.json` and `contract/event-fields.json` by `cmd/contractgen`. Do not edit; change the source and run `go run ./cmd/contractgen`.
+
+## hosts
+
+| use | address |
+| --- | --- |
+| HTTP requests: claim, verify, commands, revoke, stats | `https://api.clansocket.com` |
+| Consumer event stream | `wss://ws.clansocket.com/v1/clans/{clanId}/stream` |
+| Plugin socket | `wss://ws.clansocket.com/data` |
+| This page, the status badge and the history | `https://clansocket.com` |
+
+## authentication
+
+| scheme | where | how |
+| --- | --- | --- |
+| Grant | `X-ClanSocket-Grant` header, or the `grant` of the stream's `auth` frame | Two base64url parts joined by a dot: the payload `clan name \n consumer key \n issued at ms \n expires at ms`, and the relay's Ed25519 signature over it. The relay checks the signature, the expiry, the clan in the path and its revocation list. |
+| Possession proof | the stream's `proof` frame | Your Ed25519 signature over the UTF-8 bytes of the `nonce` string from the `challenge` frame, base64url, checked against the consumer key inside the grant. |
+| Request signature | `X-ClanSocket-Timestamp` and `X-ClanSocket-Signature` headers | Your Ed25519 signature over `timestamp \n body`, base64url. The timestamp is unix milliseconds within 30 seconds of the relay's clock, and the body is at most 64 KiB. |
+| In-game consent | claim and verify | No credential. The relay asks the clan's plugins and waits for a player to confirm. A claim needs an Owner or Deputy Owner, a verify needs the player with the requested name. |
+
+## status codes
+
+Every error is a status code with an empty body.
+
+| route | status | meaning |
+| --- | --- | --- |
+| `POST /v1/clans/{clanId}/claim` | `200` | confirmed in game |
+| `POST /v1/clans/{clanId}/claim` | `400` | an empty clan id, a body that is not JSON, or a missing or malformed field |
+| `POST /v1/clans/{clanId}/claim` | `409` | no matching player is online with the plugin |
+| `POST /v1/clans/{clanId}/claim` | `429` | too many prompts for this clan or name in a short time |
+| `POST /v1/clans/{clanId}/claim` | `504` | nobody confirmed in time; a rejected prompt also ends here |
+| `POST /v1/clans/{clanId}/verify` | `200` | confirmed in game |
+| `POST /v1/clans/{clanId}/verify` | `400` | an empty clan id, a body that is not JSON, or a missing or malformed field |
+| `POST /v1/clans/{clanId}/verify` | `409` | no matching player is online with the plugin |
+| `POST /v1/clans/{clanId}/verify` | `429` | too many prompts for this clan or name in a short time |
+| `POST /v1/clans/{clanId}/verify` | `504` | nobody confirmed in time; a rejected prompt also ends here |
+| `POST /v1/verify` | `200` | confirmed in game |
+| `POST /v1/verify` | `400` | an empty clan id, a body that is not JSON, or a missing or malformed field |
+| `POST /v1/verify` | `409` | no matching player is online with the plugin |
+| `POST /v1/verify` | `429` | too many prompts for this clan or name in a short time |
+| `POST /v1/verify` | `504` | nobody confirmed in time; a rejected prompt also ends here |
+| `POST /v1/clans/{clanId}/commands` | `200` | accepted |
+| `POST /v1/clans/{clanId}/commands` | `400` | an empty clan id or a body the route does not accept |
+| `POST /v1/clans/{clanId}/commands` | `401` | the grant is invalid, expired, revoked or for another clan; the timestamp is out of range; or the signature does not verify |
+| `POST /v1/clans/{clanId}/revoke` | `200` | accepted |
+| `POST /v1/clans/{clanId}/revoke` | `400` | an empty clan id or a body the route does not accept |
+| `POST /v1/clans/{clanId}/revoke` | `401` | the grant is invalid, expired, revoked or for another clan; the timestamp is out of range; or the signature does not verify |
+| `GET /v1/clans/{clanId}/stream` | `400` | an empty clan id, before the upgrade |
+| `public GET routes` | `429` | too many requests from one address |
+| `GET /v1/stats/stream` | `503` | the reader cap is reached |
+| `GET /v1/history, /v1/incidents` | `502` | the watchdog is unreachable |
+
+## stream close codes
+
+| code | reason |
+| --- | --- |
+| `4001` | no grant and proof within the auth window |
+| `1008 auth failed` | after `auth_fail`: the grant or the proof was refused |
+| `1008 pong timeout` | no `pong` within the pong deadline |
+| `1008 grant revoked` | the grant was revoked while the stream was open |
+
+## stream frames
+
+| frame | direction | fields |
+| --- | --- | --- |
+| `auth` | consumer to relay | `grant` |
+| `challenge` | relay to consumer | `nonce`, a base64url string |
+| `proof` | consumer to relay | `signature`, over the nonce string as received |
+| `auth_ok` | relay to consumer | none |
+| `auth_fail` | relay to consumer | `reason`: `auth expected`, `invalid-grant`, `proof expected`, `invalid-proof` |
+| `event` | relay to consumer | `event` (the event type), `id`, `accountHash`, `data` (the plugin's event object) |
+| `subscribe` | consumer to relay | `events`, a list of event types that replaces the filter |
+| `unsubscribe` | consumer to relay | `events`, removed from the filter; an empty filter delivers every type |
+| `ping` | relay to consumer | `ts`, unix milliseconds |
+| `pong` | consumer to relay | `ts`, copied from the ping |
+
+## event fields
+
+### bank_close
+
+The player closed the bank. Sent with the Bank switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `bankValue` | `integer` | Value of the whole bank in coins. |
+| `changes` | `ItemChange[]` | What changed while the bank was open. |
+| `durationMs` | `integer` | How long the bank was open, in milliseconds. |
+| `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
+| `items` | `Item[]` | The bank's contents at closing. |
+| `netValue` | `integer` | Value of the changes in coins. |
+| `where` | `Where` | Where the player was when it happened. |
+
+### bank_open
+
+The player opened the bank. Sent with the Bank switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
+| `items` | `Item[]` | The bank's contents at opening. |
+
+### boosts
+
+Boosted or drained skill levels changed. Sent with the Stat boosts switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `boosts` | `BoostEntry[]` | Every skill whose level differs from its real level. |
+| `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
+
+### chat
+
+A message in the player's clan chat. Sent with the Clan chat switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `channel` | `string` | The chat channel, CLAN. |
+| `eventTs` | `integer` | When the game received it, in unix seconds. |
+| `kind` | `string` | MESSAGE for a member's message, BROADCAST for a clan broadcast. |
+| `senderRsn` | `string or null` | The sender's name. Null for a broadcast. |
+| `text` | `string` | The message text without formatting tags. |
+| `world` | `integer` | The player's world. |
+
+### clan_roster
+
+The clan's member list. Always sent, on login and on change.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `clanName` | `string` | The clan's name. |
+| `fingerprint` | `string` | Fingerprint of the list, to spot changes. |
+| `members` | `ClanRosterMember[]` | Every member as the game shows them. |
+
+### clan_titles_snapshot
+
+The clan's rank titles. Always sent, on login and on change.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `clanName` | `string` | The clan's name. |
+| `fingerprint` | `string` | Fingerprint of the titles, to spot changes. |
+| `titles` | `ClanTitleEntry[]` | Every rank that has a title. |
+
+### clue_completed
+
+The player finished a clue scroll. Sent with the Clues switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `cluesCompletedBefore` | `integer` | Clues of that tier completed before this one. |
+| `tier` | `string` | BEGINNER, EASY, MEDIUM, HARD, ELITE or MASTER. |
+| `total` | `integer` | Clues of that tier completed, this one included. |
+| `where` | `Where` | Where the player was when it happened. |
+
+### clue_opened
+
+The player read a clue scroll. Sent with the Clues switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `itemId` | `integer` | The clue scroll's item id. |
+| `itemName` | `string` | The clue scroll's name. |
+| `tier` | `string` | The clue's tier. |
+| `where` | `Where` | Where the player was when it happened. |
+
+### collection_log_entry
+
+A new item entered the collection log. Sent with the Collection log switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `category` | `string or null` | The log category. Null today. |
+| `itemId` | `integer or null` | The item id. Null today: the game message carries the name only. |
+| `itemName` | `string` | The item's name from the game message. |
+| `sourceKind` | `string or null` | What gave the item. Null today. |
+| `where` | `Where` | Where the player was when it happened. |
+
+### collection_log_snapshot
+
+The full collection log, read when the player opens it. Sent with the Collection log switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
+| `itemCount` | `integer` | Distinct items in the log. |
+| `items` | `CollectionLogItem[]` | Every item in the log. |
+
+### combat_achievement_completed
+
+The player completed a combat achievement task. Sent with the Combat achievements switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `bossId` | `integer` | The boss the task belongs to. |
+| `bossName` | `string` | The boss's name. |
+| `name` | `string` | The task name. |
+| `points` | `integer` | Points the task gives. |
+| `pointsBefore` | `integer` | The player's points before this task. |
+| `taskId` | `integer` | The task id. |
+| `taskType` | `string` | The task's type, such as Kill Count or Speed. |
+| `tier` | `string` | EASY, MEDIUM, HARD, ELITE, MASTER or GRANDMASTER. |
+
+### combat_achievements_catalog
+
+Every combat achievement task, sent once per session. Sent with the Combat achievements switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
+| `tasks` | `CatalogEntry[]` | Every task in the game. |
+
+### combat_achievements_snapshot
+
+The player's completed combat achievement tasks. Sent with the Combat achievements switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `completedTasks` | `CompletedTask[]` | Every completed task. |
+| `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
+| `tierCounts` | `object` | Completed tasks per tier, keyed EASY to GRANDMASTER. |
+| `totalCompleted` | `integer` | Completed tasks in all tiers. |
+
+### container
+
+The full contents of the inventory, the worn equipment or the seed vault. Sent with the Inventory switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `containerLabel` | `string` | INVENTORY, EQUIPMENT or SEED_VAULT. |
+| `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
+| `items` | `Item[]` | The items, one entry per slot. |
+
+### container_delta
+
+What changed in a container, sent beside the new container snapshot.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `cause` | `ItemCause or null` | The menu option the player chose just before the change, when there was one. |
+| `changes` | `ItemChange[]` | What changed, one entry per item. |
+| `containerLabel` | `string` | INVENTORY, EQUIPMENT or SEED_VAULT. |
+
+### damage_dealt
+
+A hit the player dealt. Sent with the Combat switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `amount` | `integer` | The damage. |
+| `attackStyle` | `string` | MELEE, RANGED, MAGIC or UNKNOWN. |
+| `hitsplatName` | `string or null` | The hitsplat's name. Null today. |
+| `hitsplatType` | `integer` | The game's hitsplat type id. |
+| `targetId` | `integer or null` | The NPC id. Null for a player. |
+| `targetKind` | `string` | NPC or PLAYER. |
+| `targetName` | `string or null` | The NPC's name. Null for a player. |
+
+### damage_taken
+
+A hit the player took. Sent with the Combat switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `amount` | `integer` | The damage. |
+| `hitsplatName` | `string or null` | The hitsplat's name. Null today. |
+| `hitsplatType` | `integer` | The game's hitsplat type id. |
+| `sourceId` | `integer or null` | The NPC id, when known. |
+| `sourceKind` | `string or null` | NPC, PLAYER or UNKNOWN, from what the player was fighting. |
+| `sourceName` | `string or null` | The NPC's name, when known. Never another player's name. |
+
+### death
+
+The player died and respawned. Sent with the Death switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `area` | `string or null` | Death area name. |
+| `causeCategory` | `string or null` | pvp, pvm, instance or environment. |
+| `causeCombatLevel` | `integer or null` | The NPC's combat level, when known. |
+| `causeId` | `integer or null` | The NPC id that killed the player, when known. |
+| `causeKind` | `string or null` | NPC, PLAYER or UNKNOWN. |
+| `causeName` | `string or null` | The NPC's name, when known. |
+| `hpBefore` | `integer or null` | Hitpoints before the killing blow. |
+| `plane` | `integer` | Death tile plane. |
+| `regionId` | `integer` | Death region id. |
+| `regionName` | `string or null` | Death region name. |
+| `respawnArea` | `string or null` | Respawn area name. |
+| `respawnPlane` | `integer or null` | Respawn tile plane. |
+| `respawnRegionId` | `integer or null` | Respawn region id. |
+| `respawnRegionName` | `string or null` | Respawn region name. |
+| `respawnX` | `integer or null` | Respawn tile x. |
+| `respawnY` | `integer or null` | Respawn tile y. |
+| `world` | `integer` | The player's world. |
+| `x` | `integer` | Death tile x. |
+| `y` | `integer` | Death tile y. |
+
+### diaries
+
+The player's achievement diary progress. Sent with the Diaries switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `diaries` | `DiaryEntry[]` | Every diary region and tier with its state. |
+| `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
+
+### diary_completed
+
+The player completed an achievement diary tier. Sent with the Diaries switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `diariesCompletedBefore` | `integer` | Diaries of that tier completed before this one. |
+| `region` | `string` | The diary region, such as ARDOUGNE or KOUREND. |
+| `tier` | `string` | EASY, MEDIUM, HARD or ELITE. |
+| `where` | `Where` | Where the player was when it happened. |
+
+### farming_patch
+
+A farming patch the player can see changed state. Sent with the Farming patches switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `value` | `integer` | The varbit's new value, which encodes the patch state. |
+| `varbitId` | `integer` | The patch's game varbit id. |
+| `where` | `Where` | Where the player was when it happened. |
+
+### identity
+
+Who the player is and which clan they are in. Always sent, on login and when it changes.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `accountHash` | `string` | The account's stable id, an unsigned 64-bit number as text. It does not change with the name. |
+| `accountType` | `string` | NORMAL, IRONMAN, ULTIMATE_IRONMAN, HARDCORE_IRONMAN, GROUP_IRONMAN, HARDCORE_GROUP_IRONMAN or UNRANKED_GROUP_IRONMAN. |
+| `activity` | `string or null` | The world's activity text from the world list. |
+| `clanJoinedAt` | `string or null` | When the player joined the clan, ISO 8601. |
+| `clanMemberCount` | `integer or null` | Members in the clan. |
+| `clanName` | `string or null` | The player's clan, null outside a clan. |
+| `clanOnlineCount` | `integer or null` | Members online now. |
+| `clanRank` | `string or null` | The player's rank title in the clan. |
+| `pluginVersion` | `string` | The plugin's version. |
+| `rsn` | `string` | The player's RuneScape name. |
+| `schemaVersion` | `integer` | The plugin's protocol version. |
+| `sessionStart` | `string` | When this login session started, ISO 8601. |
+| `world` | `integer` | The player's world. |
+| `worldTypes` | `string[]` | The world's types, such as MEMBERS or PVP. |
+
+### interacting
+
+The player started interacting with an NPC or another player. Sent with the Combat switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `targetId` | `integer or null` | The NPC id. Null for a player. |
+| `targetKind` | `string` | NPC, PLAYER or UNKNOWN. |
+| `targetName` | `string or null` | The NPC's name. Null for a player. |
+
+### level_up
+
+The player gained a level. Sent with the Level-ups switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `level` | `integer` | The new level. |
+| `levelBefore` | `integer` | The level before. |
+| `skill` | `string` | The skill, such as ATTACK. |
+| `where` | `Where` | Where the player was when it happened. |
+| `xpBefore` | `integer` | Total experience before. |
+| `xpGained` | `integer` | Experience gained since the last reading. |
+
+### location
+
+The player's position. Sent with the Location switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `area` | `string or null` | Area name, the same text as regionName. |
+| `plane` | `integer` | Tile plane. |
+| `region` | `integer` | Region id. |
+| `regionName` | `string or null` | Region name. |
+| `x` | `integer` | Tile x. |
+| `y` | `integer` | Tile y. |
+
+### login_state
+
+The player logged in or returned to the login screen. Always sent.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `state` | `string` | LOGGED_IN or LOGIN_SCREEN. |
+
+### loot
+
+Loot the player received. Sent with the Loot switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `items` | `Item[]` | The items dropped. |
+| `kc` | `integer or null` | The player's kill count for that source, when known. |
+| `source` | `string or null` | The source's name. Null for loot from a player. |
+| `sourceId` | `integer or null` | The NPC id, when the source is an NPC. |
+| `sourceLevel` | `integer` | The source's combat level, 0 when it has none. |
+| `sourceType` | `string` | What dropped it, such as NPC, EVENT or PICKPOCKET. |
+| `where` | `Where` | Where the player was when it happened. |
+
+### menu_action
+
+A menu option the player chose on an object, NPC, item or emote. Sent with the Menu actions switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `action` | `string` | The game's menu action type. |
+| `id` | `integer` | The target's id. |
+| `option` | `string` | The option text, such as Attack or Bank. |
+| `target` | `string` | The target text without formatting tags. |
+| `targetKind` | `string or null` | NPC or GAME_OBJECT, null for other targets. |
+
+### pet_drop
+
+The player received a pet. Sent with the Pet drops switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `message` | `string` | The game message that announced it. |
+| `petItemId` | `integer or null` | The pet's item id. |
+| `petName` | `string or null` | The pet's name. |
+| `sourceId` | `integer or null` | That NPC's id, when known. |
+| `sourceKind` | `string or null` | What the player was fighting, when known. |
+| `sourceName` | `string or null` | That NPC's name, when known. |
+| `trigger` | `string` | FOLLOWING, SNEAKING or BAGGED: how the game delivered the pet. |
+| `where` | `Where` | Where the player was when it happened. |
+
+### prayers
+
+The player's active prayers changed. Sent with the Prayer switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `active` | `PrayerActive[]` | Every prayer now active. |
+| `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
+
+### quest_completed
+
+The player completed a quest. Sent with the Quests switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `id` | `integer` | The quest id. |
+| `name` | `string` | The quest name. |
+| `questsCompletedBefore` | `integer` | Quests completed before this one. |
+| `where` | `Where` | Where the player was when it happened. |
+
+### quests
+
+The player's quest list. Sent with the Quests switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
+| `quests` | `QuestEntry[]` | Every quest with its state. |
+
+### rune_pouch
+
+The rune pouch's contents. Sent with the Rune pouch switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
+| `slots` | `RunePouchSlot[]` | Each filled slot. |
+
+### slayer
+
+The player's slayer task. Sent with the Slayer switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `area` | `integer` | The assigned area's game id, 0 for none. |
+| `areaName` | `string or null` | The assigned area's name. |
+| `bossId` | `integer` | The boss's game id on a boss task. |
+| `bossName` | `string or null` | The boss's name. Null today. |
+| `count` | `integer` | Kills left on the task. |
+| `countOriginal` | `integer` | Kills assigned. |
+| `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
+| `master` | `integer` | The slayer master's game id. |
+| `masterName` | `string or null` | The slayer master's name. |
+| `points` | `integer` | Slayer points. |
+| `target` | `integer` | The task's game id. |
+| `targetName` | `string or null` | The task's name. |
+| `tasksCompleted` | `integer` | Tasks completed in a row. |
+| `wildyTasksCompleted` | `integer` | Wilderness tasks completed. |
+
+### stats
+
+The player's full skills table, on login and on change. Sent with the Skills snapshot switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
+| `skills` | `SkillEntry[]` | Every skill. |
+
+### status_effect
+
+Poison or venom started or ended. Sent with the Status effects switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `active` | `boolean` | True when it started, false when it ended. |
+| `effect` | `string` | POISON or VENOM. |
+| `where` | `Where` | Where the player was when it happened. |
+
+### vitals
+
+Hitpoints, prayer, run energy, weight or special attack changed. Sent with the Vitals switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `energy` | `integer` | Run energy, 0 to 100. |
+| `hitpoints` | `integer` | Current hitpoints. |
+| `maxHitpoints` | `integer` | Hitpoints level. |
+| `maxPrayer` | `integer` | Prayer level. |
+| `prayer` | `integer` | Current prayer points. |
+| `spec` | `integer` | Special attack energy, 0 to 100. |
+| `weight` | `integer` | Carried weight in kilograms. |
+
+### world_hop
+
+The player changed worlds. Sent with the Location switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `fromWorld` | `integer` | The world left. |
+| `toWorld` | `integer` | The world joined. |
+
+### xp_gained
+
+The player gained experience. Sent with the XP gains switch.
+
+| field | type | meaning |
+| --- | --- | --- |
+| `delta` | `integer` | Experience gained. |
+| `skill` | `string` | The skill, such as ATTACK. |
+| `xp` | `integer` | Total experience in the skill after the gain. |
+
+## shapes
+
+| shape | fields |
+| --- | --- |
+| `BoostEntry` | { skill: skill name, diff: boosted level minus real level } |
+| `CatalogEntry` | { taskId, name, description, tier, taskType, points, bossId, bossName } |
+| `ClanRosterMember` | { name: member name, rank: rank title, joinedAt: join date as ISO 8601 or null } |
+| `ClanTitleEntry` | { rank: rank number, titleId: title id, title: title text } |
+| `CollectionLogItem` | { itemId, quantity, name, price, category or null } |
+| `CompletedTask` | { taskId: task id, name: task name or null } |
+| `DiaryEntry` | { region: diary region, tier: diary tier, complete: true when done } |
+| `Item` | { id: item id, qty: quantity, name: item name, price: value of one item in coins, slot: container slot, bankTab: bank tab number or null } |
+| `ItemCause` | { action: the menu action type, option: the menu option, target: the menu target, id: the target id } |
+| `ItemChange` | { id: item id, qty: change in quantity, positive when gained and negative when lost, name: item name, price: value of one item in coins } |
+| `PrayerActive` | { id: prayer id, name: prayer name } |
+| `QuestEntry` | { id: quest id, name: quest name, state: NOT_STARTED, IN_PROGRESS or FINISHED } |
+| `RunePouchSlot` | { slot, itemId, qty, name, price } |
+| `SkillEntry` | { name: skill name, level: real level, boosted: current boosted level, xp: total experience } |
+| `Where` | { world, x, y, plane, regionId, regionName, area }, each null when unknown |
 
 ## endpoints
 
@@ -96,23 +656,6 @@ Every frame the relay writes to a plugin socket, flat, with the fields the plugi
 | `rsn_verify_cancelled` | `requestId` |
 | `claim_consent_request` | `expiresAt`, `requestId`, `requestedClanName`, `requestedRsn`, `requestingDisplayName` |
 | `claim_consent_cancelled` | `requestId` |
-
-## frame vocabulary
-
-### relay ↔ consumer (stream)
-
-the subscribe websocket handshake and its live frames
-
-- `auth`
-- `challenge`
-- `proof`
-- `auth_ok`
-- `auth_fail`
-- `event`
-- `subscribe`
-- `unsubscribe`
-- `ping`
-- `pong`
 
 ## consumer commands
 

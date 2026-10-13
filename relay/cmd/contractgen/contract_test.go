@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -19,6 +20,57 @@ func testWire(t *testing.T) pluginWire {
 	return wire
 }
 
+func testDocs(t *testing.T) eventDocs {
+	t.Helper()
+	docs, err := readEventDocs(filepath.Join("..", "..", eventDocsPath))
+	if err != nil {
+		t.Fatalf("the event reference is unreadable (%v)", err)
+	}
+	return docs
+}
+
+func TestEveryPluginEventIsDocumented(t *testing.T) {
+	wire, docs := testWire(t), testDocs(t)
+	inWire := make(map[string]bool, len(wire.Events))
+	for _, m := range wire.Events {
+		inWire[m.Type] = true
+		doc, ok := docs.Events[m.Type]
+		if !ok {
+			t.Errorf("event %q has no entry in %s", m.Type, eventDocsPath)
+			continue
+		}
+		if doc.Summary == "" || len(doc.Example) == 0 {
+			t.Errorf("event %q needs a summary and an example", m.Type)
+		}
+		fields := setOf(m.Fields)
+		for _, name := range m.Fields {
+			if f, ok := docs.field(m.Type, name); !ok || f.Type == "" || f.Meaning == "" {
+				t.Errorf("field %q of event %q has no type and meaning", name, m.Type)
+			}
+		}
+		for name := range doc.Fields {
+			if !fields[name] {
+				t.Errorf("%s documents field %q, which event %q does not send", eventDocsPath, name, m.Type)
+			}
+		}
+		var example map[string]json.RawMessage
+		if json.Unmarshal(doc.Example, &example) != nil {
+			t.Errorf("the example of event %q is not a JSON object", m.Type)
+			continue
+		}
+		for name := range example {
+			if name != "type" && !fields[name] {
+				t.Errorf("the example of event %q carries field %q, which the event does not send", m.Type, name)
+			}
+		}
+	}
+	for event := range docs.Events {
+		if !inWire[event] {
+			t.Errorf("%s documents event %q, which the plugin does not send", eventDocsPath, event)
+		}
+	}
+}
+
 func setOf(values []string) map[string]bool {
 	set := make(map[string]bool, len(values))
 	for _, v := range values {
@@ -32,7 +84,7 @@ func TestGeneratedContractIsNotStale(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the generated contract is missing (%v); run `go run ./cmd/contractgen`", err)
 	}
-	if string(committed) != render(testWire(t)) {
+	if string(committed) != render(testWire(t), testDocs(t)) {
 		t.Fatalf("the generated contract is stale; run `go run ./cmd/contractgen` and commit %s", relativePath)
 	}
 }
@@ -42,8 +94,18 @@ func TestGeneratedReferenceIsNotStale(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the generated API reference is missing (%v); run `go run ./cmd/contractgen`", err)
 	}
-	if string(committed) != renderHTML(testWire(t)) {
+	if string(committed) != renderHTML(testWire(t), testDocs(t)) {
 		t.Fatalf("the generated API reference is stale; run `go run ./cmd/contractgen` and commit %s", htmlPath)
+	}
+}
+
+func TestGeneratedSpecIsNotStale(t *testing.T) {
+	committed, err := os.ReadFile(filepath.Join("..", "..", jsonPath))
+	if err != nil {
+		t.Fatalf("the generated JSON reference is missing (%v); run `go run ./cmd/contractgen`", err)
+	}
+	if string(committed) != renderJSON(testWire(t), testDocs(t)) {
+		t.Fatalf("the generated JSON reference is stale; run `go run ./cmd/contractgen` and commit %s", jsonPath)
 	}
 }
 

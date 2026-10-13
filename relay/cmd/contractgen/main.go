@@ -40,22 +40,52 @@ type structDoc struct {
 }
 
 type endpoint struct {
-	Method   string
-	Path     string
-	Auth     string
-	Request  string
-	Response string
+	Method      string
+	Path        string
+	Auth        string
+	Request     string
+	Response    string
+	Example     string
+	ExampleLang string
 }
 
-type frameGroup struct {
-	Title  string
-	Note   string
-	Frames []string
+type example struct {
+	lang string
+	text string
+}
+
+var endpointExamples = map[string]example{
+	"POST /v1/clans/{clanId}/claim": {"shell", `curl -sS -X POST https://api.clansocket.com/v1/clans/iron%20foundry/claim \
+  -H 'Content-Type: application/json' \
+  -d '{"consumerKey":"<your base64url public key>","requestingName":"My Clan Site","requestedRsn":"Zezima"}'
+
+{"data":{"grant":"<grant>","confirmedBy":{"rsn":"Zezima","clanRank":"Owner"},"clanProof":{"roster":{…},"titles":{…}}}}`},
+	"POST /v1/verify": {"shell", `curl -sS -X POST https://api.clansocket.com/v1/verify \
+  -H 'Content-Type: application/json' \
+  -d '{"requestedRsn":"Zezima","requestingName":"My Clan Site"}'
+
+{"data":{"rsn":"Zezima","accountHash":"4519273648123"}}`},
+	"POST /v1/clans/{clanId}/commands": {"shell", `BODY='{"type":"broadcast","payload":{"message":"Clan event starts in 10 minutes."}}'
+TS=$(date +%s%3N)
+SIG=$(printf '%s\n%s' "$TS" "$BODY" | openssl pkeyutl -sign -inkey consumer.pem -rawin | basenc --base64url | tr -d '=\n')
+curl -sS -X POST https://api.clansocket.com/v1/clans/iron%20foundry/commands \
+  -H 'Content-Type: application/json' -H "X-ClanSocket-Grant: $GRANT" \
+  -H "X-ClanSocket-Timestamp: $TS" -H "X-ClanSocket-Signature: $SIG" -d "$BODY"
+
+{"data":{"delivered":3}}`},
+	"POST /v1/clans/{clanId}/revoke": {"json", `{"data":{"revoked":true,"closed":1}}`},
+	"GET /v1/clans/{clanId}/stream": {"text", `→ {"type":"auth","grant":"<grant>"}
+← {"type":"challenge","nonce":"k3n9…"}
+→ {"type":"proof","signature":"<base64url signature over the nonce string>"}
+← {"type":"auth_ok"}
+← {"type":"event","event":"xp_gained","id":"…","accountHash":"4519273648123","data":{"type":"xp_gained","skill":"ATTACK","xp":13034431,"delta":120}}
+← {"type":"ping","ts":1791849684000}
+→ {"type":"pong","ts":1791849684000}`},
 }
 
 type commandSpec struct {
-	Type   string
-	Fields []string
+	Type   string   `json:"type"`
+	Fields []string `json:"payloadFields"`
 }
 
 type pluginMessage struct {
@@ -98,27 +128,6 @@ func endpoints() []endpoint {
 		{Method: "GET", Path: "GET /v1/status.svg", Auth: "none, rate-limited per address", Request: "none", Response: "an SVG badge with the relay state, the plugins online and the 24-hour uptime from the watchdog"},
 		{Method: "GET", Path: "GET /", Auth: "none", Request: "none", Response: "the relay insight page; its assets under `/assets/`, self-hosted, under a self-only content security policy"},
 		{Method: "GET", Path: "GET /.well-known/security.txt", Auth: "none", Request: "none", Response: "the security contact"},
-	}
-}
-
-func frameGroups() []frameGroup {
-	return []frameGroup{
-		{
-			Title: "relay ↔ consumer (stream)",
-			Note:  "the subscribe websocket handshake and its live frames",
-			Frames: []string{
-				constants.TypeAuth,
-				constants.TypeChallenge,
-				constants.TypeProof,
-				constants.TypeAuthOK,
-				constants.TypeAuthFail,
-				constants.TypeEvent,
-				constants.TypeSubscribe,
-				constants.TypeUnsubscribe,
-				constants.TypePing,
-				constants.TypePong,
-			},
-		},
 	}
 }
 
@@ -195,10 +204,11 @@ func wireType(t reflect.Type) string {
 	return t.String()
 }
 
-func render(wire pluginWire) string {
+func render(wire pluginWire, docs eventDocs) string {
 	var b strings.Builder
 	b.WriteString("# ClanSocket relay wire contract\n\n")
-	b.WriteString("Generated from the Go wire types and `" + pluginWirePath + "` by `cmd/contractgen`. Do not edit; change the source and run `go run ./cmd/contractgen`.\n\n")
+	b.WriteString("Generated from the Go wire types, `" + pluginWirePath + "` and `" + eventDocsPath + "` by `cmd/contractgen`. Do not edit; change the source and run `go run ./cmd/contractgen`.\n\n")
+	renderReferenceMarkdown(&b, wire, docs)
 
 	b.WriteString("## endpoints\n\n")
 	b.WriteString("| method | path | auth | request | response |\n")
@@ -226,15 +236,6 @@ func render(wire pluginWire) string {
 		fmt.Fprintf(&b, "| `%s` | %s |\n", f.Type, fieldList(frameFieldNames(f)))
 	}
 	b.WriteString("\n")
-
-	b.WriteString("## frame vocabulary\n\n")
-	for _, g := range frameGroups() {
-		fmt.Fprintf(&b, "### %s\n\n%s\n\n", g.Title, g.Note)
-		for _, f := range g.Frames {
-			fmt.Fprintf(&b, "- `%s`\n", f)
-		}
-		b.WriteString("\n")
-	}
 
 	b.WriteString("## consumer commands\n\n")
 	b.WriteString("What a consumer sends on `POST /v1/clans/{clanId}/commands` as `{type, payload}`. The relay copies the listed `payload` fields flat into the plugin frame and drops every other field.\n\n")
@@ -316,46 +317,42 @@ func plainList(fields []string) string {
 	return strings.Join(fields, ", ")
 }
 
-func renderHTML(wire pluginWire) string {
-	var b strings.Builder
-
-	b.WriteString("<!doctype html>\n<h3>Endpoints</h3>\n")
-	rows := make([][]string, 0, len(endpoints()))
+func renderEndpointsHTML(b *strings.Builder) {
+	section(b, "api-endpoints", "Endpoints")
 	for _, e := range endpoints() {
+		if ex, ok := endpointExamples[e.Path]; ok {
+			e.Example, e.ExampleLang = ex.text, ex.lang
+		}
 		route := e.Path
 		if _, after, ok := strings.Cut(e.Path, " "); ok {
 			route = after
 		}
-		rows = append(rows, []string{route, e.Method, e.Auth, e.Request, e.Response})
+		fmt.Fprintf(b, "<details class=\"ref\" data-search><summary><span class=\"ref__method\">%s</span> <code>%s</code> <span class=\"ref__note\">%s</span></summary>\n", html.EscapeString(e.Method), html.EscapeString(route), inlineCode(e.Auth))
+		fmt.Fprintf(b, "<dl class=\"ref__facts\"><dt>Auth</dt><dd>%s</dd><dt>Request</dt><dd>%s</dd><dt>Response</dt><dd>%s</dd></dl>\n", inlineCode(e.Auth), inlineCode(e.Request), inlineCode(e.Response))
+		if e.Example != "" {
+			fmt.Fprintf(b, "<pre class=\"code__single\" data-lang=\"%s\"><code>%s</code></pre>\n", e.ExampleLang, html.EscapeString(e.Example))
+		}
+		b.WriteString("</details>\n")
 	}
-	htmlTable(&b, "Endpoints", []string{"Route", "Transport", "Auth", "Request", "Response"}, rows)
+}
 
-	b.WriteString("<h3>Consumer commands</h3>\n")
-	rows = rows[:0]
+func renderHTML(wire pluginWire, docs eventDocs) string {
+	var b strings.Builder
+
+	b.WriteString("<!doctype html>\n")
+	renderAccessHTML(&b)
+	renderEndpointsHTML(&b)
+
+	section(&b, "api-commands", "Consumer commands")
+	rows := [][]string{}
 	for _, c := range commandSpecs() {
 		rows = append(rows, []string{c.Type, plainList(c.Fields)})
 	}
 	htmlTable(&b, "Consumer commands", []string{"Command", "Payload fields"}, rows)
 
-	for _, g := range frameGroups() {
-		fmt.Fprintf(&b, "<h3>Frames, %s</h3>\n<p>%s: ", html.EscapeString(g.Title), inlineCode(g.Note))
-		for i, f := range g.Frames {
-			if i > 0 {
-				b.WriteString(", ")
-			}
-			fmt.Fprintf(&b, "<code>%s</code>", html.EscapeString(f))
-		}
-		b.WriteString(".</p>\n")
-	}
+	renderEventsHTML(&b, wire, docs)
 
-	fmt.Fprintf(&b, "<h3>Plugin events, protocol %d</h3>\n", wire.ProtocolVersion)
-	rows = rows[:0]
-	for _, m := range wire.Events {
-		rows = append(rows, []string{m.Type, plainList(m.Fields)})
-	}
-	htmlTable(&b, "Plugin events", []string{"Event", "Fields"}, rows)
-
-	b.WriteString("<h3>Stats payload</h3>\n")
+	section(&b, "api-stats", "Stats payload")
 	rows = rows[:0]
 	for _, f := range statsFields(reflect.TypeOf(deliverytypes.Stats{}), "") {
 		rows = append(rows, []string{f.JSON, f.Type, f.Note})
@@ -366,9 +363,9 @@ func renderHTML(wire pluginWire) string {
 }
 
 type statsField struct {
-	JSON string
-	Type string
-	Note string
+	JSON string `json:"field"`
+	Type string `json:"type"`
+	Note string `json:"meaning"`
 }
 
 func statsFields(t reflect.Type, prefix string) []statsField {
@@ -415,18 +412,28 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	docs, err := readEventDocs(eventDocsPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	if err := os.WriteFile(out, []byte(render(wire)), 0o644); err != nil {
+	if err := os.WriteFile(out, []byte(render(wire, docs)), 0o644); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 	fmt.Println("wrote", out)
-	if err := os.WriteFile(htmlPath, []byte(renderHTML(wire)), 0o644); err != nil {
+	if err := os.WriteFile(htmlPath, []byte(renderHTML(wire, docs)), 0o644); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 	fmt.Println("wrote", htmlPath)
+	if err := os.WriteFile(jsonPath, []byte(renderJSON(wire, docs)), 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	fmt.Println("wrote", jsonPath)
 }

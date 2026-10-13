@@ -1,7 +1,7 @@
 <!doctype html>
 <section aria-labelledby="health-h">
     <h2 id="health-h">Health</h2>
-    <p class="lead">What the relay refused, dropped or closed, and why.</p>
+    <p class="lead">What the relay refused, dropped or closed, and why, since it last started. A dash means no reading yet: latency appears after the first ping, and session lengths after the first close.</p>
     <div class="grid">
         <div class="card"><span class="card__label">Duplicates dropped</span><span class="card__value" data-k="health.duplicates" data-f="count">-</span></div>
         <div class="card"><span class="card__label">Rate-limited frames</span><span class="card__value" data-k="health.throttled" data-f="count">-</span></div>
@@ -17,9 +17,9 @@
         <div class="card"><span class="card__label">Stream session p50</span><span class="card__value" data-k="latency.streamSessionP50Seconds" data-f="duration">-</span></div>
     </div>
     <div class="grid grid--wide">
-        <div class="card"><h3>Telemetry refused</h3><table><caption class="skip">Telemetry refused by reason</caption><thead><tr><th scope="col">Reason</th><th scope="col">Count</th></tr></thead><tbody data-map="health.refusals"></tbody></table></div>
-        <div class="card"><h3>Plugin disconnects</h3><table><caption class="skip">Plugin disconnects by cause</caption><thead><tr><th scope="col">Cause</th><th scope="col">Count</th></tr></thead><tbody data-map="health.pluginDisconnects"></tbody></table></div>
-        <div class="card"><h3>Stream disconnects</h3><table><caption class="skip">Stream disconnects by cause</caption><thead><tr><th scope="col">Cause</th><th scope="col">Count</th></tr></thead><tbody data-map="health.streamDisconnects"></tbody></table></div>
-        <div class="card"><h3>Stream handshakes refused</h3><table><caption class="skip">Stream handshakes refused by reason</caption><thead><tr><th scope="col">Reason</th><th scope="col">Count</th></tr></thead><tbody data-map="health.streamAuthFailures"></tbody></table></div>
+        <div class="card"><h3>Telemetry refused</h3><table><caption class="skip">Telemetry refused by reason</caption><thead><tr><th scope="col">Reason</th><th scope="col">Count</th></tr></thead><tbody data-map="health.refusals" data-empty="Nothing refused. A refusal appears here with its reason, such as a plugin that sent events before identifying."></tbody></table></div>
+        <div class="card"><h3>Plugin disconnects</h3><table><caption class="skip">Plugin disconnects by cause</caption><thead><tr><th scope="col">Cause</th><th scope="col">Count</th></tr></thead><tbody data-map="health.pluginDisconnects" data-empty="No plugin has disconnected yet. Each closed plugin connection counts here by cause."></tbody></table></div>
+        <div class="card"><h3>Stream disconnects</h3><table><caption class="skip">Stream disconnects by cause</caption><thead><tr><th scope="col">Cause</th><th scope="col">Count</th></tr></thead><tbody data-map="health.streamDisconnects" data-empty="No stream has closed yet. Each closed service stream counts here by cause."></tbody></table></div>
+        <div class="card"><h3>Stream handshakes refused</h3><table><caption class="skip">Stream handshakes refused by reason</caption><thead><tr><th scope="col">Reason</th><th scope="col">Count</th></tr></thead><tbody data-map="health.streamAuthFailures" data-empty="No handshake refused. A refused grant or proof counts here by reason."></tbody></table></div>
     </div>
 </section>

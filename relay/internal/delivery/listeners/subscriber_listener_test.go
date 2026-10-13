@@ -272,8 +272,8 @@ func TestSilentClientIsClosedOnAuthTimeout(t *testing.T) {
 
 	if _, _, err := conn.Read(ctx); err == nil {
 		t.Fatal("a client that never authenticated was not closed")
-	} else if got := websocket.CloseStatus(err); got != closeAuthTimeout {
-		t.Fatalf("the connection closed with %v, want the auth-timeout code %v", got, closeAuthTimeout)
+	} else if got := websocket.CloseStatus(err); got != CloseAuthTimeout {
+		t.Fatalf("the connection closed with %v, want the auth-timeout code %v", got, CloseAuthTimeout)
 	}
 }
 

@@ -17,8 +17,8 @@ import (
 )
 
 const (
-	commandMaxSkew = 30 * time.Second
-	commandBodyCap = 1 << 16
+	CommandMaxSkew = 30 * time.Second
+	CommandBodyCap = 1 << 16
 )
 
 type signedGrantRequest struct {
@@ -47,7 +47,7 @@ func readSignedGrantRequest(authority *policies.GrantAuthority, revocations *ide
 		return signedGrantRequest{}, http.StatusUnauthorized
 	}
 
-	body, err := io.ReadAll(io.LimitReader(r.Body, commandBodyCap))
+	body, err := io.ReadAll(io.LimitReader(r.Body, CommandBodyCap))
 	if err != nil {
 		return signedGrantRequest{}, http.StatusBadRequest
 	}
@@ -120,5 +120,5 @@ func withinSkew(timestamp int64, now time.Time) bool {
 	if delta < 0 {
 		delta = -delta
 	}
-	return delta <= commandMaxSkew.Milliseconds()
+	return delta <= CommandMaxSkew.Milliseconds()
 }
