@@ -130,6 +130,7 @@ func (s *Stats) Badge(uptime UptimeSource) http.Handler {
 			}
 		}
 		w.Header().Set("Content-Type", "image/svg+xml")
+		w.Header().Set("Cross-Origin-Resource-Policy", "cross-origin")
 		_, _ = w.Write(renderers.Badge(badgeLabel, value, fill))
 	})
 }

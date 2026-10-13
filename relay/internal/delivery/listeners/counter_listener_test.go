@@ -219,6 +219,9 @@ func TestBadgeShowsTheRelayAndTheWatchdogUptime(t *testing.T) {
 		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/svg+xml" || !strings.Contains(rec.Body.String(), c.want) {
 			t.Errorf("the badge answered %d %q: %s", rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
 		}
+		if got := rec.Header().Get("Cross-Origin-Resource-Policy"); got != "cross-origin" {
+			t.Errorf("the badge sent Cross-Origin-Resource-Policy %q, want cross-origin", got)
+		}
 	}
 }
 

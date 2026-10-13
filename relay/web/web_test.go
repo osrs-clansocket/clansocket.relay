@@ -64,6 +64,18 @@ func TestPageRoutesAnswerUnderASelfOnlyPolicy(t *testing.T) {
 	if page.StatusCode != http.StatusOK || !strings.Contains(page.Header.Get("Content-Security-Policy"), "default-src 'none'") {
 		t.Fatalf("the page answered %d with policy %q", page.StatusCode, page.Header.Get("Content-Security-Policy"))
 	}
+	isolation := map[string]string{
+		"X-Frame-Options":              "DENY",
+		"X-XSS-Protection":             "0",
+		"Cross-Origin-Opener-Policy":   "same-origin",
+		"Cross-Origin-Embedder-Policy": "require-corp",
+		"Cross-Origin-Resource-Policy": "same-origin",
+	}
+	for name, want := range isolation {
+		if got := page.Header.Get(name); got != want {
+			t.Errorf("the page sent %s %q, want %q", name, got, want)
+		}
+	}
 	for _, path := range []string{"/assets/tokens.css", "/assets/insight.css", "/assets/js/insight.js", "/assets/panels/overview.html", "/assets/contract.generated.html", "/.well-known/security.txt"} {
 		if resp := get(t, srv.URL+path); resp.StatusCode != http.StatusOK {
 			t.Errorf("%s answered %d, want 200", path, resp.StatusCode)

@@ -71,10 +71,10 @@ curl -sS -X POST https://api.clansocket.com/v1/clans/iron%20foundry/commands \
 <dl class="ref__facts"><dt>Auth</dt><dd>none, rate-limited per address</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>every unreachable, slow and restart incident of the last 90 days, newest first, from the watchdog</dd></dl>
 </details>
 <details class="ref" data-search><summary><span class="ref__method">GET</span> <code>/v1/status.svg</code> <span class="ref__note">none, rate-limited per address</span></summary>
-<dl class="ref__facts"><dt>Auth</dt><dd>none, rate-limited per address</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>an SVG badge with the relay state, the plugins online and the 24-hour uptime from the watchdog</dd></dl>
+<dl class="ref__facts"><dt>Auth</dt><dd>none, rate-limited per address</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>an SVG badge with the relay state, the plugins online and the 24-hour uptime from the watchdog; other sites may embed it</dd></dl>
 </details>
 <details class="ref" data-search><summary><span class="ref__method">GET</span> <code>/</code> <span class="ref__note">none</span></summary>
-<dl class="ref__facts"><dt>Auth</dt><dd>none</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>the relay insight page; its assets under <code>/assets/</code>, self-hosted, under a self-only content security policy</dd></dl>
+<dl class="ref__facts"><dt>Auth</dt><dd>none</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>the relay insight page; its assets under <code>/assets/</code>, self-hosted, under a self-only content security policy and cross-origin isolation</dd></dl>
 </details>
 <details class="ref" data-search><summary><span class="ref__method">GET</span> <code>/.well-known/security.txt</code> <span class="ref__note">none</span></summary>
 <dl class="ref__facts"><dt>Auth</dt><dd>none</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>the security contact</dd></dl>

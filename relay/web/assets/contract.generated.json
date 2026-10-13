@@ -90,14 +90,14 @@
       "path": "GET /v1/status.svg",
       "auth": "none, rate-limited per address",
       "request": "none",
-      "response": "an SVG badge with the relay state, the plugins online and the 24-hour uptime from the watchdog"
+      "response": "an SVG badge with the relay state, the plugins online and the 24-hour uptime from the watchdog; other sites may embed it"
     },
     {
       "method": "GET",
       "path": "GET /",
       "auth": "none",
       "request": "none",
-      "response": "the relay insight page; its assets under `/assets/`, self-hosted, under a self-only content security policy"
+      "response": "the relay insight page; its assets under `/assets/`, self-hosted, under a self-only content security policy and cross-origin isolation"
     },
     {
       "method": "GET",
