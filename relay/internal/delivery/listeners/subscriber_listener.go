@@ -5,8 +5,8 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
-	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -23,6 +23,7 @@ import (
 
 const (
 	CloseAuthTimeout = websocket.StatusCode(4001)
+	ClosePongTimeout = websocket.StatusInternalError
 	nonceSize        = 32
 )
 
@@ -100,10 +101,8 @@ func (l *Listener) run(parent context.Context, conn *websocket.Conn, clan string
 	l.subscribers.Subscribe(sub)
 	defer l.subscribers.Unsubscribe(clan, sub.ID)
 
-	live := newLiveness(s, l.cfg.PongTimeout)
-	defer live.stop()
-
-	go l.write(ctx, s, sub.Out, live)
+	go l.write(ctx, s, sub.Out)
+	go l.heartbeat(ctx, s)
 	go closeOnEnd(ctx, s, sub)
 
 	for {
@@ -112,9 +111,36 @@ func (l *Listener) run(parent context.Context, conn *websocket.Conn, clan string
 			s.closing.Mark(ingestcounters.PeerCause(err))
 			return
 		}
-		now := time.Now()
-		l.counters.Received(len(data), now)
-		l.control(sub, live, data, now)
+		l.counters.Received(len(data), time.Now())
+		control(sub, data)
+	}
+}
+
+func (l *Listener) heartbeat(ctx context.Context, s *stream) {
+	if l.cfg.PingInterval <= 0 {
+		return
+	}
+	ticker := time.NewTicker(l.cfg.PingInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			pingCtx, cancel := context.WithTimeout(ctx, l.cfg.PongTimeout)
+			sent := time.Now()
+			err := s.conn.Ping(pingCtx)
+			cancel()
+			if err == nil {
+				l.counters.Pinged(time.Since(sent))
+				continue
+			}
+			if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+				s.closing.Mark(ingestcounters.CausePongTimeout)
+				_ = s.conn.Close(ClosePongTimeout, constants.ReasonPongTimeout)
+			}
+			return
+		}
 	}
 }
 
@@ -179,14 +205,7 @@ func closeOnEnd(ctx context.Context, s *stream, sub *registries.Subscription) {
 	}
 }
 
-func (l *Listener) write(ctx context.Context, s *stream, out chan types.Tagged, live *liveness) {
-	var pings <-chan time.Time
-	if l.cfg.PingInterval > 0 {
-		ticker := time.NewTicker(l.cfg.PingInterval)
-		defer ticker.Stop()
-		pings = ticker.C
-	}
-
+func (l *Listener) write(ctx context.Context, s *stream, out chan types.Tagged) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -204,12 +223,6 @@ func (l *Listener) write(ctx context.Context, s *stream, out chan types.Tagged, 
 				return
 			}
 			l.counters.Delivered(now)
-		case <-pings:
-			now := time.Now()
-			live.pinged(now)
-			if err := l.writeFrame(ctx, s, map[string]any{constants.FieldType: constants.TypePing, constants.FieldTimestamp: now.UnixMilli()}); err != nil {
-				return
-			}
 		}
 	}
 }
@@ -245,7 +258,7 @@ func newNonce() string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-func (l *Listener) control(sub *registries.Subscription, live *liveness, data []byte, now time.Time) {
+func control(sub *registries.Subscription, data []byte) {
 	var msg struct {
 		Type   string   `json:"type"`
 		Events []string `json:"events"`
@@ -258,47 +271,5 @@ func (l *Listener) control(sub *registries.Subscription, live *liveness, data []
 		sub.Subscribe(msg.Events)
 	case constants.TypeUnsubscribe:
 		sub.Unsubscribe(msg.Events)
-	case constants.TypePong:
-		if rtt, ok := live.pong(now); ok {
-			l.counters.Pinged(rtt)
-		}
-	}
-}
-
-type liveness struct {
-	timeout time.Duration
-	timer   *time.Timer
-	sentAt  atomic.Int64
-}
-
-func newLiveness(s *stream, timeout time.Duration) *liveness {
-	v := &liveness{timeout: timeout}
-	if timeout > 0 {
-		v.timer = time.AfterFunc(timeout, func() {
-			s.closing.Mark(ingestcounters.CausePongTimeout)
-			_ = s.conn.Close(websocket.StatusPolicyViolation, "pong timeout")
-		})
-	}
-	return v
-}
-
-func (v *liveness) pinged(now time.Time) {
-	v.sentAt.Store(now.UnixNano())
-}
-
-func (v *liveness) pong(now time.Time) (time.Duration, bool) {
-	if v.timer != nil {
-		v.timer.Reset(v.timeout)
-	}
-	sent := v.sentAt.Swap(0)
-	if sent == 0 {
-		return 0, false
-	}
-	return now.Sub(time.Unix(0, sent)), true
-}
-
-func (v *liveness) stop() {
-	if v.timer != nil {
-		v.timer.Stop()
 	}
 }

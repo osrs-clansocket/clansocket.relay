@@ -248,7 +248,7 @@ fields := strings.Split(string(payload), "\n") // clan, consumer key, issued at,
                         <g class="seq__msg" data-at="5"><text x="230" y="218">auth_ok</text><line x1="340" y1="226" x2="120" y2="226" marker-end="url(#seq-arrow)" /></g>
                         <g class="seq__msg" data-at="6"><text x="450" y="258">batch of events</text><line x1="560" y1="266" x2="340" y2="266" marker-end="url(#seq-arrow)" /></g>
                         <g class="seq__msg" data-at="7"><text x="230" y="298">event, one per game event</text><line x1="340" y1="306" x2="120" y2="306" marker-end="url(#seq-arrow)" /></g>
-                        <g class="seq__msg" data-at="8"><text x="230" y="338">ping, then your pong</text><line x1="340" y1="346" x2="120" y2="346" marker-end="url(#seq-arrow)" /></g>
+                        <g class="seq__msg" data-at="8"><text x="230" y="338">ping, then your client's pong</text><line x1="340" y1="346" x2="120" y2="346" marker-end="url(#seq-arrow)" /></g>
                     </svg>
                     <figcaption id="seq-stream-caption">The handshake: send the grant, sign the challenge, then receive events.</figcaption>
                 </figure>
@@ -260,16 +260,16 @@ fields := strings.Split(string(payload), "\n") // clan, consumer key, issued at,
                         <tr><td><code>proof</code></td><td>you to relay</td><td><code>signature</code> over the nonce string's UTF-8 bytes, exactly as received. Do not decode the nonce before signing.</td></tr>
                         <tr><td><code>auth_ok</code></td><td>relay to you</td><td>none. Events follow.</td></tr>
                         <tr><td><code>auth_fail</code></td><td>relay to you</td><td><code>reason</code>: <code>auth expected</code>, <code>invalid-grant</code>, <code>proof expected</code> or <code>invalid-proof</code>. The relay then closes with code 1008.</td></tr>
-                        <tr><td><code>ping</code></td><td>relay to you</td><td><code>ts</code>, every <span data-k="relay.limits.streamPingIntervalSeconds" data-f="words">30 seconds</span>. Answer with <code>pong</code> and the same <code>ts</code>.</td></tr>
                     </tbody>
                 </table>
+                <p>The relay sends a WebSocket ping control frame every <span data-k="relay.limits.streamPingIntervalSeconds" data-f="words">30 seconds</span>. Your WebSocket client answers it with a pong by itself, so your code sends nothing. Most clients answer only while they read the socket, so keep reading. The relay also answers pings that your client sends.</p>
                 <table class="facts">
                     <thead><tr><th>Close code</th><th>Reason</th></tr></thead>
                     <tbody>
                         <tr><td><code>4001</code></td><td>No grant and proof within the auth window.</td></tr>
                         <tr><td><code>1008</code> <code>auth failed</code></td><td>The grant is invalid, expired, revoked or for another clan, or the proof does not verify.</td></tr>
-                        <tr><td><code>1008</code> <code>pong timeout</code></td><td>No pong for <span data-k="relay.limits.streamPongTimeoutSeconds" data-f="words">90 seconds</span>.</td></tr>
                         <tr><td><code>1008</code> <code>grant revoked</code></td><td>The grant was revoked while the stream was open.</td></tr>
+                        <tr><td><code>1011</code> <code>pong timeout</code></td><td>No pong answered a ping within <span data-k="relay.limits.streamPongTimeoutSeconds" data-f="words">10 seconds</span>. Reconnect.</td></tr>
                     </tbody>
                 </table>
                 <div class="code" data-code>
@@ -286,9 +286,6 @@ ws.addEventListener("message", (message) => {
             ws.send(JSON.stringify({ type: "proof", signature }));
             break;
         }
-        case "ping":
-            ws.send(JSON.stringify({ type: "pong", ts: frame.ts }));
-            break;
         case "event":
             onEvent(frame.event, frame.accountHash, frame.data);
             break;
@@ -310,8 +307,6 @@ async def stream(clan: str, grant: str) -> None:
             if frame["type"] == "challenge":
                 signature = b64url(private_key.sign(frame["nonce"].encode()))
                 await ws.send(json.dumps({"type": "proof", "signature": signature}))
-            elif frame["type"] == "ping":
-                await ws.send(json.dumps({"type": "pong", "ts": frame["ts"]}))
             elif frame["type"] == "event":
                 on_event(frame["event"], frame["accountHash"], frame["data"])</code></pre>
                     <pre data-lang="go"><code>import (
@@ -322,7 +317,6 @@ async def stream(clan: str, grant: str) -> None:
 type frame struct {
     Type        string          `json:"type"`
     Nonce       string          `json:"nonce"`
-    Ts          int64           `json:"ts"`
     Event       string          `json:"event"`
     AccountHash string          `json:"accountHash"`
     Data        json.RawMessage `json:"data"`
@@ -344,8 +338,6 @@ for {
     case "challenge":
         signature := base64.RawURLEncoding.EncodeToString(ed25519.Sign(privateKey, []byte(f.Nonce)))
         _ = wsjson.Write(ctx, conn, map[string]string{"type": "proof", "signature": signature})
-    case "ping":
-        _ = wsjson.Write(ctx, conn, map[string]any{"type": "pong", "ts": f.Ts})
     case "event":
         onEvent(f.Event, f.AccountHash, f.Data)
     case "auth_fail":
@@ -537,7 +529,7 @@ const { data } = await res.json(); // data.revoked, data.closed: streams closed<
                 <ol class="checklist">
                     <li>You keep an Ed25519 private key on your server.</li>
                     <li>A clan confirmed your claim and you stored its grant.</li>
-                    <li>Your stream answers the challenge and the pings.</li>
+                    <li>Your stream answers the challenge and keeps reading, so your client answers the pings.</li>
                     <li>Your events go to a queue, and you reconnect with backoff.</li>
                     <li>Your signed requests return <code>200</code>.</li>
                 </ol>

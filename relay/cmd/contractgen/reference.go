@@ -187,8 +187,8 @@ func closeRows() []closeRow {
 	return []closeRow{
 		{strconv.Itoa(int(listeners.CloseAuthTimeout)), "no grant and proof within the auth window"},
 		{"1008 auth failed", "after `" + constants.TypeAuthFail + "`: the grant or the proof was refused"},
-		{"1008 pong timeout", "no `" + constants.TypePong + "` within the pong deadline"},
 		{"1008 grant revoked", "the grant was revoked while the stream was open"},
+		{strconv.Itoa(int(listeners.ClosePongTimeout)) + " " + constants.ReasonPongTimeout, "no WebSocket pong frame answered a ping within the pong deadline"},
 	}
 }
 
@@ -208,8 +208,6 @@ func streamFrames() []streamFrame {
 		{constants.TypeEvent, "relay to consumer", "`" + constants.FieldEvent + "` (the event type), `" + constants.FieldID + "`, `" + constants.FieldAccountHash + "`, `" + constants.FieldData + "` (the plugin's event object)"},
 		{constants.TypeSubscribe, "consumer to relay", "`" + constants.FieldEvents + "`, a list of event types that replaces the filter"},
 		{constants.TypeUnsubscribe, "consumer to relay", "`" + constants.FieldEvents + "`, removed from the filter; an empty filter delivers every type"},
-		{constants.TypePing, "relay to consumer", "`" + constants.FieldTimestamp + "`, unix milliseconds"},
-		{constants.TypePong, "consumer to relay", "`" + constants.FieldTimestamp + "`, copied from the ping"},
 	}
 }
 

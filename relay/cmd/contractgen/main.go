@@ -79,8 +79,8 @@ curl -sS -X POST https://api.clansocket.com/v1/clans/iron%20foundry/commands \
 → {"type":"proof","signature":"<base64url signature over the nonce string>"}
 ← {"type":"auth_ok"}
 ← {"type":"event","event":"xp_gained","id":"…","accountHash":"4519273648123","data":{"type":"xp_gained","skill":"ATTACK","xp":13034431,"delta":120}}
-← {"type":"ping","ts":1791849684000}
-→ {"type":"pong","ts":1791849684000}`},
+← ping control frame
+→ pong control frame, sent by your WebSocket client`},
 }
 
 type commandSpec struct {
@@ -115,7 +115,7 @@ func structDocs() []structDoc {
 func endpoints() []endpoint {
 	return []endpoint{
 		{Method: "WS", Path: "/data", Auth: "game identity (accountHash, clanName, clanRank)", Request: "hello, batch, claim_consent_response, rsn_verify_response, clan_config_request", Response: "welcome, identity_ok, reidentify, error, and relay-to-plugin commands"},
-		{Method: "WS", Path: "GET /v1/clans/{clanId}/stream", Auth: "grant + possession proof, refused once revoked", Request: "auth, proof, subscribe, unsubscribe, pong", Response: "challenge, auth_ok, auth_fail, event {event, id, accountHash, data}, ping; closed on revoke"},
+		{Method: "WS", Path: "GET /v1/clans/{clanId}/stream", Auth: "grant + possession proof, refused once revoked", Request: "auth, proof, subscribe, unsubscribe; pong control frames", Response: "challenge, auth_ok, auth_fail, event {event, id, accountHash, data}; ping control frames; closed on revoke"},
 		{Method: "POST", Path: "POST /v1/clans/{clanId}/commands", Auth: "grant + request signature", Request: "{type, payload, accountHash?}; accountHash addresses one member's sockets", Response: "{data:{delivered}}"},
 		{Method: "POST", Path: "POST /v1/clans/{clanId}/revoke", Auth: "grant + request signature", Request: "{}", Response: "{data:{revoked, closed}}; the grant is refused until its expiry, held in memory"},
 		{Method: "POST", Path: "POST /v1/clans/{clanId}/claim", Auth: "in-game owner or deputy consent", Request: "{consumerKey, requestingName, requestedRsn}", Response: "{data:{grant, confirmedBy:{rsn, clanRank}, clanProof}} · 409 · 429 · 504"},

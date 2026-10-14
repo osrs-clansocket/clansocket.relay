@@ -40,8 +40,6 @@ const (
 	TypeEvent       = "event"
 	TypeSubscribe   = "subscribe"
 	TypeUnsubscribe = "unsubscribe"
-	TypePing        = "ping"
-	TypePong        = "pong"
 )
 
 const (
@@ -75,7 +73,6 @@ const (
 	FieldID              = "id"
 	FieldData            = "data"
 	FieldEvents          = "events"
-	FieldTimestamp       = "ts"
 	FieldConsumerKey     = "consumerKey"
 	FieldDelivered       = "delivered"
 	FieldConfirmedBy     = "confirmedBy"

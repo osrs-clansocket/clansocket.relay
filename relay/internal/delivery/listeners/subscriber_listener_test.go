@@ -69,8 +69,8 @@ func commandCounters() *counters.Command {
 	return counters.NewCommand(ingestcounters.NewPulse())
 }
 
-func newListener(authority *policies.GrantAuthority, subscribers *registries.Subscribers, ping, pong time.Duration) *Listener {
-	return New(Config{Buffer: 16, ReadLimit: 1 << 16, AuthTimeout: time.Second, PingInterval: ping, PongTimeout: pong}, authority, identitystores.NewRevocations(), subscribers, streamCounters())
+func newListener(authority *policies.GrantAuthority, subscribers *registries.Subscribers) *Listener {
+	return New(Config{Buffer: 16, ReadLimit: 1 << 16, AuthTimeout: time.Second}, authority, identitystores.NewRevocations(), subscribers, streamCounters())
 }
 
 func serve(t *testing.T, l *Listener) *httptest.Server {
@@ -139,7 +139,7 @@ func TestSubscriberAuthenticatesAndReceivesEvents(t *testing.T) {
 	authority := testAuthority(t)
 	consumerKey, consumerPriv := testConsumer(t)
 	subscribers := registries.NewSubscribers()
-	srv := serve(t, newListener(authority, subscribers, 0, 0))
+	srv := serve(t, newListener(authority, subscribers))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -194,7 +194,7 @@ func TestStreamCountsItsLifecycle(t *testing.T) {
 func TestBadGrantIsRejected(t *testing.T) {
 	authority := testAuthority(t)
 	subscribers := registries.NewSubscribers()
-	srv := serve(t, newListener(authority, subscribers, 0, 0))
+	srv := serve(t, newListener(authority, subscribers))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -215,7 +215,7 @@ func TestGrantForAnotherClanIsRejected(t *testing.T) {
 	authority := testAuthority(t)
 	consumerKey, _ := testConsumer(t)
 	subscribers := registries.NewSubscribers()
-	srv := serve(t, newListener(authority, subscribers, 0, 0))
+	srv := serve(t, newListener(authority, subscribers))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -235,7 +235,7 @@ func TestBadPossessionProofIsRejected(t *testing.T) {
 	consumerKey, _ := testConsumer(t)
 	_, wrongPriv := testConsumer(t)
 	subscribers := registries.NewSubscribers()
-	srv := serve(t, newListener(authority, subscribers, 0, 0))
+	srv := serve(t, newListener(authority, subscribers))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -281,7 +281,7 @@ func TestRuntimeControlFramesKeepTheStreamAlive(t *testing.T) {
 	authority := testAuthority(t)
 	consumerKey, consumerPriv := testConsumer(t)
 	subscribers := registries.NewSubscribers()
-	srv := serve(t, newListener(authority, subscribers, 0, 0))
+	srv := serve(t, newListener(authority, subscribers))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -297,55 +297,53 @@ func TestRuntimeControlFramesKeepTheStreamAlive(t *testing.T) {
 	}
 }
 
-func TestServerSendsPings(t *testing.T) {
-	authority := testAuthority(t)
-	consumerKey, consumerPriv := testConsumer(t)
-	subscribers := registries.NewSubscribers()
-	srv := serve(t, newListener(authority, subscribers, 20*time.Millisecond, 0))
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	conn := subscribeOK(ctx, t, srv.URL, "clan-1", grantFor(authority, consumerKey, "clan-1"), consumerPriv)
-	defer func() { _ = conn.CloseNow() }()
-
-	for i := 0; i < 5; i++ {
-		if readFrame(ctx, t, conn)["type"] == "ping" {
-			return
-		}
-	}
-	t.Fatal("no ping frame arrived on the stream")
+func heartbeatListener(authority *policies.GrantAuthority, subscribers *registries.Subscribers, tally *counters.Subscriber, pong time.Duration) *Listener {
+	return New(Config{Buffer: 16, ReadLimit: 1 << 16, AuthTimeout: time.Second, PingInterval: 20 * time.Millisecond, PongTimeout: pong}, authority, identitystores.NewRevocations(), subscribers, tally)
 }
 
-func TestPongKeepsTheStreamOpen(t *testing.T) {
+func TestPingControlFramesAreAnswered(t *testing.T) {
 	authority := testAuthority(t)
 	consumerKey, consumerPriv := testConsumer(t)
-	subscribers := registries.NewSubscribers()
-	srv := serve(t, newListener(authority, subscribers, 20*time.Millisecond, 100*time.Millisecond))
+	tally := streamCounters()
+	srv := serve(t, heartbeatListener(authority, registries.NewSubscribers(), tally, time.Second))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
 	conn := subscribeOK(ctx, t, srv.URL, "clan-1", grantFor(authority, consumerKey, "clan-1"), consumerPriv)
 	defer func() { _ = conn.CloseNow() }()
+	_ = conn.CloseRead(ctx)
 
-	deadline := time.Now().Add(250 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		frame := readFrame(ctx, t, conn)
-		if frame["type"] == "ping" {
-			writeJSON(ctx, t, conn, map[string]any{"type": "pong", "ts": frame["ts"]})
-		}
-	}
-	if _, _, err := conn.Read(ctx); err != nil {
-		t.Fatalf("a peer that ponged was closed: %v", err)
+	waitFor(t, func() bool { return tally.Read(time.Now().Unix()).PingP50Ms != nil })
+}
+
+func TestAnsweringClientStaysOpen(t *testing.T) {
+	authority := testAuthority(t)
+	consumerKey, consumerPriv := testConsumer(t)
+	subscribers := registries.NewSubscribers()
+	srv := serve(t, heartbeatListener(authority, subscribers, streamCounters(), 60*time.Millisecond))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	conn := subscribeOK(ctx, t, srv.URL, "clan-1", grantFor(authority, consumerKey, "clan-1"), consumerPriv)
+	defer func() { _ = conn.CloseNow() }()
+	waitFor(t, func() bool { return subscribers.Count() == 1 })
+
+	go func() {
+		time.Sleep(250 * time.Millisecond)
+		subscribers.Forward(types.Tagged{ClanID: "clan-1", EventType: "telemetry", Body: json.RawMessage(`{"x":1}`)})
+	}()
+	if event := readFrame(ctx, t, conn); event["event"] != "telemetry" {
+		t.Fatalf("a client answering every ping received %v, want the telemetry event", event)
 	}
 }
 
 func TestSilentPeerClosesOnPongTimeout(t *testing.T) {
 	authority := testAuthority(t)
 	consumerKey, consumerPriv := testConsumer(t)
-	subscribers := registries.NewSubscribers()
-	srv := serve(t, newListener(authority, subscribers, 20*time.Millisecond, 60*time.Millisecond))
+	tally := streamCounters()
+	srv := serve(t, heartbeatListener(authority, registries.NewSubscribers(), tally, 60*time.Millisecond))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -353,12 +351,35 @@ func TestSilentPeerClosesOnPongTimeout(t *testing.T) {
 	conn := subscribeOK(ctx, t, srv.URL, "clan-1", grantFor(authority, consumerKey, "clan-1"), consumerPriv)
 	defer func() { _ = conn.CloseNow() }()
 
+	time.Sleep(250 * time.Millisecond)
 	for {
 		if _, _, err := conn.Read(ctx); err != nil {
-			if got := websocket.CloseStatus(err); got != websocket.StatusPolicyViolation {
-				t.Fatalf("the connection closed with %v, want a policy-violation close", got)
+			if got := websocket.CloseStatus(err); got != ClosePongTimeout {
+				t.Fatalf("the connection closed with %v, want the pong-timeout code %v", got, ClosePongTimeout)
 			}
-			return
+			break
 		}
+	}
+	waitFor(t, func() bool {
+		return tally.Read(time.Now().Unix()).Disconnects[string(ingestcounters.CausePongTimeout)] == 1
+	})
+}
+
+func TestDroppedPeerIsNotCountedAsPongTimeout(t *testing.T) {
+	authority := testAuthority(t)
+	consumerKey, consumerPriv := testConsumer(t)
+	tally := streamCounters()
+	srv := serve(t, heartbeatListener(authority, registries.NewSubscribers(), tally, time.Second))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	conn := subscribeOK(ctx, t, srv.URL, "clan-1", grantFor(authority, consumerKey, "clan-1"), consumerPriv)
+	time.Sleep(60 * time.Millisecond)
+	_ = conn.CloseNow()
+
+	waitFor(t, func() bool { return len(tally.Read(time.Now().Unix()).Disconnects) == 1 })
+	if got := tally.Read(time.Now().Unix()).Disconnects; got[string(ingestcounters.CausePongTimeout)] != 0 {
+		t.Fatalf("a dropped peer with a ping in flight was counted as %v, want no pong timeout", got)
 	}
 }

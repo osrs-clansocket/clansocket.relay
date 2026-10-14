@@ -101,7 +101,7 @@ func main() {
 		ReadLimit:    1 << 16,
 		AuthTimeout:  5 * time.Second,
 		PingInterval: 30 * time.Second,
-		PongTimeout:  90 * time.Second,
+		PongTimeout:  10 * time.Second,
 	}
 
 	pulse := counters.NewPulse()

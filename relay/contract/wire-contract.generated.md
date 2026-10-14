@@ -58,8 +58,8 @@ Every error is a status code with an empty body.
 | --- | --- |
 | `4001` | no grant and proof within the auth window |
 | `1008 auth failed` | after `auth_fail`: the grant or the proof was refused |
-| `1008 pong timeout` | no `pong` within the pong deadline |
 | `1008 grant revoked` | the grant was revoked while the stream was open |
+| `1011 pong timeout` | no WebSocket pong frame answered a ping within the pong deadline |
 
 ## stream frames
 
@@ -73,8 +73,6 @@ Every error is a status code with an empty body.
 | `event` | relay to consumer | `event` (the event type), `id`, `accountHash`, `data` (the plugin's event object) |
 | `subscribe` | consumer to relay | `events`, a list of event types that replaces the filter |
 | `unsubscribe` | consumer to relay | `events`, removed from the filter; an empty filter delivers every type |
-| `ping` | relay to consumer | `ts`, unix milliseconds |
-| `pong` | consumer to relay | `ts`, copied from the ping |
 
 ## event fields
 
@@ -567,7 +565,7 @@ The player gained experience. Sent with the XP gains switch.
 | method | path | auth | request | response |
 | --- | --- | --- | --- | --- |
 | WS | `/data` | game identity (accountHash, clanName, clanRank) | hello, batch, claim_consent_response, rsn_verify_response, clan_config_request | welcome, identity_ok, reidentify, error, and relay-to-plugin commands |
-| WS | `GET /v1/clans/{clanId}/stream` | grant + possession proof, refused once revoked | auth, proof, subscribe, unsubscribe, pong | challenge, auth_ok, auth_fail, event {event, id, accountHash, data}, ping; closed on revoke |
+| WS | `GET /v1/clans/{clanId}/stream` | grant + possession proof, refused once revoked | auth, proof, subscribe, unsubscribe; pong control frames | challenge, auth_ok, auth_fail, event {event, id, accountHash, data}; ping control frames; closed on revoke |
 | POST | `POST /v1/clans/{clanId}/commands` | grant + request signature | {type, payload, accountHash?}; accountHash addresses one member's sockets | {data:{delivered}} |
 | POST | `POST /v1/clans/{clanId}/revoke` | grant + request signature | {} | {data:{revoked, closed}}; the grant is refused until its expiry, held in memory |
 | POST | `POST /v1/clans/{clanId}/claim` | in-game owner or deputy consent | {consumerKey, requestingName, requestedRsn} | {data:{grant, confirmedBy:{rsn, clanRank}, clanProof}} · 409 · 429 · 504 |

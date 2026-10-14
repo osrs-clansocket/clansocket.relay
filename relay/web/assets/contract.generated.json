@@ -19,8 +19,8 @@
       "method": "WS",
       "path": "GET /v1/clans/{clanId}/stream",
       "auth": "grant + possession proof, refused once revoked",
-      "request": "auth, proof, subscribe, unsubscribe, pong",
-      "response": "challenge, auth_ok, auth_fail, event {event, id, accountHash, data}, ping; closed on revoke"
+      "request": "auth, proof, subscribe, unsubscribe; pong control frames",
+      "response": "challenge, auth_ok, auth_fail, event {event, id, accountHash, data}; ping control frames; closed on revoke"
     },
     {
       "method": "POST",
@@ -274,16 +274,6 @@
       "frame": "unsubscribe",
       "direction": "consumer to relay",
       "fields": "`events`, removed from the filter; an empty filter delivers every type"
-    },
-    {
-      "frame": "ping",
-      "direction": "relay to consumer",
-      "fields": "`ts`, unix milliseconds"
-    },
-    {
-      "frame": "pong",
-      "direction": "consumer to relay",
-      "fields": "`ts`, copied from the ping"
     }
   ],
   "commands": [

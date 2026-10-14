@@ -3,6 +3,7 @@ package listeners
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
@@ -177,12 +178,15 @@ func (l *Listener) heartbeat(ctx context.Context, conn *websocket.Conn, sess *st
 			sent := time.Now()
 			err := conn.Ping(pingCtx)
 			cancel()
-			if err != nil {
+			if err == nil {
+				l.sockets.Pinged(time.Since(sent))
+				continue
+			}
+			if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
 				sess.Closing.Mark(counters.CausePongTimeout)
 				_ = conn.Close(websocket.StatusPolicyViolation, constants.ReasonPongTimeout)
-				return
 			}
-			l.sockets.Pinged(time.Since(sent))
+			return
 		}
 	}
 }
