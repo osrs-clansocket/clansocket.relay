@@ -10,16 +10,16 @@ interface Stream {
 
 const ALL = "All";
 
-function streamOf(value: unknown): Stream {
+const streamOf = function streamOf(value: unknown): Stream {
     return {
+        events: listOf(field(value, "events")).map(stringOf),
         group: stringOf(field(value, "group")),
         name: stringOf(field(value, "name")),
         sends: stringOf(field(value, "sends")),
-        events: listOf(field(value, "events")).map(stringOf),
     };
-}
+};
 
-function eventsCell(events: readonly string[]): HTMLTableCellElement {
+const eventsCell = function eventsCell(events: readonly string[]): HTMLTableCellElement {
     const data = document.createElement("td");
     for (const [i, event] of events.entries()) {
         if (i > 0) {
@@ -31,9 +31,9 @@ function eventsCell(events: readonly string[]): HTMLTableCellElement {
         data.append(link);
     }
     return data;
-}
+};
 
-function row(stream: Stream, withGroup: boolean): HTMLTableRowElement {
+const row = function row(stream: Stream, withGroup: boolean): HTMLTableRowElement {
     const tr = document.createElement("tr");
     tr.append(cell("td", stream.name));
     if (withGroup) {
@@ -41,9 +41,9 @@ function row(stream: Stream, withGroup: boolean): HTMLTableRowElement {
     }
     tr.append(cell("td", stream.sends), eventsCell(stream.events));
     return tr;
-}
+};
 
-function matches(stream: Stream, text: string, group: string): boolean {
+const matches = function matches(stream: Stream, text: string, group: string): boolean {
     if (group !== ALL && stream.group !== group) {
         return false;
     }
@@ -52,9 +52,9 @@ function matches(stream: Stream, text: string, group: string): boolean {
         needle === "" ||
         [stream.name, stream.group, stream.sends, ...stream.events].some((part) => part.toLowerCase().includes(needle))
     );
-}
+};
 
-function chip(label: string, onPick: () => void): HTMLButtonElement {
+const chip = function chip(label: string, onPick: () => void): HTMLButtonElement {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "filter__chip";
@@ -62,9 +62,9 @@ function chip(label: string, onPick: () => void): HTMLButtonElement {
     button.dataset["group"] = label;
     button.addEventListener("click", onPick);
     return button;
-}
+};
 
-function mountFilter(root: HTMLElement, streams: readonly Stream[]): void {
+const mountFilter = function mountFilter(root: HTMLElement, streams: readonly Stream[]): void {
     const body = root.querySelector<HTMLElement>('[data-streams="switches"]');
     const input = root.querySelector<HTMLInputElement>("[data-streams-filter]");
     const chips = root.querySelector<HTMLElement>("[data-streams-groups]");
@@ -96,9 +96,9 @@ function mountFilter(root: HTMLElement, streams: readonly Stream[]): void {
     );
     input.addEventListener("input", render);
     render();
-}
+};
 
-export async function mountStreams(root: HTMLElement): Promise<void> {
+export const mountStreams = async function mountStreams(root: HTMLElement): Promise<void> {
     const always = root.querySelector<HTMLElement>('[data-streams="always"]');
     if (always === null) {
         return;
@@ -110,4 +110,4 @@ export async function mountStreams(root: HTMLElement): Promise<void> {
     } catch {
         always.replaceChildren(emptyRow("The stream list is unavailable right now.", 3));
     }
-}
+};

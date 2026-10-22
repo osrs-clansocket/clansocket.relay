@@ -1,26 +1,26 @@
 const STEP_MS = 900;
 const timers = new WeakMap<HTMLElement, number>();
 
-function messages(figure: HTMLElement): SVGGElement[] {
+const messages = function messages(figure: HTMLElement): SVGGElement[] {
     return [...figure.querySelectorAll<SVGGElement>("[data-at]")];
-}
+};
 
-function stage(figure: HTMLElement, at: number): void {
+const stage = function stage(figure: HTMLElement, at: number): void {
     for (const message of messages(figure)) {
         const step = Number(message.dataset["at"]);
         message.classList.toggle("is-on", step <= at);
         message.classList.toggle("is-now", step === at);
     }
-}
+};
 
-function finish(figure: HTMLElement): void {
+const finish = function finish(figure: HTMLElement): void {
     figure.classList.remove("seq--playing");
     for (const message of messages(figure)) {
         message.classList.remove("is-on", "is-now");
     }
-}
+};
 
-export function play(figure: HTMLElement): void {
+export const play = function play(figure: HTMLElement): void {
     window.clearTimeout(timers.get(figure));
     const last = messages(figure).length;
     figure.classList.add("seq--playing");
@@ -35,9 +35,9 @@ export function play(figure: HTMLElement): void {
         timers.set(figure, window.setTimeout(next, STEP_MS));
     };
     next();
-}
+};
 
-export function mountSequences(root: HTMLElement): void {
+export const mountSequences = function mountSequences(root: HTMLElement): void {
     for (const figure of root.querySelectorAll<HTMLElement>("[data-seq]")) {
         if (figure.querySelector(".seq__play") !== null) {
             continue;
@@ -51,4 +51,4 @@ export function mountSequences(root: HTMLElement): void {
         });
         figure.querySelector("figcaption")?.append(button);
     }
-}
+};

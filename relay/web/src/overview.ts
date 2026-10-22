@@ -1,20 +1,20 @@
-import { cell, emptyRow, setAll } from "./dom.ts";
-import { dateTime, label, number, percent, perSecond, whole } from "./format.ts";
 import { type Series, incidentLength, isRestart, seriesChart } from "./history.ts";
+import { cell, emptyRow, setAll } from "./dom.ts";
+import { dateTime, label, number, perSecond, percent, whole } from "./format.ts";
 import { field, getJSON, listOf, numberOf, stringOf } from "./json.ts";
 
 const RECENT = 3;
 const TRENDS: readonly Series[] = [
-    { title: "Plugins online, 24 hours", key: "plugins", withPeak: true, format: whole },
-    { title: "Events in, 24 hours", key: "eventsIn", withPeak: true, format: perSecond },
+    { format: whole, key: "plugins", title: "Plugins online, 24 hours", withPeak: true },
+    { format: perSecond, key: "eventsIn", title: "Events in, 24 hours", withPeak: true },
 ];
 
-function renderTrends(host: HTMLElement, history: unknown): void {
+const renderTrends = function renderTrends(host: HTMLElement, history: unknown): void {
     host.replaceChildren(...TRENDS.map((series) => seriesChart(history, series)));
     host.hidden = false;
-}
+};
 
-function renderRecent(card: HTMLElement, list: readonly unknown[]): void {
+const renderRecent = function renderRecent(card: HTMLElement, list: readonly unknown[]): void {
     const body = card.querySelector("tbody");
     if (body === null) {
         return;
@@ -36,9 +36,9 @@ function renderRecent(card: HTMLElement, list: readonly unknown[]): void {
         );
     }
     card.hidden = false;
-}
+};
 
-async function loadHistory(root: HTMLElement): Promise<void> {
+const loadHistory = async function loadHistory(root: HTMLElement): Promise<void> {
     try {
         const [history, incidents] = await Promise.all([getJSON("/v1/history?range=24h"), getJSON("/v1/incidents")]);
         const uptime = numberOf(field(history, "uptime"));
@@ -60,17 +60,17 @@ async function loadHistory(root: HTMLElement): Promise<void> {
         setAll(root, "[data-home-uptime-short]", "-");
         setAll(root, "[data-home-incidents]", "-");
     }
-}
+};
 
-async function loadConsumers(root: HTMLElement): Promise<void> {
+const loadConsumers = async function loadConsumers(root: HTMLElement): Promise<void> {
     try {
         const directory = await getJSON("/assets/consumers.json");
         setAll(root, "[data-home-consumers]", number.format(listOf(field(directory, "consumers")).length));
     } catch {
         setAll(root, "[data-home-consumers]", "-");
     }
-}
+};
 
-export async function mountOverview(root: HTMLElement): Promise<void> {
+export const mountOverview = async function mountOverview(root: HTMLElement): Promise<void> {
     await Promise.all([loadHistory(root), loadConsumers(root)]);
-}
+};

@@ -7,13 +7,13 @@ const OUT_CLASS = "flow--out";
 let lastIn: number | null = null;
 let lastOut: number | null = null;
 
-function pulse(figure: HTMLElement, className: string): void {
+const pulse = function pulse(figure: HTMLElement, className: string): void {
     figure.classList.remove(className);
-    void figure.offsetWidth;
+    figure.offsetWidth;
     figure.classList.add(className);
-}
+};
 
-function onStats(stats: unknown): void {
+const onStats = function onStats(stats: unknown): void {
     const accepted = numberOf(pick(stats, "totals.eventsAccepted"));
     const delivered = numberOf(pick(stats, "totals.eventsDelivered"));
     const grewIn = accepted !== null && lastIn !== null && accepted > lastIn;
@@ -28,9 +28,9 @@ function onStats(stats: unknown): void {
             pulse(figure, OUT_CLASS);
         }
     }
-}
+};
 
-export function watchFlow(): void {
+export const watchFlow = function watchFlow(): void {
     document.addEventListener(STATS_EVENT, (event) => {
         if (event instanceof CustomEvent) {
             onStats(event.detail);
@@ -41,4 +41,4 @@ export function watchFlow(): void {
             event.target.closest("[data-flow]")?.classList.remove(IN_CLASS, OUT_CLASS);
         }
     });
-}
+};

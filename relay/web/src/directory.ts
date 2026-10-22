@@ -1,7 +1,7 @@
-import { cell } from "./dom.ts";
 import { field, getJSON, listOf, stringOf } from "./json.ts";
+import { cell } from "./dom.ts";
 
-function consumerCard(consumer: unknown): HTMLElement {
+const consumerCard = function consumerCard(consumer: unknown): HTMLElement {
     const card = document.createElement("div");
     card.className = "card";
     const link = document.createElement("a");
@@ -11,9 +11,9 @@ function consumerCard(consumer: unknown): HTMLElement {
     heading.append(link);
     card.append(heading, cell("p", stringOf(field(consumer, "summary"))));
     return card;
-}
+};
 
-export async function mountDirectory(root: HTMLElement): Promise<void> {
+export const mountDirectory = async function mountDirectory(root: HTMLElement): Promise<void> {
     const host = root.querySelector<HTMLElement>("[data-consumers]");
     if (host === null) {
         return;
@@ -24,4 +24,4 @@ export async function mountDirectory(root: HTMLElement): Promise<void> {
     } catch {
         host.replaceChildren(cell("p", "The consumer directory is unavailable right now.", "notice"));
     }
-}
+};

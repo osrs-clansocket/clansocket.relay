@@ -1,26 +1,26 @@
-import { play } from "./seq.ts";
 import { hashParam } from "./tabs.ts";
+import { play } from "./seq.ts";
 
 const STEP_PARAM = "step";
 
-function stepsOf(guide: HTMLElement): HTMLElement[] {
+const stepsOf = function stepsOf(guide: HTMLElement): HTMLElement[] {
     return [...guide.querySelectorAll<HTMLElement>("[data-step]")];
-}
+};
 
-function remember(name: string): void {
+const remember = function remember(name: string): void {
     const [tab = ""] = location.hash.slice(1).split("?");
     history.replaceState(null, "", `#${tab}?${STEP_PARAM}=${encodeURIComponent(name)}`);
-}
+};
 
-function pagerButton(text: string, className: string): HTMLButtonElement {
+const pagerButton = function pagerButton(text: string, className: string): HTMLButtonElement {
     const button = document.createElement("button");
     button.type = "button";
     button.className = `button ${className}`;
     button.textContent = text;
     return button;
-}
+};
 
-function show(guide: HTMLElement, index: number, moved: boolean): void {
+const show = function show(guide: HTMLElement, index: number, moved: boolean): void {
     const steps = stepsOf(guide);
     const at = Math.min(Math.max(index, 0), steps.length - 1);
     steps.forEach((step, i) => {
@@ -54,9 +54,9 @@ function show(guide: HTMLElement, index: number, moved: boolean): void {
     for (const figure of current.querySelectorAll<HTMLElement>("[data-seq]")) {
         play(figure);
     }
-}
+};
 
-function index(guide: HTMLElement): void {
+const index = function index(guide: HTMLElement): void {
     const list = guide.querySelector("[data-guide-index]");
     if (list === null) {
         return;
@@ -78,11 +78,11 @@ function index(guide: HTMLElement): void {
             return item;
         }),
     );
-}
+};
 
-function pager(guide: HTMLElement): void {
+const pager = function pager(guide: HTMLElement): void {
     const body = guide.querySelector(".guide__body");
-    if (body === null || body.querySelector(".guide__pager") !== null) {
+    if (body?.querySelector(".guide__pager") !== null) {
         return;
     }
     const prev = pagerButton("Back", "guide__prev");
@@ -97,9 +97,9 @@ function pager(guide: HTMLElement): void {
     bar.className = "guide__pager";
     bar.append(prev, next);
     body.append(bar);
-}
+};
 
-export function mountGuide(root: HTMLElement): void {
+export const mountGuide = function mountGuide(root: HTMLElement): void {
     for (const guide of root.querySelectorAll<HTMLElement>("[data-guide]")) {
         for (const heading of guide.querySelectorAll<HTMLElement>("[data-step] > h3")) {
             heading.tabIndex = -1;
@@ -111,4 +111,4 @@ export function mountGuide(root: HTMLElement): void {
         guide.classList.add("guide--live");
         show(guide, Math.max(start, 0), false);
     }
-}
+};

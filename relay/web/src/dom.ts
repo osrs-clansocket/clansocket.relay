@@ -1,4 +1,4 @@
-export function cell<K extends keyof HTMLElementTagNameMap>(
+export const cell = function cell<K extends keyof HTMLElementTagNameMap>(
     tag: K,
     text: string,
     className?: string,
@@ -9,18 +9,18 @@ export function cell<K extends keyof HTMLElementTagNameMap>(
         element.className = className;
     }
     return element;
-}
+};
 
-export function emptyRow(text: string, span: number): HTMLTableRowElement {
+export const emptyRow = function emptyRow(text: string, span: number): HTMLTableRowElement {
     const row = document.createElement("tr");
     const data = cell("td", text, "empty");
     data.colSpan = span;
     row.append(data);
     return row;
-}
+};
 
-export function setAll(root: ParentNode, selector: string, text: string): void {
+export const setAll = function setAll(root: ParentNode, selector: string, text: string): void {
     for (const element of root.querySelectorAll(selector)) {
         element.textContent = text;
     }
-}
+};

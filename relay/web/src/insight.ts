@@ -1,16 +1,16 @@
+import { connect, paint } from "./live.ts";
+import { onMount, start } from "./tabs.ts";
 import { mountCode } from "./code.ts";
 import { mountDirectory } from "./directory.ts";
-import { watchFlow } from "./flow.ts";
 import { mountGuide } from "./guide.ts";
 import { mountHints } from "./hints.ts";
 import { mountHistory } from "./history.ts";
-import { connect, paint } from "./live.ts";
 import { mountOverview } from "./overview.ts";
 import { mountReference } from "./reference.ts";
 import { mountSequences } from "./seq.ts";
 import { mountStreams } from "./streams.ts";
-import { onMount, start } from "./tabs.ts";
 import { mountTools } from "./tools.ts";
+import { watchFlow } from "./flow.ts";
 
 onMount("*", paint);
 onMount("*", mountCode);

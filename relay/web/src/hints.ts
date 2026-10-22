@@ -3,7 +3,7 @@ import { STATS_EVENT } from "./live.ts";
 
 let meanings: Promise<ReadonlyMap<string, string>> | null = null;
 
-function load(): Promise<ReadonlyMap<string, string>> {
+const load = async function load(): Promise<ReadonlyMap<string, string>> {
     meanings ??= getJSON("/assets/contract.generated.json").then(
         (spec) =>
             new Map(
@@ -15,20 +15,20 @@ function load(): Promise<ReadonlyMap<string, string>> {
         () => new Map<string, string>(),
     );
     return meanings;
-}
+};
 
-function sentence(text: string): string {
+const sentence = function sentence(text: string): string {
     return text === "" ? "" : `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
-}
+};
 
-function hint(text: string): HTMLSpanElement {
+const hint = function hint(text: string): HTMLSpanElement {
     const span = document.createElement("span");
     span.className = "card__hint";
     span.textContent = sentence(text);
     return span;
-}
+};
 
-function hintCards(root: HTMLElement, known: ReadonlyMap<string, string>): void {
+const hintCards = function hintCards(root: HTMLElement, known: ReadonlyMap<string, string>): void {
     for (const value of root.querySelectorAll<HTMLElement>(".card__value")) {
         const card = value.closest(".card");
         const key = value.dataset["k"] ?? value.querySelector<HTMLElement>("[data-k]")?.dataset["k"] ?? "";
@@ -37,9 +37,9 @@ function hintCards(root: HTMLElement, known: ReadonlyMap<string, string>): void 
             card.append(hint(text));
         }
     }
-}
+};
 
-function hintRows(root: HTMLElement, known: ReadonlyMap<string, string>): void {
+const hintRows = function hintRows(root: HTMLElement, known: ReadonlyMap<string, string>): void {
     for (const cellWithKey of root.querySelectorAll<HTMLElement>("tr > td[data-k], tr > td > [data-k]")) {
         if (cellWithKey.closest(".facts") !== null) {
             continue;
@@ -51,9 +51,9 @@ function hintRows(root: HTMLElement, known: ReadonlyMap<string, string>): void {
             head.append(hint(text));
         }
     }
-}
+};
 
-function hintTables(root: HTMLElement, known: ReadonlyMap<string, string>): void {
+const hintTables = function hintTables(root: HTMLElement, known: ReadonlyMap<string, string>): void {
     for (const body of root.querySelectorAll<HTMLElement>("tbody[data-map]")) {
         const heading = body.closest(".card")?.querySelector("h3");
         const text = known.get(body.dataset["map"] ?? "") ?? "";
@@ -66,9 +66,9 @@ function hintTables(root: HTMLElement, known: ReadonlyMap<string, string>): void
             heading.after(hint(text));
         }
     }
-}
+};
 
-function hintMapRows(root: ParentNode, known: ReadonlyMap<string, string>): void {
+const hintMapRows = function hintMapRows(root: ParentNode, known: ReadonlyMap<string, string>): void {
     for (const body of root.querySelectorAll<HTMLElement>("tbody[data-map][data-plain]")) {
         const prefix = body.dataset["map"] ?? "";
         for (const head of body.querySelectorAll<HTMLElement>("tr > th[scope=row]")) {
@@ -79,11 +79,11 @@ function hintMapRows(root: ParentNode, known: ReadonlyMap<string, string>): void
             }
         }
     }
-}
+};
 
 let watching = false;
 
-export async function mountHints(root: HTMLElement): Promise<void> {
+export const mountHints = async function mountHints(root: HTMLElement): Promise<void> {
     const known = await load();
     hintCards(root, known);
     hintRows(root, known);
@@ -95,4 +95,4 @@ export async function mountHints(root: HTMLElement): Promise<void> {
             hintMapRows(document, known);
         });
     }
-}
+};

@@ -1,9 +1,9 @@
 const LANGUAGES: Readonly<Record<string, string>> = {
-    shell: "Shell",
-    node: "Node.js",
-    python: "Python",
     go: "Go",
     json: "Response",
+    node: "Node.js",
+    python: "Python",
+    shell: "Shell",
     text: "Text",
 };
 
@@ -46,26 +46,26 @@ const COPIED_MS = 1500;
 
 let preferred = "node";
 
-function languageOf(pre: HTMLElement): string {
+const languageOf = function languageOf(pre: HTMLElement): string {
     return pre.dataset["lang"] ?? "text";
-}
+};
 
-function tokenPattern(language: string): RegExp {
+const tokenPattern = function tokenPattern(language: string): RegExp {
     const comment = HASH_COMMENTS.has(language) ? "#[^\\n]*" : "\\/\\/[^\\n]*";
     return new RegExp(
         `(${comment})|("(?:[^"\\\\\\n]|\\\\.)*"|'[^'\\n]*'|\`[^\`]*\`)|(\\b\\d+(?:\\.\\d+)?\\b)|(\\b[A-Za-z_]+\\b)`,
         "g",
     );
-}
+};
 
-function token(text: string, kind: string): HTMLSpanElement {
+const token = function token(text: string, kind: string): HTMLSpanElement {
     const span = document.createElement("span");
     span.className = `tok tok--${kind}`;
     span.textContent = text;
     return span;
-}
+};
 
-function highlightText(node: Text, pattern: RegExp): void {
+const highlightText = function highlightText(node: Text, pattern: RegExp): void {
     const text = node.data;
     const parts: Node[] = [];
     let last = 0;
@@ -93,9 +93,9 @@ function highlightText(node: Text, pattern: RegExp): void {
     }
     parts.push(document.createTextNode(text.slice(last)));
     node.replaceWith(...parts);
-}
+};
 
-function highlight(pre: HTMLElement): void {
+const highlight = function highlight(pre: HTMLElement): void {
     const code = pre.querySelector("code");
     if (code === null || code.dataset["lit"] === "1") {
         return;
@@ -106,9 +106,9 @@ function highlight(pre: HTMLElement): void {
     for (const text of texts) {
         highlightText(text, pattern);
     }
-}
+};
 
-function copyButton(source: HTMLElement, label = "Copy"): HTMLButtonElement {
+const copyButton = function copyButton(source: HTMLElement, label = "Copy"): HTMLButtonElement {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "code__copy";
@@ -132,9 +132,9 @@ function copyButton(source: HTMLElement, label = "Copy"): HTMLButtonElement {
         }, COPIED_MS);
     });
     return button;
-}
+};
 
-function decorate(pre: HTMLElement): void {
+const decorate = function decorate(pre: HTMLElement): void {
     if (pre.querySelector(".code__copy") !== null) {
         return;
     }
@@ -142,9 +142,9 @@ function decorate(pre: HTMLElement): void {
     pre.classList.add("code__block");
     pre.tabIndex = 0;
     pre.prepend(copyButton(pre));
-}
+};
 
-function select(root: ParentNode, language: string): void {
+const select = function select(root: ParentNode, language: string): void {
     for (const group of root.querySelectorAll<HTMLElement>("[data-code]")) {
         const blocks = [...group.querySelectorAll<HTMLElement>(":scope > pre")];
         const chosen = blocks.some((pre) => languageOf(pre) === language) ? language : languageOf(blocks[0] ?? group);
@@ -157,9 +157,9 @@ function select(root: ParentNode, language: string): void {
             tab.tabIndex = on ? 0 : -1;
         }
     }
-}
+};
 
-function tablist(root: ParentNode, group: HTMLElement): HTMLElement {
+const tablist = function tablist(root: ParentNode, group: HTMLElement): HTMLElement {
     const list = document.createElement("div");
     list.className = "code__tabs";
     list.setAttribute("role", "tablist");
@@ -191,16 +191,16 @@ function tablist(root: ParentNode, group: HTMLElement): HTMLElement {
         next?.focus();
     });
     return list;
-}
+};
 
-export function fill(root: ParentNode, name: string, value: string): void {
+export const fill = function fill(root: ParentNode, name: string, value: string): void {
     for (const slot of root.querySelectorAll<HTMLElement>(`[data-fill="${name}"]`)) {
         slot.textContent = value;
         slot.classList.add("fill--set");
     }
-}
+};
 
-export function mountCode(root: HTMLElement): void {
+export const mountCode = function mountCode(root: HTMLElement): void {
     for (const group of root.querySelectorAll<HTMLElement>("[data-code]")) {
         if (group.querySelector(".code__tabs") === null) {
             group.prepend(tablist(root, group));
@@ -217,4 +217,4 @@ export function mountCode(root: HTMLElement): void {
         }
     }
     select(root, preferred);
-}
+};

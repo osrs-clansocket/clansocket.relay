@@ -1,8 +1,8 @@
-import { mountCode } from "./code.ts";
 import { cell } from "./dom.ts";
 import { hashParam } from "./tabs.ts";
+import { mountCode } from "./code.ts";
 
-function index(root: HTMLElement, host: HTMLElement): void {
+const index = function index(root: HTMLElement, host: HTMLElement): void {
     const list = root.querySelector("[data-api-index]");
     if (list === null) {
         return;
@@ -21,9 +21,9 @@ function index(root: HTMLElement, host: HTMLElement): void {
             return item;
         }),
     );
-}
+};
 
-function search(root: HTMLElement, host: HTMLElement): void {
+const search = function search(root: HTMLElement, host: HTMLElement): void {
     const input = root.querySelector<HTMLInputElement>("[data-api-search]");
     const count = root.querySelector<HTMLElement>("[data-api-count]");
     if (input === null) {
@@ -43,9 +43,9 @@ function search(root: HTMLElement, host: HTMLElement): void {
             count.textContent = needle === "" ? "" : `${String(shown)} of ${String(entries.length)} routes and events`;
         }
     });
-}
+};
 
-function reveal(host: HTMLElement): void {
+const reveal = function reveal(host: HTMLElement): void {
     const event = hashParam("event");
     if (event === null) {
         return;
@@ -57,9 +57,9 @@ function reveal(host: HTMLElement): void {
             target.scrollIntoView({ block: "start" });
         });
     }
-}
+};
 
-export async function mountReference(root: HTMLElement): Promise<void> {
+export const mountReference = async function mountReference(root: HTMLElement): Promise<void> {
     const host = root.querySelector<HTMLElement>("[data-contract]");
     if (host === null) {
         return;
@@ -79,4 +79,4 @@ export async function mountReference(root: HTMLElement): Promise<void> {
     index(root, host);
     search(root, host);
     reveal(host);
-}
+};

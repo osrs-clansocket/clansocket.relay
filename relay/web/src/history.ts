@@ -1,6 +1,6 @@
 import { type ChartSpec, type Point, lineChart } from "./chart.ts";
+import { bytes, dateTime, decimal, duration, label, perSecond, percent, whole } from "./format.ts";
 import { cell, emptyRow } from "./dom.ts";
-import { bytes, dateTime, decimal, duration, label, percent, perSecond, whole } from "./format.ts";
 import { field, getJSON, listOf, numberOf, stringOf } from "./json.ts";
 import { hashParam } from "./tabs.ts";
 
@@ -9,8 +9,8 @@ const DEFAULT_RANGE = "24h";
 const STRIP_RANGE = "90d";
 const RANGE_LABELS: Readonly<Record<string, string>> = {
     "24h": "24 hours",
-    "7d": "7 days",
     "30d": "30 days",
+    "7d": "7 days",
     "90d": "90 days",
 };
 const GOOD_UPTIME = 0.999;
@@ -26,47 +26,47 @@ export interface Series {
 }
 
 const SERIES: readonly Series[] = [
-    { title: "Probe latency", key: "latencyMs", withPeak: true, format: (v) => `${decimal.format(v)} ms` },
-    { title: "Plugins online", key: "plugins", withPeak: true, format: whole },
-    { title: "Open streams", key: "streams", withPeak: true, format: whole },
-    { title: "Events in", key: "eventsIn", withPeak: true, format: perSecond },
-    { title: "Events out", key: "eventsOut", withPeak: true, format: perSecond },
-    { title: "Data in", key: "bytesIn", withPeak: false, format: (v) => `${bytes(v)}/s` },
+    { format: (v) => `${decimal.format(v)} ms`, key: "latencyMs", title: "Probe latency", withPeak: true },
+    { format: whole, key: "plugins", title: "Plugins online", withPeak: true },
+    { format: whole, key: "streams", title: "Open streams", withPeak: true },
+    { format: perSecond, key: "eventsIn", title: "Events in", withPeak: true },
+    { format: perSecond, key: "eventsOut", title: "Events out", withPeak: true },
+    { format: (v) => `${bytes(v)}/s`, key: "bytesIn", title: "Data in", withPeak: false },
 ];
 
-function seriesPoints(history: unknown, key: string): Point[] {
+const seriesPoints = function seriesPoints(history: unknown, key: string): Point[] {
     return listOf(field(history, "samples")).map((sample) => ({
         t: numberOf(field(sample, "t")) ?? 0,
         v: (numberOf(field(sample, "nUp")) ?? 0) > 0 ? numberOf(field(sample, key)) : null,
     }));
-}
+};
 
-export function seriesChart(history: unknown, series: Series): HTMLElement {
+export const seriesChart = function seriesChart(history: unknown, series: Series): HTMLElement {
     const spec: ChartSpec = {
-        title: series.title,
-        points: seriesPoints(history, series.key),
-        from: numberOf(field(history, "fromMs")) ?? 0,
-        to: numberOf(field(history, "toMs")) ?? 0,
         format: series.format,
+        from: numberOf(field(history, "fromMs")) ?? 0,
         peak: series.withPeak ? numberOf(field(field(history, "peaks"), series.key)) : null,
+        points: seriesPoints(history, series.key),
+        title: series.title,
+        to: numberOf(field(history, "toMs")) ?? 0,
     };
     return lineChart(spec);
-}
+};
 
-export function isRestart(incident: unknown): boolean {
+export const isRestart = function isRestart(incident: unknown): boolean {
     return stringOf(field(incident, "cause")) === RESTART;
-}
+};
 
-export function incidentLength(incident: unknown): string {
+export const incidentLength = function incidentLength(incident: unknown): string {
     if (isRestart(incident)) {
         return "-";
     }
     const start = numberOf(field(incident, "startMs")) ?? 0;
     const end = numberOf(field(incident, "endMs")) ?? Date.now();
     return duration((end - start) / MS_PER_SECOND);
-}
+};
 
-function dayClass(uptime: number | null): string {
+const dayClass = function dayClass(uptime: number | null): string {
     if (uptime === null) {
         return "";
     }
@@ -77,14 +77,14 @@ function dayClass(uptime: number | null): string {
         return "strip__day--ok";
     }
     return "strip__day--bad";
-}
+};
 
-function uptimeText(history: unknown): string {
+const uptimeText = function uptimeText(history: unknown): string {
     const uptime = numberOf(field(history, "uptime"));
     return uptime === null ? "-" : percent.format(uptime);
-}
+};
 
-function renderUptime(host: HTMLElement, histories: ReadonlyMap<string, unknown>): void {
+const renderUptime = function renderUptime(host: HTMLElement, histories: ReadonlyMap<string, unknown>): void {
     host.replaceChildren(
         ...RANGES.map((range) => {
             const card = document.createElement("div");
@@ -96,9 +96,9 @@ function renderUptime(host: HTMLElement, histories: ReadonlyMap<string, unknown>
             return card;
         }),
     );
-}
+};
 
-function renderStrip(host: HTMLElement, days: readonly unknown[]): void {
+const renderStrip = function renderStrip(host: HTMLElement, days: readonly unknown[]): void {
     host.replaceChildren(
         ...days.map((day) => {
             const uptime = numberOf(field(day, "uptime"));
@@ -109,9 +109,9 @@ function renderStrip(host: HTMLElement, days: readonly unknown[]): void {
             return element;
         }),
     );
-}
+};
 
-function renderIncidents(body: HTMLElement, list: readonly unknown[]): void {
+const renderIncidents = function renderIncidents(body: HTMLElement, list: readonly unknown[]): void {
     if (list.length === 0) {
         body.replaceChildren(emptyRow("No incidents recorded", 4));
         return;
@@ -129,9 +129,9 @@ function renderIncidents(body: HTMLElement, list: readonly unknown[]): void {
             return row;
         }),
     );
-}
+};
 
-function markRange(nav: HTMLElement, range: string): void {
+const markRange = function markRange(nav: HTMLElement, range: string): void {
     for (const link of nav.querySelectorAll<HTMLElement>("[data-range]")) {
         if (link.dataset["range"] === range) {
             link.setAttribute("aria-current", "true");
@@ -139,12 +139,12 @@ function markRange(nav: HTMLElement, range: string): void {
             link.removeAttribute("aria-current");
         }
     }
-}
+};
 
-function selectedRange(): string {
+const selectedRange = function selectedRange(): string {
     const asked = hashParam("range");
     return asked !== null && RANGES.includes(asked) ? asked : DEFAULT_RANGE;
-}
+};
 
 interface HistoryHosts {
     readonly state: HTMLElement;
@@ -156,7 +156,7 @@ interface HistoryHosts {
     readonly charts: HTMLElement;
 }
 
-function hostsOf(root: HTMLElement): HistoryHosts | null {
+const hostsOf = function hostsOf(root: HTMLElement): HistoryHosts | null {
     const state = root.querySelector<HTMLElement>("[data-history-state]");
     const uptime = root.querySelector<HTMLElement>("[data-history-uptime]");
     const strip = root.querySelector<HTMLElement>("[data-history-strip]");
@@ -175,17 +175,17 @@ function hostsOf(root: HTMLElement): HistoryHosts | null {
     ) {
         return null;
     }
-    return { state, uptime, strip, incidents, incidentRows, ranges, charts };
-}
+    return { charts, incidentRows, incidents, ranges, state, strip, uptime };
+};
 
-export async function mountHistory(root: HTMLElement): Promise<void> {
+export const mountHistory = async function mountHistory(root: HTMLElement): Promise<void> {
     const hosts = hostsOf(root);
     if (hosts === null) {
         return;
     }
     const selected = selectedRange();
     try {
-        const loaded = await Promise.all(RANGES.map((range) => getJSON(`/v1/history?range=${range}`)));
+        const loaded = await Promise.all(RANGES.map(async (range) => getJSON(`/v1/history?range=${range}`)));
         const histories = new Map(RANGES.map((range, index) => [range, loaded[index]]));
         const list = await getJSON("/v1/incidents");
         renderUptime(hosts.uptime, histories);
@@ -202,4 +202,4 @@ export async function mountHistory(root: HTMLElement): Promise<void> {
     } catch {
         hosts.state.textContent = "The history is unavailable right now. The live figures still update.";
     }
-}
+};

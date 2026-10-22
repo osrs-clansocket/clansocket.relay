@@ -1,5 +1,5 @@
-import { cell } from "./dom.ts";
 import { dateTime, shortTime } from "./format.ts";
+import { cell } from "./dom.ts";
 
 const SVG = "http://www.w3.org/2000/svg";
 const WIDTH = 600;
@@ -21,15 +21,15 @@ export interface ChartSpec {
     readonly peak: number | null;
 }
 
-function svgElement(tag: string, attributes: Readonly<Record<string, string | number>>): Element {
+const svgElement = function svgElement(tag: string, attributes: Readonly<Record<string, number | string>>): Element {
     const element = document.createElementNS(SVG, tag);
     for (const [key, value] of Object.entries(attributes)) {
         element.setAttribute(key, String(value));
     }
     return element;
-}
+};
 
-function segments(points: readonly Point[], from: number, to: number, max: number): string[][] {
+const segments = function segments(points: readonly Point[], from: number, to: number, max: number): string[][] {
     const x = (t: number): number => PAD + ((t - from) / Math.max(to - from, 1)) * (WIDTH - 2 * PAD);
     const y = (v: number): number => HEIGHT - PAD - (v / max) * (HEIGHT - 2 * PAD);
     const runs: string[][] = [];
@@ -48,9 +48,9 @@ function segments(points: readonly Point[], from: number, to: number, max: numbe
         runs.push(run);
     }
     return runs;
-}
+};
 
-function dataTable(spec: ChartSpec): HTMLDetailsElement {
+const dataTable = function dataTable(spec: ChartSpec): HTMLDetailsElement {
     const details = document.createElement("details");
     details.className = "chart__data";
     details.append(cell("summary", "Show the data"));
@@ -77,9 +77,9 @@ function dataTable(spec: ChartSpec): HTMLDetailsElement {
     table.append(cell("caption", spec.title, "skip"), head, body);
     details.append(table);
     return details;
-}
+};
 
-export function lineChart(spec: ChartSpec): HTMLElement {
+export const lineChart = function lineChart(spec: ChartSpec): HTMLElement {
     const card = document.createElement("figure");
     card.className = "card chart";
     const values = spec.points.flatMap((point) => (point.v === null ? [] : [point.v]));
@@ -97,16 +97,16 @@ export function lineChart(spec: ChartSpec): HTMLElement {
     }
 
     const svg = svgElement("svg", {
-        viewBox: `0 0 ${String(WIDTH)} ${String(HEIGHT)}`,
+        "aria-label": `${spec.title} over the selected range`,
         class: "chart__plot",
         role: "img",
-        "aria-label": `${spec.title} over the selected range`,
+        viewBox: `0 0 ${String(WIDTH)} ${String(HEIGHT)}`,
     });
     svg.append(
-        svgElement("line", { x1: PAD, x2: WIDTH - PAD, y1: HEIGHT - PAD, y2: HEIGHT - PAD, class: "chart__axis" }),
+        svgElement("line", { class: "chart__axis", x1: PAD, x2: WIDTH - PAD, y1: HEIGHT - PAD, y2: HEIGHT - PAD }),
     );
     for (const run of segments(spec.points, spec.from, spec.to, max)) {
-        svg.append(svgElement("polyline", { points: run.join(" "), class: "chart__line" }));
+        svg.append(svgElement("polyline", { class: "chart__line", points: run.join(" ") }));
     }
 
     const scale = document.createElement("div");
@@ -119,4 +119,4 @@ export function lineChart(spec: ChartSpec): HTMLElement {
 
     card.append(caption, svg, scale, dataTable(spec));
     return card;
-}
+};

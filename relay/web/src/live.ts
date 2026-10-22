@@ -1,5 +1,5 @@
-import { cell, emptyRow } from "./dom.ts";
 import { bytes, decimal, duration, format, label, number, perSecond, share } from "./format.ts";
+import { cell, emptyRow } from "./dom.ts";
 import { isRecord, numberOf, pick } from "./json.ts";
 
 const STALE_AFTER_MS = 5000;
@@ -20,47 +20,47 @@ const UNIT_SUFFIXES: readonly UnitFormat[] = [
     ["PerSecond", perSecond],
 ];
 
-function unitOf(key: string): UnitFormat | undefined {
+const unitOf = function unitOf(key: string): UnitFormat | undefined {
     return UNIT_SUFFIXES.find(([suffix]) => key.endsWith(suffix));
-}
+};
 
-function plainValue(key: string, value: number): string {
+const plainValue = function plainValue(key: string, value: number): string {
     const unit = unitOf(key);
     return unit === undefined ? decimal.format(value) : unit[1](value);
-}
+};
 
-function plainLabel(key: string): string {
+const plainLabel = function plainLabel(key: string): string {
     const unit = unitOf(key);
     return label(unit === undefined ? key : key.slice(0, -unit[0].length));
-}
+};
 
-function entriesOf(map: unknown): [string, number][] {
+const entriesOf = function entriesOf(map: unknown): [string, number][] {
     if (!isRecord(map)) {
         return [];
     }
     return Object.entries(map).map(([key, value]): [string, number] => [key, numberOf(value) ?? 0]);
-}
+};
 
-function byCountDescending(a: readonly [string, number], b: readonly [string, number]): number {
+const byCountDescending = function byCountDescending(a: readonly [string, number], b: readonly [string, number]): number {
     return b[1] - a[1];
-}
+};
 
 const layouts = new WeakMap<HTMLElement, string>();
 
-function keepsLayout(host: HTMLElement, entries: readonly (readonly [string, number])[]): boolean {
+const keepsLayout = function keepsLayout(host: HTMLElement, entries: readonly (readonly [string, number])[]): boolean {
     const layout = entries.map(([key]) => key).join("\n");
     const kept = layouts.get(host) === layout;
     layouts.set(host, layout);
     return kept;
-}
+};
 
-function setText(element: Element | null, text: string): void {
+const setText = function setText(element: Element | null, text: string): void {
     if (element !== null && element.textContent !== text) {
         element.textContent = text;
     }
-}
+};
 
-function renderMap(body: HTMLElement, map: unknown): void {
+const renderMap = function renderMap(body: HTMLElement, map: unknown): void {
     const plain = body.hasAttribute("data-plain");
     const entries = entriesOf(map);
     if (!plain) {
@@ -91,9 +91,9 @@ function renderMap(body: HTMLElement, map: unknown): void {
             return row;
         }),
     );
-}
+};
 
-function renderMix(list: HTMLElement, map: unknown): void {
+const renderMix = function renderMix(list: HTMLElement, map: unknown): void {
     const entries = entriesOf(map).sort(byCountDescending);
     const total = entries.reduce((sum, [, value]) => sum + value, 0);
     const top = entries[0]?.[1] ?? 0;
@@ -133,9 +133,9 @@ function renderMix(list: HTMLElement, map: unknown): void {
             return item;
         }),
     );
-}
+};
 
-export function paint(root: ParentNode): void {
+export const paint = function paint(root: ParentNode): void {
     for (const element of root.querySelectorAll<HTMLElement>(".card__label")) {
         element.title = element.textContent;
     }
@@ -151,27 +151,27 @@ export function paint(root: ParentNode): void {
     for (const list of root.querySelectorAll<HTMLElement>("[data-mix]")) {
         renderMix(list, pick(latest, list.dataset["mix"] ?? ""));
     }
-}
+};
 
-function tickUptime(): void {
+const tickUptime = function tickUptime(): void {
     const startedAt = numberOf(pick(latest, "relay.startedAtMs"));
     const target = document.querySelector("[data-uptime]");
     if (startedAt === null || target === null || document.body.classList.contains("stale")) {
         return;
     }
     target.textContent = duration((Date.now() - startedAt) / MS_PER_SECOND);
-}
+};
 
-function setStatus(state: "good" | "bad", text: string): void {
+const setStatus = function setStatus(state: "bad" | "good", text: string): void {
     const pill = document.getElementById("status");
     if (pill === null) {
         return;
     }
     pill.className = `pill pill--${state}`;
     pill.textContent = text;
-}
+};
 
-function receive(stats: unknown): void {
+const receive = function receive(stats: unknown): void {
     window.clearTimeout(staleTimer);
     staleTimer = 0;
     latest = stats;
@@ -180,14 +180,14 @@ function receive(stats: unknown): void {
     document.dispatchEvent(new CustomEvent(STATS_EVENT, { detail: stats }));
     tickUptime();
     setStatus("good", "Online");
-}
+};
 
-function markStale(): void {
+const markStale = function markStale(): void {
     document.body.classList.add("stale");
     setStatus("bad", "Unreachable");
-}
+};
 
-export function connect(): void {
+export const connect = function connect(): void {
     const source = new EventSource("/v1/stats/stream");
     source.addEventListener("stats", (event) => {
         const data: unknown = event.data;
@@ -202,4 +202,4 @@ export function connect(): void {
         }
     });
     window.setInterval(tickUptime, TICK_MS);
-}
+};

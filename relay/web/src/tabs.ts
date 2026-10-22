@@ -1,31 +1,31 @@
-export type Mount = (root: HTMLElement) => void | Promise<void>;
+export type Mount = (root: HTMLElement) => Promise<void> | void;
 
 const DEFAULT_TAB = "overview";
 const EVERY_TAB = "*";
 const mounts = new Map<string, Mount[]>();
 const cache = new Map<string, string>();
 
-export function onMount(tab: string, mount: Mount): void {
+export const onMount = function onMount(tab: string, mount: Mount): void {
     const list = mounts.get(tab) ?? [];
     list.push(mount);
     mounts.set(tab, list);
-}
+};
 
-function tabs(): HTMLElement[] {
+const tabs = function tabs(): HTMLElement[] {
     return [...document.querySelectorAll<HTMLElement>("[data-tab]")];
-}
+};
 
-export function hashParam(key: string): string | null {
+export const hashParam = function hashParam(key: string): string | null {
     const [, query = ""] = location.hash.slice(1).split("?");
     return new URLSearchParams(query).get(key);
-}
+};
 
-function current(): string {
+const current = function current(): string {
     const [name = ""] = location.hash.slice(1).split("?");
     return tabs().some((tab) => tab.dataset["tab"] === name) ? name : DEFAULT_TAB;
-}
+};
 
-async function panel(name: string): Promise<NodeListOf<ChildNode>> {
+const panel = async function panel(name: string): Promise<NodeListOf<ChildNode>> {
     let html = cache.get(name);
     if (html === undefined) {
         const response = await fetch(`/assets/panels/${name}.html`);
@@ -36,9 +36,9 @@ async function panel(name: string): Promise<NodeListOf<ChildNode>> {
         cache.set(name, html);
     }
     return new DOMParser().parseFromString(html, "text/html").body.childNodes;
-}
+};
 
-async function show(): Promise<void> {
+const show = async function show(): Promise<void> {
     const name = current();
     const host = document.getElementById("panel");
     if (host === null) {
@@ -64,11 +64,11 @@ async function show(): Promise<void> {
     for (const mount of [...(mounts.get(name) ?? []), ...(mounts.get(EVERY_TAB) ?? [])]) {
         void mount(host);
     }
-}
+};
 
-export function start(): Promise<void> {
+export const start = async function start(): Promise<void> {
     window.addEventListener("hashchange", () => {
         void show();
     });
     return show();
-}
+};
