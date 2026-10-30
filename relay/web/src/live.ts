@@ -41,7 +41,10 @@ const entriesOf = function entriesOf(map: unknown): [string, number][] {
     return Object.entries(map).map(([key, value]): [string, number] => [key, numberOf(value) ?? 0]);
 };
 
-const byCountDescending = function byCountDescending(a: readonly [string, number], b: readonly [string, number]): number {
+const byCountDescending = function byCountDescending(
+    a: readonly [string, number],
+    b: readonly [string, number],
+): number {
     return b[1] - a[1];
 };
 

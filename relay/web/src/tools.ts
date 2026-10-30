@@ -48,7 +48,11 @@ const utf8 = function utf8(text: string): Uint8Array<ArrayBuffer> {
     return bytes;
 };
 
-const verifyWith = async function verifyWith(publicKey: string, message: Uint8Array<ArrayBuffer>, signature: string): Promise<boolean> {
+const verifyWith = async function verifyWith(
+    publicKey: string,
+    message: Uint8Array<ArrayBuffer>,
+    signature: string,
+): Promise<boolean> {
     const key = await crypto.subtle.importKey("raw", decode(publicKey), ED25519, false, ["verify"]);
     return crypto.subtle.verify(ED25519, key, decode(signature), message);
 };
