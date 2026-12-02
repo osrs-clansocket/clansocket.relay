@@ -74,6 +74,9 @@ curl -sS -X POST https://api.clansocket.com/v1/clans/iron%20foundry/commands \
 
 {"data":{"delivered":3}}`},
 	"POST /v1/clans/{clanId}/revoke": {"json", `{"data":{"revoked":true,"closed":1}}`},
+	"POST /v1/clans/{clanId}/data-requests": {"json", `→ {"accountHash":"4519273648123","requestingName":"My Clan Site","requester":"Clan owner Zezima","switches":["streamSkillsSnapshot","streamBank"],"mode":"snapshot","seconds":60}
+
+← {"data":{"items":[{"switch":"streamSkillsSnapshot","event":"stats","data":{"type":"stats","hash":"…","skills":[…]}}],"sent":["streamSkillsSnapshot"],"missing":["streamBank"]}}`},
 	"GET /v1/clans/{clanId}/stream": {"text", `→ {"type":"auth","grant":"<grant>"}
 ← {"type":"challenge","nonce":"k3n9…"}
 → {"type":"proof","signature":"<base64url signature over the nonce string>"}
@@ -114,13 +117,14 @@ func structDocs() []structDoc {
 
 func endpoints() []endpoint {
 	return []endpoint{
-		{Method: "WS", Path: "/data", Auth: "game identity (accountHash, clanName, clanRank)", Request: "hello, batch, claim_consent_response, rsn_verify_response, clan_config_request", Response: "welcome, identity_ok, reidentify, error, and relay-to-plugin commands"},
+		{Method: "WS", Path: "/data", Auth: "game identity (accountHash, clanName, clanRank)", Request: "hello, batch, claim_consent_response, rsn_verify_response, clan_config_request, data_request_response, data_request_items", Response: "welcome, identity_ok, reidentify, error, and relay-to-plugin commands"},
 		{Method: "WS", Path: "GET /v1/clans/{clanId}/stream", Auth: "grant + possession proof, refused once revoked", Request: "auth, proof, subscribe, unsubscribe; pong control frames", Response: "challenge, auth_ok, auth_fail, event {event, id, accountHash, data}; ping control frames; closed on revoke"},
 		{Method: "POST", Path: "POST /v1/clans/{clanId}/commands", Auth: "grant + request signature", Request: "{type, payload, accountHash?}; accountHash addresses one member's sockets", Response: "{data:{delivered}}"},
 		{Method: "POST", Path: "POST /v1/clans/{clanId}/revoke", Auth: "grant + request signature", Request: "{}", Response: "{data:{revoked, closed}}; the grant is refused until its expiry, held in memory"},
 		{Method: "POST", Path: "POST /v1/clans/{clanId}/claim", Auth: "in-game owner or deputy consent", Request: "{consumerKey, requestingName, requestedRsn}", Response: "{data:{grant, confirmedBy:{rsn, clanRank}, clanProof}} · 409 · 429 · 504"},
 		{Method: "POST", Path: "POST /v1/clans/{clanId}/verify", Auth: "in-game rsn holder consent", Request: "{requestedRsn, requestingName}", Response: "{data:{rsn, accountHash}} · 409 · 429 · 504"},
 		{Method: "POST", Path: "POST /v1/verify", Auth: "in-game rsn holder consent, any clan or none", Request: "{requestedRsn, requestingName}", Response: "{data:{rsn, accountHash}} · 409 · 429 · 504"},
+		{Method: "POST", Path: "POST /v1/clans/{clanId}/data-requests", Auth: "grant + request signature, then the member's in-game consent", Request: "{accountHash, requestingName, requester, switches, mode: snapshot|window, seconds: 1..300}; one member, one prompt for every listed switch", Response: "{data:{items:[{switch, event, data}], sent, missing}} · 403 {reason:declined} · 409 {reason:not_connected} · 426 · 429; held open through the prompt and then `seconds`; nothing is stored and no item reaches a clan stream"},
 		{Method: "GET", Path: "GET /v1/stats", Auth: "none, rate-limited per address", Request: "none", Response: "the relay-wide `Stats` snapshot as JSON; no clan, member or payload data"},
 		{Method: "SSE", Path: "GET /v1/stats/stream", Auth: "none, rate-limited per address, capped readers (503)", Request: "none", Response: "`event: stats` frames carrying the `Stats` snapshot, sent on change and at most once per second"},
 		{Method: "GET", Path: "GET /v1/history?range=24h|7d|30d|90d", Auth: "none, rate-limited per address", Request: "none", Response: "uptime share, peaks, at most 288 merged samples and one row per day for the range, from the watchdog beside the relay"},
@@ -157,6 +161,8 @@ func pluginFrames() []types.Frame {
 		factories.RSNVerifyCancelled(sampleRequestID),
 		factories.ClaimConsentRequest(sampleRequestID, sampleText, sampleText, sampleText, sampleExpiresAt),
 		factories.ClaimConsentCancelled(sampleRequestID),
+		factories.DataRequest(sampleRequestID, factories.DataRequestAsk{RequestingName: sampleText, Requester: sampleText, Switches: []string{sampleText}, Mode: sampleText, Seconds: sampleExpiresAt, ExpiresAt: sampleExpiresAt}),
+		factories.DataRequestCancelled(sampleRequestID),
 	}
 }
 
@@ -265,7 +271,9 @@ func render(wire pluginWire, docs eventDocs) string {
 	b.WriteString("\n")
 
 	b.WriteString("## actions and states\n\n")
-	fmt.Fprintf(&b, "- consent actions: `%s`, `%s`\n", constants.ActionConfirm, constants.ActionReject)
+	fmt.Fprintf(&b, "- consent actions: `%s`, `%s`; a running data request also takes `%s`\n", constants.ActionConfirm, constants.ActionReject, constants.ActionStop)
+	fmt.Fprintf(&b, "- data request modes: `%s`, `%s`; the plugin version that answers a data request: `%s` or later\n", constants.ModeSnapshot, constants.ModeWindow, constants.DataRequestPluginVersion)
+	fmt.Fprintf(&b, "- stream switches: `%s`\n", strings.Join(constants.StreamSwitches, "`, `"))
 	fmt.Fprintf(&b, "- login states: `%s`, `%s`\n", constants.StateLoggedIn, constants.StateLoginScreen)
 	fmt.Fprintf(&b, "- command headers: `%s`, `%s`, `%s`\n", constants.HeaderGrant, constants.HeaderTimestamp, constants.HeaderSignature)
 

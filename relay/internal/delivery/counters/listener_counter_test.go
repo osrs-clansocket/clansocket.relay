@@ -14,6 +14,8 @@ func TestCountedRecordsTheOutcomeOfEachStatus(t *testing.T) {
 		OutcomeThrottled:  func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTooManyRequests) },
 		OutcomeRefused:    func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) },
 		OutcomeBadRequest: func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadRequest) },
+		OutcomeDeclined:   func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) },
+		OutcomeOutdated:   func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUpgradeRequired) },
 		OutcomeWithdrawn:  func(http.ResponseWriter, *http.Request) {},
 	}
 	for want, handler := range cases {

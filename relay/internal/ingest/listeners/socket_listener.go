@@ -74,9 +74,16 @@ type Listener struct {
 	sockets  SocketCounters
 	claims   ClaimSink
 	verifies VerifySink
+	data     DataSink
 }
 
-func New(cfg Config, sessions *stores.Sessions, sink Sink, batches Counters, sockets SocketCounters, claims ClaimSink, verifies VerifySink) *Listener {
+type Consents struct {
+	Claims   ClaimSink
+	Verifies VerifySink
+	Data     DataSink
+}
+
+func New(cfg Config, sessions *stores.Sessions, sink Sink, batches Counters, sockets SocketCounters, consents Consents) *Listener {
 	return &Listener{
 		cfg:      cfg,
 		guard:    guards.New(cfg.Freshness),
@@ -85,8 +92,9 @@ func New(cfg Config, sessions *stores.Sessions, sink Sink, batches Counters, soc
 		sink:     sink,
 		counters: batches,
 		sockets:  sockets,
-		claims:   claims,
-		verifies: verifies,
+		claims:   consents.Claims,
+		verifies: consents.Verifies,
+		data:     consents.Data,
 	}
 }
 
@@ -192,10 +200,12 @@ func (l *Listener) heartbeat(ctx context.Context, conn *websocket.Conn, sess *st
 }
 
 func (l *Listener) closeSession(sess *stores.Session) {
-	if hash, _ := sess.Account(); hash != "" {
+	hash, _ := sess.Account()
+	if hash != "" {
 		l.cap.Release(hash)
 	}
 	l.sessions.Close(sess.ID)
+	l.accountGone(hash)
 	l.sockets.Closed(sess.Closing.Or(counters.CauseConnectionLost), time.Since(sess.OpenedAt))
 }
 

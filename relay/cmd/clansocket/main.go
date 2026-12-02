@@ -116,8 +116,9 @@ func main() {
 	revocations := identitystores.NewRevocations()
 	notary := coordinators.NewNotary(authority, grantLifetime)
 	verifier := coordinators.NewVerifier()
+	dataRequests := registries.NewDataRequests(constants.DataRequestBytesMax)
 
-	ingest := listeners.New(ingestConfig, sessions, subscribers, batches, sockets, notary, verifier)
+	ingest := listeners.New(ingestConfig, sessions, subscribers, batches, sockets, listeners.Consents{Claims: notary, Verifies: verifier, Data: dataRequests})
 	subscribe := deliverylisteners.New(streamConfig, authority, revocations, subscribers, streams)
 
 	consentLimiter := throttling.NewKeyedLimiter(consentBurst, consentRefill, limiterIdle)
@@ -128,6 +129,7 @@ func main() {
 	claim := deliverylisteners.NewClaimRequests(deliverylisteners.ClaimConfig{Wait: consentWait}, notary, sessions, consentLimiter)
 	verify := deliverylisteners.NewVerifyRequests(verifyConfig, verifier, sessions, consentLimiter)
 	verifyClanless := deliverylisteners.NewClanlessVerifyRequests(verifyConfig, verifier, sessions, consentLimiter)
+	data := deliverylisteners.NewDataRequests(deliverylisteners.DataRequestConfig{Wait: consentWait}, authority, revocations, sessions, dataRequests, consentLimiter)
 
 	facts := relayFacts(started, authority, ingestConfig, streamConfig)
 	facts.Version, facts.Commit, facts.BuiltAt = buildFacts(version)
@@ -158,6 +160,7 @@ func main() {
 	mux.Handle("POST /v1/clans/{clanId}/claim", deliverycounters.Counted(claim, consents.Claim))
 	mux.Handle("POST /v1/clans/{clanId}/verify", deliverycounters.Counted(verify, consents.Verify))
 	mux.Handle("POST /v1/verify", deliverycounters.Counted(verifyClanless, consents.Verify))
+	mux.Handle("POST /v1/clans/{clanId}/data-requests", deliverycounters.Counted(data, consents.DataRequest))
 	mux.Handle("GET /v1/stats", stats.Snapshot())
 	mux.Handle("GET /v1/stats/stream", stats.Stream())
 	var uptime deliverylisteners.UptimeSource
@@ -230,6 +233,8 @@ func relayFacts(started time.Time, authority *policies.GrantAuthority, ingest li
 			UpgradeRefillPerSecond:    upgradeRefill,
 			ConsentBurst:              consentBurst,
 			ConsentRefillPerSecond:    consentRefill,
+			DataRequestSecondsMax:     constants.DataRequestSecondsMax,
+			DataRequestBytesMax:       constants.DataRequestBytesMax,
 		},
 	}
 }

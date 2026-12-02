@@ -47,7 +47,7 @@ func identifiedSession(now time.Time) *stores.Session {
 func TestBatchCountsAcceptedEventsByDeclaredType(t *testing.T) {
 	pulse := counters.NewPulse()
 	batches := counters.NewBatch(pulse, []string{"xp_drop"})
-	l := New(Config{Freshness: time.Hour}, stores.NewSessions(), discardSink{}, batches, counters.NewSocket(pulse), nil, nil)
+	l := New(Config{Freshness: time.Hour}, stores.NewSessions(), discardSink{}, batches, counters.NewSocket(pulse), Consents{})
 	now := time.Now()
 
 	l.consume(nil, identifiedSession(now), benchBatch(3))
@@ -68,11 +68,11 @@ func TestBatchCountsAcceptedEventsByDeclaredType(t *testing.T) {
 
 func BenchmarkBatchAccept(b *testing.B) {
 	pulse := counters.NewPulse()
-	benchAccept(b, New(Config{Freshness: time.Hour}, stores.NewSessions(), discardSink{}, counters.NewBatch(pulse, []string{"xp_drop"}), counters.NewSocket(pulse), nil, nil))
+	benchAccept(b, New(Config{Freshness: time.Hour}, stores.NewSessions(), discardSink{}, counters.NewBatch(pulse, []string{"xp_drop"}), counters.NewSocket(pulse), Consents{}))
 }
 
 func BenchmarkBatchAcceptUncounted(b *testing.B) {
-	benchAccept(b, New(Config{Freshness: time.Hour}, stores.NewSessions(), discardSink{}, noopCounters{}, noopCounters{}, nil, nil))
+	benchAccept(b, New(Config{Freshness: time.Hour}, stores.NewSessions(), discardSink{}, noopCounters{}, noopCounters{}, Consents{}))
 }
 
 func benchAccept(b *testing.B, l *Listener) {

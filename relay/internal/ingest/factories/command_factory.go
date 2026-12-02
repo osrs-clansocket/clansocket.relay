@@ -76,6 +76,33 @@ func ClaimConsentCancelled(requestID int64) types.Frame {
 	})
 }
 
+type DataRequestAsk struct {
+	RequestingName string
+	Requester      string
+	Switches       []string
+	Mode           string
+	Seconds        int
+	ExpiresAt      int64
+}
+
+func DataRequest(requestID int64, ask DataRequestAsk) types.Frame {
+	return frame(constants.TypeDataRequest, map[string]any{
+		constants.FieldRequestID:      requestID,
+		constants.FieldRequestingName: sanitizeDisplay(ask.RequestingName),
+		constants.FieldRequester:      sanitizeDisplay(ask.Requester),
+		constants.FieldSwitches:       ask.Switches,
+		constants.FieldMode:           ask.Mode,
+		constants.FieldSeconds:        ask.Seconds,
+		constants.FieldExpiresAt:      ask.ExpiresAt,
+	})
+}
+
+func DataRequestCancelled(requestID int64) types.Frame {
+	return frame(constants.TypeDataRequestCancelled, map[string]any{
+		constants.FieldRequestID: requestID,
+	})
+}
+
 var ErrCommandShape = errors.New("the command payload does not carry the fields its type declares")
 
 func ConsumerCommand(commandType string, payload json.RawMessage) (types.Frame, error) {

@@ -128,11 +128,54 @@ func (f *fakeVerifySink) count() int {
 	return len(f.calls)
 }
 
+type dataCall struct {
+	id          int64
+	clan        string
+	accountHash string
+	action      string
+	switchName  string
+	event       string
+}
+
+type fakeDataSink struct {
+	mu        sync.Mutex
+	responses []dataCall
+	items     []dataCall
+	gone      []string
+}
+
+func (f *fakeDataSink) Respond(id int64, clanID, accountHash, action string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.responses = append(f.responses, dataCall{id: id, clan: clanID, accountHash: accountHash, action: action})
+	return true
+}
+
+func (f *fakeDataSink) Collect(id int64, clanID, accountHash, switchName string, event json.RawMessage) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.items = append(f.items, dataCall{id: id, clan: clanID, accountHash: accountHash, switchName: switchName, event: string(event)})
+	return true
+}
+
+func (f *fakeDataSink) Gone(accountHash string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.gone = append(f.gone, accountHash)
+}
+
+func (f *fakeDataSink) counts() (int, int, int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.responses), len(f.items), len(f.gone)
+}
+
 type harness struct {
 	sessions *stores.Sessions
 	sink     *recordingSink
 	claims   *fakeClaimSink
 	verifies *fakeVerifySink
+	data     *fakeDataSink
 	url      string
 }
 
@@ -150,8 +193,8 @@ func testConfig() Config {
 
 func newHarness(t *testing.T, cfg Config) *harness {
 	t.Helper()
-	h := &harness{sessions: stores.NewSessions(), sink: &recordingSink{}, claims: &fakeClaimSink{}, verifies: &fakeVerifySink{}}
-	srv := httptest.NewServer(New(cfg, h.sessions, h.sink, noopCounters{}, noopCounters{}, h.claims, h.verifies))
+	h := &harness{sessions: stores.NewSessions(), sink: &recordingSink{}, claims: &fakeClaimSink{}, verifies: &fakeVerifySink{}, data: &fakeDataSink{}}
+	srv := httptest.NewServer(New(cfg, h.sessions, h.sink, noopCounters{}, noopCounters{}, Consents{Claims: h.claims, Verifies: h.verifies, Data: h.data}))
 	t.Cleanup(srv.Close)
 	h.url = "ws" + strings.TrimPrefix(srv.URL, "http")
 	return h
@@ -241,7 +284,7 @@ func TestHelloWithAnotherProtocolIsRefused(t *testing.T) {
 func TestSocketCountsItsLifecycle(t *testing.T) {
 	pulse := counters.NewPulse()
 	sockets := counters.NewSocket(pulse)
-	srv := httptest.NewServer(New(testConfig(), stores.NewSessions(), &recordingSink{}, counters.NewBatch(pulse, nil), sockets, nil, nil))
+	srv := httptest.NewServer(New(testConfig(), stores.NewSessions(), &recordingSink{}, counters.NewBatch(pulse, nil), sockets, Consents{}))
 	t.Cleanup(srv.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -324,6 +367,23 @@ func TestEveryPluginSendIsHandled(t *testing.T) {
 			send(ctx, t, conn, map[string]any{"type": "clan_config_request"})
 			waitFor(t, func() bool { return h.sink.types()[constants.TypeClanConfigReq] == 1 })
 		},
+		constants.TypeDataRequestResponse: func(ctx context.Context, t *testing.T, h *harness, conn *websocket.Conn) {
+			send(ctx, t, conn, map[string]any{"type": "data_request_response", "requestId": 5, "action": "confirm"})
+			waitFor(t, func() bool { n, _, _ := h.data.counts(); return n == 1 })
+			if call := h.data.responses[0]; call.id != 5 || call.clan != "varietyz" || call.accountHash != "h-1" || call.action != "confirm" {
+				t.Fatalf("the data request response reached the registry as %+v", call)
+			}
+		},
+		constants.TypeDataRequestItems: func(ctx context.Context, t *testing.T, h *harness, conn *websocket.Conn) {
+			send(ctx, t, conn, map[string]any{"type": "data_request_items", "requestId": 5, "items": []map[string]any{{"switch": "streamBank", "event": map[string]any{"type": "bank_open", "items": []int{}}}}})
+			waitFor(t, func() bool { _, n, _ := h.data.counts(); return n == 1 })
+			if call := h.data.items[0]; call.id != 5 || call.accountHash != "h-1" || call.switchName != "streamBank" || !strings.Contains(call.event, `"bank_open"`) {
+				t.Fatalf("the data request item reached the registry as %+v", call)
+			}
+			if h.sink.types()["bank_open"] != 0 {
+				t.Fatal("a data request item reached the clan stream")
+			}
+		},
 	}
 
 	for _, frame := range readPluginWire(t).Sends {
@@ -340,6 +400,20 @@ func TestEveryPluginSendIsHandled(t *testing.T) {
 			authenticate(ctx, t, conn)
 			check(ctx, t, h, conn)
 		})
+	}
+}
+
+func TestLogoutEndsTheMembersDataRequest(t *testing.T) {
+	h := newHarness(t, testConfig())
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn := h.dial(ctx, t)
+	authenticate(ctx, t, conn)
+
+	send(ctx, t, conn, batch(2, map[string]any{"type": "login_state", "state": constants.StateLoginScreen}))
+	waitFor(t, func() bool { _, _, n := h.data.counts(); return n == 1 })
+	if h.data.gone[0] != "h-1" {
+		t.Fatalf("the logout ended the data request of %q, want h-1", h.data.gone[0])
 	}
 }
 

@@ -6,7 +6,7 @@ Generated from the Go wire types, `contract/plugin-wire.generated.json` and `con
 
 | use | address |
 | --- | --- |
-| HTTP requests: claim, verify, commands, revoke, stats | `https://api.clansocket.com` |
+| HTTP requests: claim, verify, commands, revoke, data requests, stats | `https://api.clansocket.com` |
 | Consumer event stream | `wss://ws.clansocket.com/v1/clans/{clanId}/stream` |
 | Plugin socket | `wss://ws.clansocket.com/data` |
 | This page, the status badge and the history | `https://clansocket.com` |
@@ -18,7 +18,7 @@ Generated from the Go wire types, `contract/plugin-wire.generated.json` and `con
 | Grant | `X-ClanSocket-Grant` header, or the `grant` of the stream's `auth` frame | Two base64url parts joined by a dot: the payload `clan name \n consumer key \n issued at ms \n expires at ms`, and the relay's Ed25519 signature over it. The relay checks the signature, the expiry, the clan in the path and its revocation list. |
 | Possession proof | the stream's `proof` frame | Your Ed25519 signature over the UTF-8 bytes of the `nonce` string from the `challenge` frame, base64url, checked against the consumer key inside the grant. |
 | Request signature | `X-ClanSocket-Timestamp` and `X-ClanSocket-Signature` headers | Your Ed25519 signature over `timestamp \n body`, base64url. The timestamp is unix milliseconds within 30 seconds of the relay's clock, and the body is at most 64 KiB. |
-| In-game consent | claim and verify | No credential. The relay asks the clan's plugins and waits for a player to confirm. A claim needs an Owner or Deputy Owner, a verify needs the player with the requested name. |
+| In-game consent | claim, verify and data requests | The relay asks the plugin and waits for a player to confirm. A claim needs an Owner or Deputy Owner, and a verify needs the player with the requested name. Neither takes a credential. A data request also needs the grant and a request signature, and the member it names confirms one prompt for every listed switch. |
 
 ## status codes
 
@@ -47,6 +47,13 @@ Every error is a status code with an empty body.
 | `POST /v1/clans/{clanId}/revoke` | `200` | accepted |
 | `POST /v1/clans/{clanId}/revoke` | `400` | an empty clan id or a body the route does not accept |
 | `POST /v1/clans/{clanId}/revoke` | `401` | the grant is invalid, expired, revoked or for another clan; the timestamp is out of range; or the signature does not verify |
+| `POST /v1/clans/{clanId}/data-requests` | `200` | the member confirmed; `items` holds what the plugin sent, `sent` and `missing` name the switches that did and did not deliver |
+| `POST /v1/clans/{clanId}/data-requests` | `400` | an empty clan id, no `accountHash`, an empty, unknown or repeated switch, a `mode` other than snapshot or window, or `seconds` outside 1 to 300 |
+| `POST /v1/clans/{clanId}/data-requests` | `401` | the grant is invalid, expired, revoked or for another clan; the timestamp is out of range; or the signature does not verify |
+| `POST /v1/clans/{clanId}/data-requests` | `403` | `{reason: declined}`: the member rejected the prompt, or did not answer it in time |
+| `POST /v1/clans/{clanId}/data-requests` | `409` | `{reason: not_connected}`: the member has no plugin socket in this clan, or logged out before any item arrived |
+| `POST /v1/clans/{clanId}/data-requests` | `426` | the member's plugin is older than the version that answers a data request |
+| `POST /v1/clans/{clanId}/data-requests` | `429` | too many prompts for this clan or this member, or the member already has an open request |
 | `GET /v1/clans/{clanId}/stream` | `400` | an empty clan id, before the upgrade |
 | `public GET routes` | `429` | too many requests from one address |
 | `GET /v1/stats/stream` | `503` | the reader cap is reached |
@@ -564,13 +571,14 @@ The player gained experience. Sent with the XP gains switch.
 
 | method | path | auth | request | response |
 | --- | --- | --- | --- | --- |
-| WS | `/data` | game identity (accountHash, clanName, clanRank) | hello, batch, claim_consent_response, rsn_verify_response, clan_config_request | welcome, identity_ok, reidentify, error, and relay-to-plugin commands |
+| WS | `/data` | game identity (accountHash, clanName, clanRank) | hello, batch, claim_consent_response, rsn_verify_response, clan_config_request, data_request_response, data_request_items | welcome, identity_ok, reidentify, error, and relay-to-plugin commands |
 | WS | `GET /v1/clans/{clanId}/stream` | grant + possession proof, refused once revoked | auth, proof, subscribe, unsubscribe; pong control frames | challenge, auth_ok, auth_fail, event {event, id, accountHash, data}; ping control frames; closed on revoke |
 | POST | `POST /v1/clans/{clanId}/commands` | grant + request signature | {type, payload, accountHash?}; accountHash addresses one member's sockets | {data:{delivered}} |
 | POST | `POST /v1/clans/{clanId}/revoke` | grant + request signature | {} | {data:{revoked, closed}}; the grant is refused until its expiry, held in memory |
 | POST | `POST /v1/clans/{clanId}/claim` | in-game owner or deputy consent | {consumerKey, requestingName, requestedRsn} | {data:{grant, confirmedBy:{rsn, clanRank}, clanProof}} · 409 · 429 · 504 |
 | POST | `POST /v1/clans/{clanId}/verify` | in-game rsn holder consent | {requestedRsn, requestingName} | {data:{rsn, accountHash}} · 409 · 429 · 504 |
 | POST | `POST /v1/verify` | in-game rsn holder consent, any clan or none | {requestedRsn, requestingName} | {data:{rsn, accountHash}} · 409 · 429 · 504 |
+| POST | `POST /v1/clans/{clanId}/data-requests` | grant + request signature, then the member's in-game consent | {accountHash, requestingName, requester, switches, mode: snapshot|window, seconds: 1..300}; one member, one prompt for every listed switch | {data:{items:[{switch, event, data}], sent, missing}} · 403 {reason:declined} · 409 {reason:not_connected} · 426 · 429; held open through the prompt and then `seconds`; nothing is stored and no item reaches a clan stream |
 | GET | `GET /v1/stats` | none, rate-limited per address | none | the relay-wide `Stats` snapshot as JSON; no clan, member or payload data |
 | SSE | `GET /v1/stats/stream` | none, rate-limited per address, capped readers (503) | none | `event: stats` frames carrying the `Stats` snapshot, sent on change and at most once per second |
 | GET | `GET /v1/history?range=24h|7d|30d|90d` | none, rate-limited per address | none | uptime share, peaks, at most 288 merged samples and one row per day for the range, from the watchdog beside the relay |
@@ -581,13 +589,15 @@ The player gained experience. Sent with the XP gains switch.
 
 ## plugin → relay
 
-The frozen plugin's frames, read from `github:osrs-clansocket/clansocket-plugin@main`, protocol version 1. Every frame is flat: its fields sit beside `type`.
+The frozen plugin's frames, read from `dir:../../../../clansocket-plugin-dev`, protocol version 1. Every frame is flat: its fields sit beside `type`.
 
 | frame | fields |
 | --- | --- |
 | `batch` | `events`, `seq`, `tick` |
 | `claim_consent_response` | `action`, `clanProof`, `requestId` |
 | `clan_config_request` | none |
+| `data_request_items` | `items`, `requestId` |
+| `data_request_response` | `action`, `clanProof`, `requestId` |
 | `hello` | `protocolVersion`, `token` |
 | `rsn_verify_response` | `action`, `clanProof`, `requestId` |
 
@@ -654,6 +664,8 @@ Every frame the relay writes to a plugin socket, flat, with the fields the plugi
 | `rsn_verify_cancelled` | `requestId` |
 | `claim_consent_request` | `expiresAt`, `requestId`, `requestedClanName`, `requestedRsn`, `requestingDisplayName` |
 | `claim_consent_cancelled` | `requestId` |
+| `data_request` | `expiresAt`, `mode`, `requestId`, `requester`, `requestingDisplayName`, `seconds`, `switches` |
+| `data_request_cancelled` | `requestId` |
 
 ## consumer commands
 
@@ -697,6 +709,7 @@ what the relay reads from the identity event; the clan name folds into the tenan
 | RSN | `rsn` | `string` |
 | ClanName | `clanName` | `string` |
 | ClanRank | `clanRank` | `string` |
+| PluginVersion | `pluginVersion` | `string` |
 | LoggedIn | `loggedIn` | `bool` |
 | ObservedAt | `observedAt` | `int64` |
 
@@ -755,11 +768,13 @@ The body of `GET /v1/stats` and of each `event: stats` frame on `GET /v1/stats/s
 | `relay.limits.streamAuthTimeoutSeconds` | `int64` | time a stream has to prove its grant |
 | `relay.limits.streamPingIntervalSeconds` | `int64` | stream ping interval |
 | `relay.limits.streamPongTimeoutSeconds` | `int64` | stream pong deadline |
-| `relay.limits.consentWaitSeconds` | `int64` | time a claim or verify prompt waits for the player |
+| `relay.limits.consentWaitSeconds` | `int64` | time a claim, verify or data request prompt waits for the player |
 | `relay.limits.upgradeBurst` | `float64` | plugin connections one address may open at once |
 | `relay.limits.upgradeRefillPerSecond` | `float64` | plugin connection refill rate per address |
-| `relay.limits.consentBurst` | `float64` | claim or verify prompts one clan may receive at once |
-| `relay.limits.consentRefillPerSecond` | `float64` | prompt refill rate per clan |
+| `relay.limits.consentBurst` | `float64` | prompts one clan, or one member for a data request, may receive at once |
+| `relay.limits.consentRefillPerSecond` | `float64` | prompt refill rate per clan and per member |
+| `relay.limits.dataRequestSecondsMax` | `int64` | longest wait for a snapshot, or longest window, of one data request |
+| `relay.limits.dataRequestBytesMax` | `int64` | event bytes one data request collects before it answers |
 | `live` | `object` | the relay at this moment |
 | `live.pluginsOnline` | `int` | open plugin sockets |
 | `live.pluginsAuthenticated` | `int` | plugin sockets with a verified game identity |
@@ -783,6 +798,7 @@ The body of `GET /v1/stats` and of each `event: stats` frame on `GET /v1/stats/s
 | `totals.bytesOut` | `uint64` | bytes sent to plugins and consumers |
 | `totals.claims` | `map[string]uint64` | clan claims by outcome |
 | `totals.verifies` | `map[string]uint64` | name verifications by outcome |
+| `totals.dataRequests` | `map[string]uint64` | one-time member data requests by outcome |
 | `totals.commandRequests` | `map[string]uint64` | command requests by outcome |
 | `totals.commands` | `map[string]uint64` | accepted commands by type |
 | `totals.commandFramesSent` | `uint64` | command frames written to plugin sockets |
@@ -821,6 +837,8 @@ The body of `GET /v1/stats` and of each `event: stats` frame on `GET /v1/stats/s
 
 ## actions and states
 
-- consent actions: `confirm`, `reject`
+- consent actions: `confirm`, `reject`; a running data request also takes `stop`
+- data request modes: `snapshot`, `window`; the plugin version that answers a data request: `1.1.0` or later
+- stream switches: `streamSkillsSnapshot`, `streamXpGains`, `streamLevelUps`, `streamCombat`, `streamDeath`, `streamSlayer`, `streamVitals`, `streamPrayer`, `streamBoosts`, `streamStatusEffects`, `streamLocation`, `streamInventory`, `streamBank`, `streamRunePouch`, `streamLoot`, `streamPetDrops`, `streamQuests`, `streamDiaries`, `streamClues`, `streamCollectionLog`, `streamCombatAchievements`, `sendClanChat`, `streamMenuActions`, `streamFarming`
 - login states: `LOGGED_IN`, `LOGIN_SCREEN`
 - command headers: `X-ClanSocket-Grant`, `X-ClanSocket-Timestamp`, `X-ClanSocket-Signature`

@@ -1,5 +1,5 @@
 {
-  "source": "github:osrs-clansocket/clansocket-plugin@main",
+  "source": "dir:../../../../clansocket-plugin-dev",
   "protocolVersion": 1,
   "sends": [
     {
@@ -21,6 +21,21 @@
     {
       "type": "clan_config_request",
       "fields": []
+    },
+    {
+      "type": "data_request_items",
+      "fields": [
+        "items",
+        "requestId"
+      ]
+    },
+    {
+      "type": "data_request_response",
+      "fields": [
+        "action",
+        "clanProof",
+        "requestId"
+      ]
     },
     {
       "type": "hello",
@@ -432,6 +447,8 @@
     "claim_consent_request",
     "clan_config_push",
     "clan_reminder",
+    "data_request",
+    "data_request_cancelled",
     "identity_ok",
     "reidentify",
     "rsn_verify_cancelled",
@@ -439,16 +456,24 @@
     "welcome"
   ],
   "fieldNames": [
+    "action",
     "clanName",
+    "event",
     "expiresAt",
+    "items",
     "message",
+    "mode",
     "payload",
     "reason",
     "requestId",
     "requestedClanName",
     "requestedRsn",
+    "requester",
     "requestingDisplayName",
+    "seconds",
     "sessionId",
+    "switch",
+    "switches",
     "type"
   ]
 }

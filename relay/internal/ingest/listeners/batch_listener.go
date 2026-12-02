@@ -52,6 +52,10 @@ func (l *Listener) consume(conn *websocket.Conn, sess *stores.Session, data []by
 		l.handleVerifyResponse(sess, data)
 	case constants.TypeClanConfigReq:
 		l.handleConfigRequest(sess, data, now)
+	case constants.TypeDataRequestResponse:
+		l.handleDataResponse(sess, data)
+	case constants.TypeDataRequestItems:
+		l.handleDataItems(sess, data)
 	default:
 		l.send(sess, factories.Error(constants.ReasonUnknownType))
 	}
@@ -126,10 +130,11 @@ func identityFirst(events []types.Event) []types.Event {
 
 func (l *Listener) handleIdentity(conn *websocket.Conn, sess *stores.Session, ev types.Event, now time.Time) bool {
 	var in struct {
-		RSN         string `json:"rsn"`
-		AccountHash string `json:"accountHash"`
-		ClanName    string `json:"clanName"`
-		ClanRank    string `json:"clanRank"`
+		RSN           string `json:"rsn"`
+		AccountHash   string `json:"accountHash"`
+		ClanName      string `json:"clanName"`
+		ClanRank      string `json:"clanRank"`
+		PluginVersion string `json:"pluginVersion"`
 	}
 	if err := json.Unmarshal(ev.Fields, &in); err != nil || in.AccountHash == "" {
 		return true
@@ -146,10 +151,12 @@ func (l *Listener) handleIdentity(conn *websocket.Conn, sess *stores.Session, ev
 	}
 
 	sess.SetAccount(in.AccountHash, in.RSN)
+	sess.SetPluginVersion(in.PluginVersion)
 	sess.Identity.AccountHash = in.AccountHash
 	sess.Identity.RSN = in.RSN
 	sess.Identity.ClanName = in.ClanName
 	sess.Identity.ClanRank = in.ClanRank
+	sess.Identity.PluginVersion = in.PluginVersion
 	sess.Identity.LoggedIn = true
 	sess.Identity.ObservedAt = now.UnixMilli()
 	sess.Rejects.Stale = 0
@@ -178,6 +185,7 @@ func (l *Listener) handleLoginState(sess *stores.Session, ev types.Event) {
 		sess.Rejects.LoggedOut = 0
 	case constants.StateLoginScreen:
 		sess.Identity.LoggedIn = false
+		l.accountLoggedOut(sess)
 	}
 }
 

@@ -34,6 +34,7 @@ type Session struct {
 	clanVerified  bool
 	accountHash   string
 	foldedRSN     string
+	pluginVersion string
 }
 
 func (s *Session) MarkAuthenticated() bool {
@@ -68,6 +69,18 @@ func (s *Session) Account() (string, string) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.accountHash, s.foldedRSN
+}
+
+func (s *Session) SetPluginVersion(version string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.pluginVersion = version
+}
+
+func (s *Session) PluginVersion() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.pluginVersion
 }
 
 type Sessions struct {
@@ -155,6 +168,33 @@ func (s *Sessions) DeliverToAccount(clanID, accountHash string, f types.Frame) i
 		hash, _ := sess.Account()
 		return id == clanID && hash == accountHash
 	})
+}
+
+func (s *Sessions) AccountVersions(clanID, accountHash string) []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var out []string
+	for _, sess := range s.byID {
+		id, _ := sess.Clan()
+		hash, _ := sess.Account()
+		if sess.Out != nil && id == clanID && hash == accountHash {
+			out = append(out, sess.PluginVersion())
+		}
+	}
+	return out
+}
+
+func (s *Sessions) HoldsAccount(accountHash string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	for _, sess := range s.byID {
+		if hash, _ := sess.Account(); hash == accountHash {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Sessions) DeliverToRSN(rsn string, f types.Frame) int {

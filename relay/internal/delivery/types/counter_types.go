@@ -44,11 +44,13 @@ type Limits struct {
 	StreamAuthTimeoutSeconds  int64   `json:"streamAuthTimeoutSeconds" desc:"time a stream has to prove its grant"`
 	StreamPingIntervalSeconds int64   `json:"streamPingIntervalSeconds" desc:"stream ping interval"`
 	StreamPongTimeoutSeconds  int64   `json:"streamPongTimeoutSeconds" desc:"stream pong deadline"`
-	ConsentWaitSeconds        int64   `json:"consentWaitSeconds" desc:"time a claim or verify prompt waits for the player"`
+	ConsentWaitSeconds        int64   `json:"consentWaitSeconds" desc:"time a claim, verify or data request prompt waits for the player"`
 	UpgradeBurst              float64 `json:"upgradeBurst" desc:"plugin connections one address may open at once"`
 	UpgradeRefillPerSecond    float64 `json:"upgradeRefillPerSecond" desc:"plugin connection refill rate per address"`
-	ConsentBurst              float64 `json:"consentBurst" desc:"claim or verify prompts one clan may receive at once"`
-	ConsentRefillPerSecond    float64 `json:"consentRefillPerSecond" desc:"prompt refill rate per clan"`
+	ConsentBurst              float64 `json:"consentBurst" desc:"prompts one clan, or one member for a data request, may receive at once"`
+	ConsentRefillPerSecond    float64 `json:"consentRefillPerSecond" desc:"prompt refill rate per clan and per member"`
+	DataRequestSecondsMax     int64   `json:"dataRequestSecondsMax" desc:"longest wait for a snapshot, or longest window, of one data request"`
+	DataRequestBytesMax       int64   `json:"dataRequestBytesMax" desc:"event bytes one data request collects before it answers"`
 }
 
 type LiveFigures struct {
@@ -76,6 +78,7 @@ type Totals struct {
 	BytesOut              uint64            `json:"bytesOut" desc:"bytes sent to plugins and consumers"`
 	Claims                map[string]uint64 `json:"claims" desc:"clan claims by outcome"`
 	Verifies              map[string]uint64 `json:"verifies" desc:"name verifications by outcome"`
+	DataRequests          map[string]uint64 `json:"dataRequests" desc:"one-time member data requests by outcome"`
 	CommandRequests       map[string]uint64 `json:"commandRequests" desc:"command requests by outcome"`
 	Commands              map[string]uint64 `json:"commands" desc:"accepted commands by type"`
 	CommandFramesSent     uint64            `json:"commandFramesSent" desc:"command frames written to plugin sockets"`

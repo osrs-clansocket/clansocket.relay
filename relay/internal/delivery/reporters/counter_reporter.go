@@ -76,6 +76,7 @@ func (r *Reporter) Snapshot(now time.Time) types.Stats {
 			BytesOut:              socket.BytesOut + stream.BytesOut,
 			Claims:                consent.Claims,
 			Verifies:              consent.Verifies,
+			DataRequests:          consent.DataRequests,
 			CommandRequests:       command.Requests,
 			Commands:              command.ByType,
 			CommandFramesSent:     command.FramesSent,

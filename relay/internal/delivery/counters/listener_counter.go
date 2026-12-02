@@ -10,6 +10,8 @@ const (
 	OutcomeRefused    = "unauthorized"
 	OutcomeBadRequest = "bad_request"
 	OutcomeWithdrawn  = "withdrawn"
+	OutcomeDeclined   = "declined"
+	OutcomeOutdated   = "plugin_outdated"
 )
 
 func OutcomeOf(status int) string {
@@ -26,6 +28,10 @@ func OutcomeOf(status int) string {
 		return OutcomeRefused
 	case http.StatusBadRequest:
 		return OutcomeBadRequest
+	case http.StatusForbidden:
+		return OutcomeDeclined
+	case http.StatusUpgradeRequired:
+		return OutcomeOutdated
 	default:
 		return OutcomeWithdrawn
 	}

@@ -119,7 +119,7 @@ type host struct {
 
 func hosts() []host {
 	return []host{
-		{Use: "HTTP requests: claim, verify, commands, revoke, stats", Address: "https://api.clansocket.com"},
+		{Use: "HTTP requests: claim, verify, commands, revoke, data requests, stats", Address: "https://api.clansocket.com"},
 		{Use: "Consumer event stream", Address: "wss://ws.clansocket.com/v1/clans/{clanId}/stream"},
 		{Use: "Plugin socket", Address: "wss://ws.clansocket.com/data"},
 		{Use: "This page, the status badge and the history", Address: "https://clansocket.com"},
@@ -137,7 +137,7 @@ func schemes() []scheme {
 		{Name: "Grant", Where: "`" + constants.HeaderGrant + "` header, or the `" + constants.FieldGrant + "` of the stream's `" + constants.TypeAuth + "` frame", How: "Two base64url parts joined by a dot: the payload `clan name \\n consumer key \\n issued at ms \\n expires at ms`, and the relay's Ed25519 signature over it. The relay checks the signature, the expiry, the clan in the path and its revocation list."},
 		{Name: "Possession proof", Where: "the stream's `" + constants.TypeProof + "` frame", How: "Your Ed25519 signature over the UTF-8 bytes of the `" + constants.FieldNonce + "` string from the `" + constants.TypeChallenge + "` frame, base64url, checked against the consumer key inside the grant."},
 		{Name: "Request signature", Where: "`" + constants.HeaderTimestamp + "` and `" + constants.HeaderSignature + "` headers", How: "Your Ed25519 signature over `timestamp \\n body`, base64url. The timestamp is unix milliseconds within " + strconv.Itoa(int(listeners.CommandMaxSkew.Seconds())) + " seconds of the relay's clock, and the body is at most " + strconv.Itoa(listeners.CommandBodyCap/1024) + " KiB."},
-		{Name: "In-game consent", Where: "claim and verify", How: "No credential. The relay asks the clan's plugins and waits for a player to confirm. A claim needs an Owner or Deputy Owner, a verify needs the player with the requested name."},
+		{Name: "In-game consent", Where: "claim, verify and data requests", How: "The relay asks the plugin and waits for a player to confirm. A claim needs an Owner or Deputy Owner, and a verify needs the player with the requested name. Neither takes a credential. A data request also needs the grant and a request signature, and the member it names confirms one prompt for every listed switch."},
 	}
 }
 
@@ -169,6 +169,16 @@ func statusRows() []statusRow {
 	rows = append(rows, consent("POST /v1/verify")...)
 	rows = append(rows, signed("POST /v1/clans/{clanId}/commands")...)
 	rows = append(rows, signed("POST /v1/clans/{clanId}/revoke")...)
+	data := "POST /v1/clans/{clanId}/data-requests"
+	rows = append(rows,
+		statusRow{data, "200", "the member confirmed; `items` holds what the plugin sent, `sent` and `missing` name the switches that did and did not deliver"},
+		statusRow{data, "400", "an empty clan id, no `accountHash`, an empty, unknown or repeated switch, a `mode` other than snapshot or window, or `seconds` outside 1 to 300"},
+		statusRow{data, "401", "the grant is invalid, expired, revoked or for another clan; the timestamp is out of range; or the signature does not verify"},
+		statusRow{data, "403", "`{reason: declined}`: the member rejected the prompt, or did not answer it in time"},
+		statusRow{data, "409", "`{reason: not_connected}`: the member has no plugin socket in this clan, or logged out before any item arrived"},
+		statusRow{data, "426", "the member's plugin is older than the version that answers a data request"},
+		statusRow{data, "429", "too many prompts for this clan or this member, or the member already has an open request"},
+	)
 	rows = append(rows,
 		statusRow{"GET /v1/clans/{clanId}/stream", "400", "an empty clan id, before the upgrade"},
 		statusRow{"public GET routes", "429", "too many requests from one address"},

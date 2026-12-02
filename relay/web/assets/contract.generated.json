@@ -3,7 +3,7 @@
   "protocolVersion": 1,
   "hosts": {
     "Consumer event stream": "wss://ws.clansocket.com/v1/clans/{clanId}/stream",
-    "HTTP requests: claim, verify, commands, revoke, stats": "https://api.clansocket.com",
+    "HTTP requests: claim, verify, commands, revoke, data requests, stats": "https://api.clansocket.com",
     "Plugin socket": "wss://ws.clansocket.com/data",
     "This page, the status badge and the history": "https://clansocket.com"
   },
@@ -12,7 +12,7 @@
       "method": "WS",
       "path": "/data",
       "auth": "game identity (accountHash, clanName, clanRank)",
-      "request": "hello, batch, claim_consent_response, rsn_verify_response, clan_config_request",
+      "request": "hello, batch, claim_consent_response, rsn_verify_response, clan_config_request, data_request_response, data_request_items",
       "response": "welcome, identity_ok, reidentify, error, and relay-to-plugin commands"
     },
     {
@@ -56,6 +56,13 @@
       "auth": "in-game rsn holder consent, any clan or none",
       "request": "{requestedRsn, requestingName}",
       "response": "{data:{rsn, accountHash}} · 409 · 429 · 504"
+    },
+    {
+      "method": "POST",
+      "path": "POST /v1/clans/{clanId}/data-requests",
+      "auth": "grant + request signature, then the member's in-game consent",
+      "request": "{accountHash, requestingName, requester, switches, mode: snapshot|window, seconds: 1..300}; one member, one prompt for every listed switch",
+      "response": "{data:{items:[{switch, event, data}], sent, missing}} · 403 {reason:declined} · 409 {reason:not_connected} · 426 · 429; held open through the prompt and then `seconds`; nothing is stored and no item reaches a clan stream"
     },
     {
       "method": "GET",
@@ -212,6 +219,41 @@
       "route": "POST /v1/clans/{clanId}/revoke",
       "status": "401",
       "meaning": "the grant is invalid, expired, revoked or for another clan; the timestamp is out of range; or the signature does not verify"
+    },
+    {
+      "route": "POST /v1/clans/{clanId}/data-requests",
+      "status": "200",
+      "meaning": "the member confirmed; `items` holds what the plugin sent, `sent` and `missing` name the switches that did and did not deliver"
+    },
+    {
+      "route": "POST /v1/clans/{clanId}/data-requests",
+      "status": "400",
+      "meaning": "an empty clan id, no `accountHash`, an empty, unknown or repeated switch, a `mode` other than snapshot or window, or `seconds` outside 1 to 300"
+    },
+    {
+      "route": "POST /v1/clans/{clanId}/data-requests",
+      "status": "401",
+      "meaning": "the grant is invalid, expired, revoked or for another clan; the timestamp is out of range; or the signature does not verify"
+    },
+    {
+      "route": "POST /v1/clans/{clanId}/data-requests",
+      "status": "403",
+      "meaning": "`{reason: declined}`: the member rejected the prompt, or did not answer it in time"
+    },
+    {
+      "route": "POST /v1/clans/{clanId}/data-requests",
+      "status": "409",
+      "meaning": "`{reason: not_connected}`: the member has no plugin socket in this clan, or logged out before any item arrived"
+    },
+    {
+      "route": "POST /v1/clans/{clanId}/data-requests",
+      "status": "426",
+      "meaning": "the member's plugin is older than the version that answers a data request"
+    },
+    {
+      "route": "POST /v1/clans/{clanId}/data-requests",
+      "status": "429",
+      "meaning": "too many prompts for this clan or this member, or the member already has an open request"
     },
     {
       "route": "GET /v1/clans/{clanId}/stream",
@@ -1996,7 +2038,7 @@
     {
       "field": "relay.limits.consentWaitSeconds",
       "type": "int64",
-      "meaning": "time a claim or verify prompt waits for the player"
+      "meaning": "time a claim, verify or data request prompt waits for the player"
     },
     {
       "field": "relay.limits.upgradeBurst",
@@ -2011,12 +2053,22 @@
     {
       "field": "relay.limits.consentBurst",
       "type": "float64",
-      "meaning": "claim or verify prompts one clan may receive at once"
+      "meaning": "prompts one clan, or one member for a data request, may receive at once"
     },
     {
       "field": "relay.limits.consentRefillPerSecond",
       "type": "float64",
-      "meaning": "prompt refill rate per clan"
+      "meaning": "prompt refill rate per clan and per member"
+    },
+    {
+      "field": "relay.limits.dataRequestSecondsMax",
+      "type": "int64",
+      "meaning": "longest wait for a snapshot, or longest window, of one data request"
+    },
+    {
+      "field": "relay.limits.dataRequestBytesMax",
+      "type": "int64",
+      "meaning": "event bytes one data request collects before it answers"
     },
     {
       "field": "live",
@@ -2132,6 +2184,11 @@
       "field": "totals.verifies",
       "type": "map[string]uint64",
       "meaning": "name verifications by outcome"
+    },
+    {
+      "field": "totals.dataRequests",
+      "type": "map[string]uint64",
+      "meaning": "one-time member data requests by outcome"
     },
     {
       "field": "totals.commandRequests",
