@@ -42,7 +42,7 @@ A workspace shell over a Go module: `go.mod` at this root declares the Go depend
 ## Quick start
 
 ```sh EXAMPLE: Run the relay's own gate
-cd clansocket.project/clansocket.new/clansocket-go-app
+cd clansocket-go-app
 npm run web && go build ./... && go vet ./... && go test ./...
 ```
 

@@ -52,7 +52,7 @@
             {
                 "intent": "Run the relay's own gate",
                 "lang": "sh",
-                "code": "cd clansocket.project/clansocket.new/clansocket-go-app\nnpm run web && go build ./... && go vet ./... && go test ./..."
+                "code": "cd clansocket-go-app\nnpm run web && go build ./... && go vet ./... && go test ./..."
             }
         ],
         "configuration": "`cmd/clansocket/main.go` reads the listen address from `CLANSOCKET_ADDR` and the relay signing key from `CLANSOCKET_SIGNING_SEED`, a base64url ed25519 seed; a bad or missing seed fails the boot. The ingest listener carries its freshness, dedup, throttle and read-limit windows, and the subscribe listener its buffer, auth timeout and heartbeat intervals, both constructed in `main.go`. The relay keeps no configuration store — a consumer's authority travels in its signed grant.",
