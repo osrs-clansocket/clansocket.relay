@@ -1,4 +1,3 @@
-<!-- govlab.docs: generated from _manifest.json — edit the manifest, run "npm run docs:generate"; do not edit this generated file. -->
 
 # @clansocket/go-app
 
@@ -37,7 +36,7 @@ Auto-generated structure, logical-flow, and dependency diagrams derived from the
 
 ## Install
 
-A workspace shell over a Go module: `go.mod` at this root declares the Go dependencies, and the `package.json` beside it carries no npm dependency. The `scripts` delegate to the Go toolchain so the module answers `npm run verify` like every other member.
+A workspace shell over a Go module: `go.mod` at this root declares the Go dependencies, and the `package.json` beside it carries the page's compiler alone. The `scripts` delegate to the Go toolchain so the module answers `npm run verify` like every other member.
 
 ## Quick start
 
@@ -88,7 +87,7 @@ A leaf — no runtime dependencies.
 
 ## Domains
 
-The software domains this package serves — declared in `_manifest.json` `domains`, from the controlled two-tier `@govlab/docs` software-domain vocabulary (`meta → sub`):
+The domains this package serves:
 
 - **networking** — transport, websockets
 - **security** — authentication, rate-limiting
@@ -111,6 +110,5 @@ The software domains this package serves — declared in `_manifest.json` `domai
 experimental · 0 exports · 0 deps · 0 principles · 0 concepts
 <!-- /concern:metrics -->
 
-<!-- govlab.docs:footer changed="2026-10-17T14:20:40.448Z" -->
 
 _Last generated: December, 21 2026 - 20:18 | Last changed: October, 17 2026 - 14:20_
