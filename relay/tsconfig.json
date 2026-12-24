@@ -1,0 +1,22 @@
+{
+    "extends": "../../configs/tsconfig.base.json",
+    "compilerOptions": {
+        "target": "ES2025",
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
+        "customConditions": ["development"],
+        "lib": ["ES2025", "DOM", "DOM.Iterable"],
+        "types": [],
+        "rootDir": ".",
+        "outDir": "presentation/assets/dist",
+        "noEmit": false,
+        "isolatedModules": true,
+        "allowImportingTsExtensions": true,
+        "rewriteRelativeImportExtensions": true,
+        "esModuleInterop": true,
+        "resolveJsonModule": true,
+        "stableTypeOrdering": true
+    },
+    "include": ["core/**/*.ts", "runtime/**/*.ts", "presentation/**/*.ts"],
+    "exclude": ["presentation/assets/dist", "**/tests/**"]
+}

@@ -1,0 +1,178 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"os"
+	"time"
+
+	"relay/core/constants"
+	"relay/core/declarations"
+	"relay/core/policies"
+	"relay/runtime/coordinators"
+	"relay/runtime/counters"
+	"relay/runtime/decorators"
+	"relay/runtime/emitters"
+	"relay/runtime/endpoints"
+	"relay/runtime/factories"
+	"relay/runtime/listeners"
+	"relay/runtime/readers"
+	"relay/runtime/registries"
+	"relay/runtime/reporters"
+	"relay/runtime/signals"
+	"relay/runtime/state"
+	"relay/runtime/throttling"
+)
+
+var version = "dev"
+
+func main() {
+	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	started := time.Now()
+
+	addr, err := requireEnv("CLANSOCKET_ADDR")
+	if err != nil {
+		log.Error("boot failed", "err", err)
+		os.Exit(1)
+	}
+
+	seed, err := requireEnv("CLANSOCKET_SIGNING_SEED")
+	if err != nil {
+		log.Error("boot failed", "err", err)
+		os.Exit(1)
+	}
+	authority, err := policies.GrantAuthorityFromSeed(seed)
+	if err != nil {
+		log.Error("boot failed", "err", err)
+		os.Exit(1)
+	}
+
+	eventTypes, err := declarations.EventTypes()
+	if err != nil {
+		log.Error("boot failed", "err", err)
+		os.Exit(1)
+	}
+
+	trustForwarded := os.Getenv("CLANSOCKET_BEHIND_PROXY") == "1"
+	ingestConfig := listeners.SocketConfig{
+		Freshness:       10 * time.Minute,
+		UnauthedBurst:   30,
+		UnauthedRefill:  10,
+		AuthedBurst:     500,
+		AuthedRefill:    200,
+		SocketsPerHash:  2,
+		ReadLimit:       1 << 20,
+		IdentityTimeout: 30 * time.Second,
+		PingInterval:    30 * time.Second,
+		PongTimeout:     10 * time.Second,
+		UpgradeLimiter:  throttling.NewKeyedLimiter(constants.UpgradeBurst, constants.UpgradeRefill, constants.LimiterIdle),
+		TrustForwarded:  trustForwarded,
+	}
+	streamConfig := listeners.ConsumerConfig{
+		Buffer:       256,
+		ReadLimit:    1 << 16,
+		AuthTimeout:  5 * time.Second,
+		PingInterval: 30 * time.Second,
+		PongTimeout:  10 * time.Second,
+	}
+
+	pulse := signals.NewPulse()
+	batches := counters.NewBatch(pulse, append(eventTypes, constants.TypeClanConfigReq))
+	sockets := counters.NewSocket(pulse)
+	streams := counters.NewSubscriber(pulse)
+	consents := counters.NewConsent(pulse)
+	commandTally := counters.NewCommand(pulse)
+
+	sessions := registries.NewSessions()
+	subscribers := registries.NewSubscribers()
+	revocations := state.NewRevocations()
+	notary := coordinators.NewNotary(authority, constants.GrantLifetime)
+	verifier := coordinators.NewVerifier()
+	dataRequests := registries.NewDataRequests(constants.DataRequestBytesMax)
+
+	ingest := listeners.NewSocketListener(ingestConfig, sessions, subscribers, batches, sockets, listeners.Consents{Claims: notary, Verifies: verifier, Data: dataRequests})
+	subscribe := listeners.NewConsumerListener(streamConfig, authority, revocations, subscribers, streams)
+
+	consentLimiter := throttling.NewKeyedLimiter(constants.ConsentBurst, constants.ConsentRefill, constants.LimiterIdle)
+	verifyConfig := endpoints.VerifyConfig{Wait: constants.ConsentWait}
+
+	commands := endpoints.NewCommands(authority, revocations, sessions, commandTally)
+	revoke := endpoints.NewRevokes(authority, revocations, subscribers, commandTally)
+	claim := endpoints.NewClaimRequests(endpoints.ClaimConfig{Wait: constants.ConsentWait}, notary, sessions, consentLimiter)
+	verify := endpoints.NewVerifyRequests(verifyConfig, verifier, sessions, consentLimiter)
+	verifyClanless := endpoints.NewClanlessVerifyRequests(verifyConfig, verifier, sessions, consentLimiter)
+	data := endpoints.NewDataRequests(endpoints.DataRequestConfig{Wait: constants.ConsentWait}, authority, revocations, sessions, dataRequests, consentLimiter)
+
+	facts := factories.RelayFacts(started, authority, ingestConfig, streamConfig)
+	facts.Version, facts.Commit, facts.BuiltAt = readers.BuildFacts(version)
+	reporter := reporters.New(reporters.Sources{
+		Facts:       facts,
+		Batches:     batches,
+		Sockets:     sockets,
+		Streams:     streams,
+		Consents:    consents,
+		Commands:    commandTally,
+		Sessions:    sessions,
+		Subscribers: subscribers,
+		Revocations: revocations,
+	})
+	emitter := emitters.New(reporter, pulse, constants.StatsInterval, constants.StatsReaders)
+	stats := endpoints.NewStats(endpoints.StatsConfig{
+		Limiter:        throttling.NewKeyedLimiter(constants.StatsBurst, constants.StatsRefill, constants.LimiterIdle),
+		TrustForwarded: trustForwarded,
+		Keepalive:      constants.StatsKeepalive,
+	}, emitter)
+	go emitter.Run(context.Background())
+
+	mux := http.NewServeMux()
+	mux.Handle("/data", ingest)
+	mux.Handle("GET /v1/clans/{clanId}/stream", subscribe)
+	mux.Handle("POST /v1/clans/{clanId}/commands", decorators.Counted(commands, commandTally.Request))
+	mux.Handle("POST /v1/clans/{clanId}/revoke", decorators.Counted(revoke, commandTally.Revoke))
+	mux.Handle("POST /v1/clans/{clanId}/claim", decorators.Counted(claim, consents.Claim))
+	mux.Handle("POST /v1/clans/{clanId}/verify", decorators.Counted(verify, consents.Verify))
+	mux.Handle("POST /v1/verify", decorators.Counted(verifyClanless, consents.Verify))
+	mux.Handle("POST /v1/clans/{clanId}/data-requests", decorators.Counted(data, consents.DataRequest))
+	mux.Handle("GET /v1/stats", stats.Snapshot())
+	mux.Handle("GET /v1/stats/stream", stats.Stream())
+	var uptime readers.UptimeSource
+	if raw := os.Getenv("CLANSOCKET_WATCHDOG_URL"); raw != "" {
+		watchdog, err := url.Parse(raw)
+		if err != nil || watchdog.Scheme == "" || watchdog.Host == "" {
+			log.Error("boot failed", "err", "CLANSOCKET_WATCHDOG_URL must be an absolute URL")
+			os.Exit(1)
+		}
+		history := stats.History(watchdog)
+		mux.Handle("GET /v1/history", history)
+		mux.Handle("GET /v1/incidents", history)
+		uptime = readers.WatchdogUptime(watchdog)
+	}
+	mux.Handle("GET /v1/status.svg", stats.Badge(uptime))
+	mux.Handle("GET /{$}", endpoints.Page())
+	mux.Handle("GET /assets/contract.generated.json", endpoints.Protocol())
+	mux.Handle("GET /assets/", endpoints.Assets())
+	mux.Handle("GET /.well-known/security.txt", endpoints.SecurityTxt())
+
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	log.Info("listening", "addr", addr)
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Error("server stopped", "err", err)
+		os.Exit(1)
+	}
+}
+
+func requireEnv(name string) (string, error) {
+	v := os.Getenv(name)
+	if v == "" {
+		return "", errors.New(name + " is required")
+	}
+	return v, nil
+}

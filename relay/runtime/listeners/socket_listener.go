@@ -1,0 +1,196 @@
+package listeners
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"relay/core/constants"
+	"relay/core/predicates"
+	"relay/core/rules"
+	"relay/core/types"
+	"relay/runtime/caches"
+	"relay/runtime/generators"
+	"relay/runtime/readers"
+	"relay/runtime/registries"
+	"relay/runtime/schedulers"
+	"relay/runtime/state"
+	"relay/runtime/throttling"
+)
+
+const commandBuffer = 64
+
+type Sink interface {
+	Forward(types.Tagged)
+}
+
+type Counters interface {
+	Accepted(eventType string, now time.Time)
+	Refused(reason predicates.Reason)
+	Duplicate()
+	Throttled()
+}
+
+type SocketCounters interface {
+	Opened()
+	Authenticated()
+	Closed(cause constants.Cause, lived time.Duration)
+	Received(bytes int, now time.Time)
+	Sent(bytes int, now time.Time)
+	Pinged(rtt time.Duration)
+}
+
+type ClaimSink interface {
+	Complete(id int64, respondingClan string, confirmer types.Confirmer, now time.Time) bool
+}
+
+type VerifySink interface {
+	Complete(id int64, respondingClan, rsn, accountHash string) bool
+}
+
+type SocketConfig struct {
+	Freshness      time.Duration
+	UnauthedBurst   float64
+	UnauthedRefill  float64
+	AuthedBurst     float64
+	AuthedRefill    float64
+	SocketsPerHash  int
+	ReadLimit       int64
+	IdentityTimeout time.Duration
+	PingInterval    time.Duration
+	PongTimeout     time.Duration
+	UpgradeLimiter  *throttling.KeyedLimiter
+	TrustForwarded  bool
+}
+
+type SocketListener struct {
+	cfg      SocketConfig
+	guard    *predicates.Guard
+	sessions *registries.Sessions
+	cap      *throttling.AccountCap
+	sink     Sink
+	counters Counters
+	sockets  SocketCounters
+	claims   ClaimSink
+	verifies VerifySink
+	data     DataSink
+}
+
+type Consents struct {
+	Claims   ClaimSink
+	Verifies VerifySink
+	Data     DataSink
+}
+
+func NewSocketListener(cfg SocketConfig, sessions *registries.Sessions, sink Sink, batches Counters, sockets SocketCounters, consents Consents) *SocketListener {
+	return &SocketListener{
+		cfg:      cfg,
+		guard:    predicates.New(cfg.Freshness),
+		sessions: sessions,
+		cap:      throttling.NewAccountCap(cfg.SocketsPerHash),
+		sink:     sink,
+		counters: batches,
+		sockets:  sockets,
+		claims:   consents.Claims,
+		verifies: consents.Verifies,
+		data:     consents.Data,
+	}
+}
+
+func (l *SocketListener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if l.cfg.UpgradeLimiter != nil && !l.cfg.UpgradeLimiter.Allow(readers.ClientIP(r, l.cfg.TrustForwarded), time.Now()) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		return
+	}
+	conn, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	conn.SetReadLimit(l.cfg.ReadLimit)
+	defer func() { _ = conn.CloseNow() }()
+
+	l.run(r.Context(), conn)
+}
+
+func (l *SocketListener) run(parent context.Context, conn *websocket.Conn) {
+	ctx, cancel := context.WithCancel(parent)
+	defer cancel()
+
+	now := time.Now()
+	sess := &state.Session{
+		ID:        generators.NewID(now),
+		Bucket:    throttling.NewBucket(l.cfg.UnauthedBurst, l.cfg.UnauthedRefill, now),
+		Snapshots: caches.NewSnapshots(),
+		Out:       make(chan types.Frame, commandBuffer),
+		OpenedAt:  now,
+	}
+	l.sessions.Open(sess)
+	l.sockets.Opened()
+	defer l.closeSession(sess)
+
+	if l.cfg.IdentityTimeout > 0 {
+		timer := time.AfterFunc(l.cfg.IdentityTimeout, func() {
+			if !sess.Authenticated() {
+				sess.Closing.Mark(constants.CauseIdentityTimeout)
+				_ = conn.Close(websocket.StatusPolicyViolation, constants.ReasonIdentityTimeout)
+			}
+		})
+		defer timer.Stop()
+	}
+
+	go l.write(ctx, conn, sess)
+	go schedulers.Heartbeat{
+		Interval:  l.cfg.PingInterval,
+		Timeout:   l.cfg.PongTimeout,
+		CloseCode: websocket.StatusPolicyViolation,
+		Pinged:    l.sockets.Pinged,
+	}.Run(ctx, conn, &sess.Closing)
+
+	for {
+		_, data, err := conn.Read(ctx)
+		if err != nil {
+			sess.Closing.Mark(rules.PeerCause(err))
+			return
+		}
+		l.sockets.Received(len(data), time.Now())
+		l.consume(conn, sess, data)
+	}
+}
+
+func (l *SocketListener) write(ctx context.Context, conn *websocket.Conn, sess *state.Session) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case f := <-sess.Out:
+			data, err := json.Marshal(f)
+			if err != nil {
+				continue
+			}
+			if err := conn.Write(ctx, websocket.MessageText, data); err != nil {
+				return
+			}
+			l.sockets.Sent(len(data), time.Now())
+		}
+	}
+}
+
+func (l *SocketListener) closeSession(sess *state.Session) {
+	hash, _ := sess.Account()
+	if hash != "" {
+		l.cap.Release(hash)
+	}
+	l.sessions.Close(sess.ID)
+	l.accountGone(hash)
+	l.sockets.Closed(sess.Closing.Or(constants.CauseConnectionLost), time.Since(sess.OpenedAt))
+}
+
+func (l *SocketListener) send(sess *state.Session, f types.Frame) {
+	select {
+	case sess.Out <- f:
+	default:
+	}
+}

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>ClanSocket relay</title>
+        <meta name="description" content="Live and historical health of the ClanSocket relay, the plugin, the consumers, the API and how your data is handled." />
+        <link rel="icon" type="image/x-icon" href="/assets/icon.asset.ico" />
+        <link rel="preload" href="/assets/prose.asset.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+        <link rel="stylesheet" href="/assets/theme.asset.css" />
+        <link rel="stylesheet" href="/assets/insight.asset.css" />
+        <link rel="stylesheet" href="/assets/guide.asset.css" />
+    </head>
+    <body class="loading">
+        <a class="skip" href="#panel">Skip to the content</a>
+        <header class="top">
+            <div class="top__bar">
+                <h1 class="top__title"><a class="top__brand" href="#overview"><img src="/assets/badge.asset.png" width="32" height="32" alt="" /><span>ClanSocket relay</span></a></h1>
+                <p class="top__line">ClanSocket - Live, Open-Source platform for Old School RuneScape clans</p>
+                <div class="top__state">
+                    <span class="pill" id="status" role="status" aria-live="polite">Connecting</span>
+                    <span>Up <span data-uptime="relay">-</span></span>
+                    <span><code data-k="relay.version">-</code></span>
+                </div>
+            </div>
+            <nav class="tabs" aria-label="Sections">
+                <a class="tabs__tab" href="#overview" data-tab="overview" data-panel="overview">Overview</a>
+                <a class="tabs__tab" href="#traffic" data-tab="traffic" data-panel="traffic">Traffic</a>
+                <a class="tabs__tab" href="#stability" data-tab="stability" data-panel="history">Stability</a>
+                <a class="tabs__tab" href="#health" data-tab="health" data-panel="failure">Health</a>
+                <a class="tabs__tab" href="#relay" data-tab="relay" data-panel="server">Relay</a>
+                <a class="tabs__tab" href="#plugin" data-tab="plugin" data-panel="player">Plugin</a>
+                <a class="tabs__tab" href="#consumers" data-tab="consumers" data-panel="consumer">Consumers</a>
+                <a class="tabs__tab" href="#api" data-tab="api" data-panel="reference">API</a>
+                <a class="tabs__tab" href="#privacy" data-tab="privacy" data-panel="privacy">Privacy</a>
+            </nav>
+        </header>
+
+        <main id="panel" tabindex="-1" aria-live="polite"></main>
+
+        <footer class="foot">
+            <a href="/v1/stats">/v1/stats</a>
+            <a href="/v1/stats/stream">/v1/stats/stream</a>
+            <a href="/v1/history?range=24h">/v1/history</a>
+            <a href="/v1/status.svg">Status badge</a>
+            <a href="/.well-known/security.txt">security.txt</a>
+            <a href="https://github.com/osrs-clansocket/clansocket-plugin">Plugin source</a>
+            <a href="https://github.com/osrs-clansocket/clansocket-plugin/blob/main/LICENSE">Plugin licence (BSD 2-Clause)</a>
+        </footer>
+        <script type="module" src="/assets/js/presentation/entrypoints/insight.entrypoint.js"></script>
+    </body>
+</html>

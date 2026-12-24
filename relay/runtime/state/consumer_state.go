@@ -1,0 +1,83 @@
+package state
+
+import (
+	"sync"
+
+	"relay/core/types"
+)
+
+type Subscription struct {
+	ID      string
+	ClanID  string
+	GrantID string
+	Out     chan types.Tagged
+
+	mu      sync.RWMutex
+	granted map[string]struct{}
+	filter  map[string]struct{}
+	ended   chan struct{}
+	endOnce sync.Once
+
+	Consumer string
+}
+
+func (s *Subscription) End() {
+	s.endOnce.Do(func() { close(s.ended) })
+}
+
+func (s *Subscription) Ended() <-chan struct{} {
+	return s.ended
+}
+
+func NewSubscription(id, clanID string, streams []string, buffer int) *Subscription {
+	return NewSubscriptionTo(id, clanID, streams, make(chan types.Tagged, buffer))
+}
+
+func NewSubscriptionTo(id, clanID string, streams []string, out chan types.Tagged) *Subscription {
+	return &Subscription{
+		ID:      id,
+		ClanID:  clanID,
+		Out:     out,
+		granted: streamSet(streams),
+		filter:  make(map[string]struct{}),
+		ended:   make(chan struct{}),
+	}
+}
+
+func (s *Subscription) Subscribe(events []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.filter = streamSet(events)
+}
+
+func (s *Subscription) Unsubscribe(events []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, e := range events {
+		delete(s.filter, e)
+	}
+}
+
+func (s *Subscription) Accepts(eventType string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if len(s.granted) > 0 {
+		if _, ok := s.granted[eventType]; !ok {
+			return false
+		}
+	}
+	if len(s.filter) > 0 {
+		if _, ok := s.filter[eventType]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func streamSet(events []string) map[string]struct{} {
+	set := make(map[string]struct{}, len(events))
+	for _, e := range events {
+		set[e] = struct{}{}
+	}
+	return set
+}

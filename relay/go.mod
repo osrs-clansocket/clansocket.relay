@@ -1,4 +1,4 @@
-module clansocket-go-app
+module relay
 
 go 1.25
 
