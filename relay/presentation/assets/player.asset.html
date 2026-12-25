@@ -20,7 +20,11 @@
         </div>
         <div class="card">
             <h3>What the plugin never sends</h3>
-            <p>Names of other players you see, except the senders of clan chat messages.</p>
+            <p>
+                Names of other players you see. Your clan's roster and the senders of clan chat messages are the
+                exceptions. One known gap is being closed: an inventory change caused by a menu click can carry the
+                clicked name.
+            </p>
             <p>Anything that gives a game advantage. The plugin reads game state and never changes it.</p>
             <p>
                 Anything to a destination other than this relay. The address can be changed under
@@ -39,9 +43,10 @@
 <section aria-labelledby="streams-h">
     <h2 id="streams-h">What it sends</h2>
     <p class="lead">
-        Every stream has its own switch in the side panel, and every switch starts on. A stream you turn off stops
-        sending at once. Four kinds of data have no switch: the relay needs them to know who you are and which clan you
-        belong to.
+        Every stream but the skills snapshot has its own switch in the side panel, and every switch starts on. A stream
+        you turn off stops sending at once. The skills snapshot has no card in the panel, and in Clan mode your clan's
+        approved service can turn it off. Four kinds of data have no switch: the relay needs them to know who you are
+        and which clan you belong to.
     </p>
     <div class="card">
         <h3>Always sent</h3>
@@ -108,7 +113,7 @@
                     </div>
                 </div>
                 <ul class="mock__switches">
-                    <li><span>Skills snapshot</span><span class="mock__on">on</span></li>
+                    <li><span>Combat</span><span class="mock__on">on</span></li>
                     <li><span>XP gains</span><span class="mock__on">on</span></li>
                     <li><span>Location</span><span class="mock__off">off</span></li>
                     <li><span>Bank</span><span class="mock__on">on</span></li>
@@ -175,7 +180,7 @@
     <h2 id="trouble-h">When something does not work</h2>
     <div class="grid grid--wide">
         <div class="card">
-            <h3>The panel says disconnected</h3>
+            <h3>The panel says Offline</h3>
             <p>
                 Check that the <q>WebSocket URL</q> setting under Network customization is blank. A blank value uses
                 <code>wss://ws.clansocket.com/data</code>. Check the relay's state at the top of this page, and that
@@ -195,6 +200,14 @@
                 Log in with the RuneScape name the service gave, and open the ClanSocket panel. A prompt lasts
                 <span data-k="relay.limits.consentWaitSeconds" data-f="words">60 seconds</span>. If it expired, ask the
                 service to send it again.
+            </p>
+        </div>
+        <div class="card">
+            <h3>Some loot is missing</h3>
+            <p>
+                NPC drops stream on their own. Loot from chests, raids, clues and pickpocketing comes from RuneLite's
+                Loot Tracker plugin. Turn Loot Tracker on in RuneLite's plugin list. ClanSocket names this in chat at
+                login while Loot Tracker is off.
             </p>
         </div>
         <div class="card">

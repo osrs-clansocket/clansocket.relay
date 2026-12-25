@@ -74,8 +74,21 @@ func (l *SocketListener) handleBatch(conn *websocket.Conn, sess *state.Session, 
 		l.counters.Duplicate()
 		return
 	}
+	account, _ := sess.Account()
+	if !l.batches.Fresh(account, env.Run, env.Origin, now) {
+		l.counters.Duplicate()
+		l.acknowledge(sess, env.Seq)
+		return
+	}
+	if l.handled(conn, sess, env.Events, now) {
+		l.acknowledge(sess, env.Seq)
+		return
+	}
+	l.batches.Release(account, env.Run, env.Origin)
+}
 
-	events := rules.IdentityFirst(env.Events)
+func (l *SocketListener) handled(conn *websocket.Conn, sess *state.Session, list []types.Event, now time.Time) bool {
+	events := rules.IdentityFirst(list)
 	telemetry := make([]types.Event, 0, len(events))
 	for _, ev := range events {
 		if !sess.Bucket.Allow(now) {
@@ -86,7 +99,7 @@ func (l *SocketListener) handleBatch(conn *websocket.Conn, sess *state.Session, 
 		switch ev.Type {
 		case constants.TypeIdentity:
 			if !l.handleIdentity(conn, sess, ev, now) {
-				return
+				return false
 			}
 			l.forwardControl(sess, ev, now)
 		case constants.TypeLoginState:
@@ -97,7 +110,14 @@ func (l *SocketListener) handleBatch(conn *websocket.Conn, sess *state.Session, 
 		}
 	}
 	if len(telemetry) > 0 {
-		l.forwardTelemetry(conn, sess, telemetry, now)
+		return l.forwardTelemetry(conn, sess, telemetry, now)
+	}
+	return true
+}
+
+func (l *SocketListener) acknowledge(sess *state.Session, seq int64) {
+	if seq > 0 {
+		l.send(sess, factories.Ack(seq))
 	}
 }
 
@@ -181,7 +201,7 @@ func (l *SocketListener) forwardControl(sess *state.Session, ev types.Event, now
 	l.forward(sess, clanID, ev, now)
 }
 
-func (l *SocketListener) forwardTelemetry(conn *websocket.Conn, sess *state.Session, telemetry []types.Event, now time.Time) {
+func (l *SocketListener) forwardTelemetry(conn *websocket.Conn, sess *state.Session, telemetry []types.Event, now time.Time) bool {
 	clanID, clanVerified := sess.Clan()
 	admitted, reason := l.guard.Admit(predicates.Session{
 		Authenticated: sess.Authenticated(),
@@ -192,7 +212,7 @@ func (l *SocketListener) forwardTelemetry(conn *websocket.Conn, sess *state.Sess
 	if !admitted {
 		l.counters.Refused(reason)
 		l.answerRefusal(conn, sess, reason)
-		return
+		return false
 	}
 	for _, ev := range telemetry {
 		if !sess.Snapshots.Changed(ev.SnapshotKey(), ev.Hash) {
@@ -201,6 +221,7 @@ func (l *SocketListener) forwardTelemetry(conn *websocket.Conn, sess *state.Sess
 		}
 		l.forward(sess, clanID, ev, now)
 	}
+	return true
 }
 
 func (l *SocketListener) handleConfigRequest(sess *state.Session, data []byte, now time.Time) {

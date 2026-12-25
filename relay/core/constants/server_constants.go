@@ -10,12 +10,17 @@ const (
 	UpgradeBurst    = 20
 	UpgradeRefill   = 20.0 / 60.0
 	LimiterIdle     = 10 * time.Minute
+	BatchWindow     = 10 * time.Minute
 	LimiterKeys     = 16384
 	RSNLength       = 12
 	StatsBurst      = 30
 	StatsRefill     = 1
 	StatsInterval   = time.Second
 	StatsReaders    = 256
+	StatsPerAddress = 4
 	StatsKeepalive  = 30 * time.Second
 	FingerprintSize = 16
+	DevFlag         = "-dev"
+	DevAddr         = "127.0.0.1:18787"
+	DevSeedBytes    = 32
 )

@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -33,16 +35,14 @@ func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	started := time.Now()
 
-	addr, err := requireEnv("CLANSOCKET_ADDR")
+	dev := len(os.Args) > 1 && os.Args[1] == constants.DevFlag
+	addr, seed, err := bootValues(dev)
 	if err != nil {
 		log.Error("boot failed", "err", err)
 		os.Exit(1)
 	}
-
-	seed, err := requireEnv("CLANSOCKET_SIGNING_SEED")
-	if err != nil {
-		log.Error("boot failed", "err", err)
-		os.Exit(1)
+	if dev {
+		log.Info("development start: loopback address and a seed held in memory alone", "addr", addr)
 	}
 	authority, err := policies.GrantAuthorityFromSeed(seed)
 	if err != nil {
@@ -124,6 +124,7 @@ func main() {
 		Limiter:        throttling.NewKeyedLimiter(constants.StatsBurst, constants.StatsRefill, constants.LimiterIdle),
 		TrustForwarded: trustForwarded,
 		Keepalive:      constants.StatsKeepalive,
+		PerAddress:     constants.StatsPerAddress,
 	}, emitter)
 	go emitter.Run(context.Background())
 
@@ -167,6 +168,28 @@ func main() {
 		log.Error("server stopped", "err", err)
 		os.Exit(1)
 	}
+}
+
+func bootValues(dev bool) (string, string, error) {
+	if dev {
+		if os.Getenv("CLANSOCKET_ADDR") != "" || os.Getenv("CLANSOCKET_SIGNING_SEED") != "" {
+			return "", "", errors.New("a development start takes no CLANSOCKET_ADDR or CLANSOCKET_SIGNING_SEED")
+		}
+		raw := make([]byte, constants.DevSeedBytes)
+		if _, err := rand.Read(raw); err != nil {
+			return "", "", err
+		}
+		return constants.DevAddr, base64.RawURLEncoding.EncodeToString(raw), nil
+	}
+	addr, err := requireEnv("CLANSOCKET_ADDR")
+	if err != nil {
+		return "", "", err
+	}
+	seed, err := requireEnv("CLANSOCKET_SIGNING_SEED")
+	if err != nil {
+		return "", "", err
+	}
+	return addr, seed, nil
 }
 
 func requireEnv(name string) (string, error) {

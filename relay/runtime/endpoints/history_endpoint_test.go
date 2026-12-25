@@ -44,7 +44,10 @@ func TestHistoryIsForwardedToTheWatchdog(t *testing.T) {
 		t.Fatalf("the request failed: %v", err)
 	}
 	defer fixtures.Drain(resp)
-	body, _ := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("the forwarded history could not be read: %v", err)
+	}
 	if resp.StatusCode != http.StatusOK || string(body) != `{"schema":1,"range":"7d"}` {
 		t.Fatalf("the forwarded history answered %d %s", resp.StatusCode, body)
 	}

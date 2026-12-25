@@ -13,6 +13,7 @@ export interface ChartSpec {
     readonly to: number;
     readonly format: (value: number) => string;
     readonly peak: number | null;
+    readonly partial: ReadonlySet<number>;
 }
 
 const svgElement = function svgElement(tag: string, attributes: Readonly<Record<string, number | string>>): Element {
@@ -35,11 +36,19 @@ const tableHead = function tableHead(): HTMLTableSectionElement {
     return head;
 };
 
+const pointValue = function pointValue(spec: ChartSpec, point: Point): string {
+    if (point.v === null) {
+        return "No data";
+    }
+    const value = spec.format(point.v);
+    return spec.partial.has(point.t) ? `${value}, down part of the step` : value;
+};
+
 const pointRow = function pointRow(spec: ChartSpec, point: Point): HTMLTableRowElement {
     const row = document.createElement("tr");
     row.append(
         cell("td", dateTime.format(new Date(point.t))),
-        cell("td", point.v === null ? "No data" : spec.format(point.v), "num"),
+        cell("td", pointValue(spec, point), "num"),
     );
     return row;
 };
@@ -65,6 +74,9 @@ const chartCaption = function chartCaption(spec: ChartSpec, last: number | null)
     );
     if (spec.peak !== null) {
         caption.append(cell("span", `Peak ${spec.format(spec.peak)}`, "chart__peak"));
+    }
+    if (spec.partial.size > 0) {
+        caption.append(cell("span", `Down in part of ${String(spec.partial.size)} steps`, "chart__peak"));
     }
     return caption;
 };
@@ -120,10 +132,23 @@ const seriesPoints = function seriesPoints(history: unknown, key: string): Point
     }));
 };
 
+const partialSteps = function partialSteps(history: unknown): ReadonlySet<number> {
+    const steps = new Set<number>();
+    for (const sample of listOf(field(history, "samples"))) {
+        const up = numberOf(field(sample, "nUp")) ?? 0;
+        const all = numberOf(field(sample, "n")) ?? 0;
+        if (up > 0 && up < all) {
+            steps.add(numberOf(field(sample, "t")) ?? 0);
+        }
+    }
+    return steps;
+};
+
 export const seriesChart = function seriesChart(history: unknown, series: Series): HTMLElement {
     const spec: ChartSpec = {
         format: series.format,
         from: numberOf(field(history, "fromMs")) ?? 0,
+        partial: partialSteps(history),
         peak: series.withPeak ? numberOf(field(field(history, "peaks"), series.key)) : null,
         points: seriesPoints(history, series.key),
         title: series.title,

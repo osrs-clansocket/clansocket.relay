@@ -156,8 +156,17 @@ func authenticate(ctx context.Context, t *testing.T, conn *websocket.Conn) {
 		t.Fatalf("hello was answered with %v, want a welcome carrying a top-level sessionId", welcome)
 	}
 	send(ctx, t, conn, batch(1, identityEvent("h-1", "Bane", "Varietyz", "Owner"), map[string]any{"type": "login_state", "state": "LOGGED_IN"}))
-	if ok := readFlat(ctx, t, conn); ok["type"] != constants.TypeIdentityOK {
-		t.Fatalf("the identity batch was answered with %v, want identity_ok", ok)
+	identified, acknowledged := false, false
+	for !identified || !acknowledged {
+		frame := readFlat(ctx, t, conn)
+		switch {
+		case frame["type"] == constants.TypeIdentityOK && !identified:
+			identified = true
+		case frame["type"] == constants.TypeAck && frame["seq"] == float64(1) && !acknowledged:
+			acknowledged = true
+		default:
+			t.Fatalf("the identity batch was answered with %v, want identity_ok and the ack of batch 1", frame)
+		}
 	}
 }
 

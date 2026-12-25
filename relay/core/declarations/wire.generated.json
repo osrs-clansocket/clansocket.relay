@@ -6,7 +6,8 @@
       "type": "batch",
       "fields": [
         "events",
-        "seq",
+        "origin",
+        "run",
         "tick"
       ]
     },
@@ -442,6 +443,7 @@
     }
   ],
   "receives": [
+    "ack",
     "broadcast",
     "claim_consent_cancelled",
     "claim_consent_request",
@@ -459,10 +461,12 @@
     "action",
     "clanName",
     "event",
+    "events",
     "expiresAt",
     "items",
     "message",
     "mode",
+    "origin",
     "payload",
     "reason",
     "requestId",
@@ -470,7 +474,9 @@
     "requestedRsn",
     "requester",
     "requestingDisplayName",
+    "run",
     "seconds",
+    "seq",
     "sessionId",
     "switch",
     "switches",

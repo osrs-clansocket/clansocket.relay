@@ -39,6 +39,8 @@ func (l *SocketListener) answerRefusal(conn *websocket.Conn, sess *state.Session
 		sess.Rejects.LoggedOut++
 		l.answerOrClose(conn, sess, factories.Error(constants.ReasonNotLoggedIn), sess.Rejects.LoggedOut, rejectLimit{loggedOutRejectCap, constants.CauseLoggedOutFlood, constants.ReasonLoggedOutFlood})
 	case predicates.ReasonClanUnverified:
+	default:
+		l.send(sess, factories.Error(string(reason)))
 	}
 }
 

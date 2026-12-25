@@ -571,7 +571,7 @@ The player gained experience. Sent with the XP gains switch.
 
 | method | path | auth | request | response |
 | --- | --- | --- | --- | --- |
-| WS | `/data` | game identity (accountHash, clanName, clanRank) | hello, batch, claim_consent_response, rsn_verify_response, clan_config_request, data_request_response, data_request_items | welcome, identity_ok, reidentify, error, and relay-to-plugin commands |
+| WS | `/data` | game identity (accountHash, clanName, clanRank) | hello, batch, claim_consent_response, rsn_verify_response, clan_config_request, data_request_response, data_request_items | welcome, identity_ok, ack {seq} for each accepted batch, reidentify, error, and relay-to-plugin commands; a batch carries {seq, run, origin}, and one at or below its account's highest origin of the run is acknowledged and dropped |
 | WS | `GET /v1/clans/{clanId}/stream` | grant + possession proof, refused once revoked | auth, proof, subscribe, unsubscribe; pong control frames | challenge, auth_ok, auth_fail, event {event, id, accountHash, data}; ping control frames; closed on revoke |
 | POST | `POST /v1/clans/{clanId}/commands` | grant + request signature | {type, payload, accountHash?}; accountHash addresses one member's sockets | {data:{delivered}} |
 | POST | `POST /v1/clans/{clanId}/revoke` | grant + request signature | {} | {data:{revoked, closed}}; the grant is refused until its expiry, held in memory |
@@ -593,7 +593,7 @@ The frozen plugin's frames, read from `dir:../plugin`, protocol version 1. Every
 
 | frame | fields |
 | --- | --- |
-| `batch` | `events`, `seq`, `tick` |
+| `batch` | `events`, `origin`, `run`, `tick` |
 | `claim_consent_response` | `action`, `clanProof`, `requestId` |
 | `clan_config_request` | none |
 | `data_request_items` | `items`, `requestId` |
@@ -655,6 +655,7 @@ Every frame the relay writes to a plugin socket, flat, with the fields the plugi
 | --- | --- |
 | `welcome` | `sessionId` |
 | `identity_ok` | none |
+| `ack` | `seq` |
 | `reidentify` | none |
 | `error` | `reason` |
 | `broadcast` | `message` |
@@ -686,6 +687,8 @@ the body of the plugin's `batch` frame on `/data`
 | field | json | type |
 | --- | --- | --- |
 | Seq | `seq` | `int64` |
+| Run | `run` | `string` |
+| Origin | `origin` | `int64` |
 | Tick | `tick` | `int64` |
 | Events | `events` | `[]types.Event` |
 

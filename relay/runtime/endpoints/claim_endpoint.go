@@ -71,6 +71,8 @@ func (c *ClaimRequests) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case coordinators.TimedOut:
 		w.WriteHeader(http.StatusGatewayTimeout)
 	case coordinators.Gone:
+	default:
+		w.WriteHeader(http.StatusInternalServerError)
 	}
 }
 

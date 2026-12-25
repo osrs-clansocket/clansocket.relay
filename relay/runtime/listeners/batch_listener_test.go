@@ -142,6 +142,85 @@ func TestRepeatedSnapshotIsDropped(t *testing.T) {
 	}
 }
 
+func marked(seq int, run string, origin int, events ...map[string]any) map[string]any {
+	frame := batch(seq, events...)
+	frame["run"] = run
+	frame["origin"] = origin
+	return frame
+}
+
+func TestABatchResentOnANewSocketReachesTheClanOnceAndIsAcknowledged(t *testing.T) {
+	h := newHarness(t, testConfig())
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	xp := map[string]any{"type": "xp_gained", "skill": "Attack", "xp": 10, "delta": 10}
+
+	first := h.dial(ctx, t)
+	authenticate(ctx, t, first)
+	send(ctx, t, first, marked(2, "run-1", 2, xp))
+	waitFor(t, func() bool { return h.sink.types()["xp_gained"] == 1 })
+	_ = first.CloseNow()
+
+	second := h.dial(ctx, t)
+	authenticate(ctx, t, second)
+	send(ctx, t, second, marked(2, "run-1", 2, xp))
+	if frame := readFlat(ctx, t, second); frame["type"] != constants.TypeAck || frame["seq"] != float64(2) {
+		t.Fatalf("the resent batch was answered with %v, want the ack of batch 2", frame)
+	}
+	send(ctx, t, second, marked(3, "run-1", 3, xp))
+	send(ctx, t, second, marked(4, "run-2", 1, xp))
+	waitFor(t, func() bool { return h.sink.types()["xp_gained"] == 3 })
+	time.Sleep(50 * time.Millisecond)
+	if got := h.sink.types()["xp_gained"]; got != 3 {
+		t.Fatalf("the clan stream received %d xp events, want 3: the resent batch once, the next batch and a new run", got)
+	}
+}
+
+type countingSink struct{ forwarded int }
+
+func (s *countingSink) Forward(types.Tagged) { s.forwarded++ }
+
+func markedFrame(seq int64, run string, origin int64) []byte {
+	xp := map[string]any{"type": "xp_gained", "skill": "Attack", "xp": 10, "delta": 10}
+	data, err := json.Marshal(map[string]any{"type": "batch", "seq": seq, "tick": 1, "run": run, "origin": origin, "events": []any{xp}})
+	if err != nil {
+		panic(fmt.Sprintf("marked frame: %v", err))
+	}
+	return data
+}
+
+func acknowledged(out chan types.Frame) []string {
+	var seqs []string
+	for {
+		select {
+		case frame := <-out:
+			if frame.Type == constants.TypeAck {
+				seqs = append(seqs, string(frame.Fields[constants.FieldSeq]))
+			}
+		default:
+			return seqs
+		}
+	}
+}
+
+func TestABatchRefusedForAStaleIdentityIsNotAcknowledgedAndItsResendIsForwardedOnce(t *testing.T) {
+	now := time.Now()
+	sink := &countingSink{}
+	l := NewSocketListener(SocketConfig{Freshness: time.Minute}, registries.NewSessions(), sink, noopCounters{}, noopCounters{}, Consents{})
+	sess := identifiedSession(now.Add(-time.Hour))
+
+	l.consume(nil, sess, markedFrame(2, "run-1", 2))
+	if seqs := acknowledged(sess.Out); len(seqs) != 0 || sink.forwarded != 0 {
+		t.Fatalf("a refused batch was acknowledged %v and forwarded %d times, want neither", seqs, sink.forwarded)
+	}
+
+	sess.Identity.ObservedAt = now.UnixMilli()
+	l.consume(nil, sess, markedFrame(3, "run-1", 2))
+	if seqs := acknowledged(sess.Out); len(seqs) != 1 || seqs[0] != "3" || sink.forwarded != 1 {
+		t.Fatalf("the resend was acknowledged %v and forwarded %d times, want the ack of batch 3 and one event", seqs, sink.forwarded)
+	}
+}
+
 func BenchmarkBatchAccept(b *testing.B) {
 	pulse := signals.NewPulse()
 	benchAccept(b, NewSocketListener(SocketConfig{Freshness: time.Hour}, registries.NewSessions(), discardSink{}, counters.NewBatch(pulse, []string{"xp_drop"}), counters.NewSocket(pulse), Consents{}))

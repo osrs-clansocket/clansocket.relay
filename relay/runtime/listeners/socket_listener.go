@@ -77,6 +77,7 @@ type SocketListener struct {
 	claims   ClaimSink
 	verifies VerifySink
 	data     DataSink
+	batches  *state.Batches
 }
 
 type Consents struct {
@@ -97,6 +98,7 @@ func NewSocketListener(cfg SocketConfig, sessions *registries.Sessions, sink Sin
 		claims:   consents.Claims,
 		verifies: consents.Verifies,
 		data:     consents.Data,
+		batches:  state.NewBatches(constants.BatchWindow),
 	}
 }
 

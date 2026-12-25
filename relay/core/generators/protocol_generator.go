@@ -77,7 +77,7 @@ func StructDocs() []types.StructDoc {
 
 func Endpoints() []types.Endpoint {
 	return []types.Endpoint{
-		{Method: "WS", Path: "/data", Auth: "game identity (accountHash, clanName, clanRank)", Request: "hello, batch, claim_consent_response, rsn_verify_response, clan_config_request, data_request_response, data_request_items", Response: "welcome, identity_ok, reidentify, error, and relay-to-plugin commands"},
+		{Method: "WS", Path: "/data", Auth: "game identity (accountHash, clanName, clanRank)", Request: "hello, batch, claim_consent_response, rsn_verify_response, clan_config_request, data_request_response, data_request_items", Response: "welcome, identity_ok, ack {seq} for each accepted batch, reidentify, error, and relay-to-plugin commands; a batch carries {seq, run, origin}, and one at or below its account's highest origin of the run is acknowledged and dropped"},
 		{Method: "WS", Path: "GET /v1/clans/{clanId}/stream", Auth: "grant + possession proof, refused once revoked", Request: "auth, proof, subscribe, unsubscribe; pong control frames", Response: "challenge, auth_ok, auth_fail, event {event, id, accountHash, data}; ping control frames; closed on revoke"},
 		{Method: "POST", Path: "POST /v1/clans/{clanId}/commands", Auth: "grant + request signature", Request: "{type, payload, accountHash?}; accountHash addresses one member's sockets", Response: "{data:{delivered}}"},
 		{Method: "POST", Path: "POST /v1/clans/{clanId}/revoke", Auth: "grant + request signature", Request: "{}", Response: "{data:{revoked, closed}}; the grant is refused until its expiry, held in memory"},
@@ -112,6 +112,7 @@ func PluginFrames() []types.Frame {
 	return []types.Frame{
 		factories.Welcome(sampleText),
 		factories.IdentityOK(),
+		factories.Ack(sampleRequestID),
 		factories.Reidentify(),
 		factories.Error(sampleText),
 		factories.Broadcast(sampleText),

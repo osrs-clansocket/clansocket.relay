@@ -3,6 +3,7 @@ package endpoints
 import (
 	"fmt"
 	"net/http"
+	"sync"
 	"time"
 
 	"relay/presentation/writers"
@@ -14,22 +15,42 @@ import (
 const (
 	sseEvent     = "event: stats\ndata: "
 	sseEnd       = "\n\n"
-	sseKeepalive = ": keepalive\n\n"
+	sseKeepalive = "event: alive\ndata: {}\n\n"
 )
 
 type StatsConfig struct {
 	Limiter        *throttling.KeyedLimiter
 	TrustForwarded bool
 	Keepalive      time.Duration
+	PerAddress     int
 }
 
 type Stats struct {
 	cfg     StatsConfig
 	emitter *emitters.Emitter
+	mu      sync.Mutex
+	open    map[string]int
 }
 
 func NewStats(cfg StatsConfig, emitter *emitters.Emitter) *Stats {
-	return &Stats{cfg: cfg, emitter: emitter}
+	return &Stats{cfg: cfg, emitter: emitter, open: make(map[string]int)}
+}
+
+func (s *Stats) hold(client string) (func(), bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cfg.PerAddress > 0 && s.open[client] >= s.cfg.PerAddress {
+		return nil, false
+	}
+	s.open[client]++
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.open[client]--
+		if s.open[client] <= 0 {
+			delete(s.open, client)
+		}
+	}, true
 }
 
 func (s *Stats) client(r *http.Request) string {
@@ -70,6 +91,12 @@ func (s *Stats) Stream() http.Handler {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
+		release, held := s.hold(s.client(r))
+		if !held {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		defer release()
 		frames, leave, ok := s.emitter.Join()
 		if !ok {
 			w.WriteHeader(http.StatusServiceUnavailable)

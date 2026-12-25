@@ -28,6 +28,8 @@ func vcsFacts(release string, settings []debug.BuildSetting) (string, string, st
 			builtAt = s.Value
 		case vcsModified:
 			modified = s.Value == "true"
+		default:
+			continue
 		}
 	}
 	if modified && commit != "" {

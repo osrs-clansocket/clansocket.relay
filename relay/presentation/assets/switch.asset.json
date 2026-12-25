@@ -3,7 +3,7 @@
     "always": [
         {
             "name": "Identity",
-            "sends": "Your RuneScape name, account hash, account type, world, plugin version, and your clan's name, your rank and its member counts.",
+            "sends": "Your RuneScape name, account hash and account type, your world with its types and activity, when your session started, the plugin's version and protocol version, and your clan's name, your rank, when you joined and the clan's member and online counts.",
             "events": ["identity"]
         },
         {

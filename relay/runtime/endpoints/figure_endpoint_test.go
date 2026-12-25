@@ -97,6 +97,84 @@ func TestStatsStreamOpensWithASnapshotFrame(t *testing.T) {
 	}
 }
 
+func TestStatsStreamSendsItsSignOfLifeAsAnEventTheScriptReceives(t *testing.T) {
+	stats := newStats(10, 4)
+	stats.cfg.Keepalive = 20 * time.Millisecond
+	srv := httptest.NewServer(stats.Stream())
+	t.Cleanup(srv.Close)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	resp := get(ctx, t, srv.URL)
+	defer func() { _ = resp.Body.Close() }()
+	lines := bufio.NewScanner(resp.Body)
+	for lines.Scan() {
+		if lines.Text() != "event: alive" {
+			continue
+		}
+		if !lines.Scan() || lines.Text() != "data: {}" {
+			t.Fatalf("the sign of life carried %q, want an empty data object", lines.Text())
+		}
+		return
+	}
+	t.Fatalf("the stream sent no named sign of life before it ended: %v", lines.Err())
+}
+
+func openStream(ctx context.Context, t *testing.T, url, forwarded string) *http.Response {
+	t.Helper()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatalf("could not build the request: %v", err)
+	}
+	if forwarded != "" {
+		req.Header.Set("X-Forwarded-For", forwarded)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("the request failed: %v", err)
+	}
+	if resp.StatusCode == http.StatusOK {
+		lines := bufio.NewScanner(resp.Body)
+		if !lines.Scan() {
+			t.Fatalf("the stream sent no first line: %v", lines.Err())
+		}
+	}
+	return resp
+}
+
+func TestOneAddressHoldsABoundedNumberOfStatsReaders(t *testing.T) {
+	stats := newStats(1000, 8)
+	stats.cfg.PerAddress = 2
+	stats.cfg.TrustForwarded = true
+	srv := httptest.NewServer(stats.Stream())
+	t.Cleanup(srv.Close)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	first := openStream(ctx, t, srv.URL, "203.0.113.1")
+	second := openStream(ctx, t, srv.URL, "203.0.113.1")
+	third := openStream(ctx, t, srv.URL, "203.0.113.1")
+	other := openStream(ctx, t, srv.URL, "203.0.113.2")
+	defer func() { _ = second.Body.Close() }()
+	defer func() { _ = other.Body.Close() }()
+	fixtures.Drain(third)
+	if first.StatusCode != http.StatusOK || second.StatusCode != http.StatusOK || third.StatusCode != http.StatusTooManyRequests || other.StatusCode != http.StatusOK {
+		t.Fatalf("the streams answered %d, %d, %d and %d from another address, want 200, 200, 429, 200", first.StatusCode, second.StatusCode, third.StatusCode, other.StatusCode)
+	}
+	_ = first.Body.Close()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		again := openStream(ctx, t, srv.URL, "203.0.113.1")
+		if again.StatusCode == http.StatusOK {
+			_ = again.Body.Close()
+			return
+		}
+		fixtures.Drain(again)
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("a closed stream left its address at the bound")
+}
+
 func TestStatsIsRateLimitedPerAddress(t *testing.T) {
 	srv := serveStats(t, 2, 4)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

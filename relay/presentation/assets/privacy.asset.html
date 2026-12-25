@@ -51,7 +51,7 @@
 
 <section aria-labelledby="policy-h">
     <h2 id="policy-h">Privacy policy</h2>
-    <p class="meta">Last updated 13 October 2026. A change to this policy appears here with a new date.</p>
+    <p class="meta">Last updated 25 December 2026. A change to this policy appears here with a new date.</p>
     <div class="grid grid--wide">
         <div class="card">
             <h3>Who runs the relay</h3>
@@ -83,8 +83,9 @@
             <p>
                 The legal basis is your consent under Article 6(1)(a) of the GDPR. You give it by installing the plugin
                 and leaving a stream on, and you withdraw it by turning the stream off or disabling the plugin. Messages
-                and names of other clan members in clan chat are processed on the basis of legitimate interest under
-                Article 6(1)(f): delivering a clan's own chat to the services that clan approved.
+                and names of other clan members in clan chat, and the clan roster sent with an approval, are processed
+                on the basis of legitimate interest under Article 6(1)(f): delivering a clan's own chat and membership to
+                the services that clan approved.
             </p>
             <p>
                 Clan chat carries other people's words. With the Clan chat stream on, the plugin sends each clan chat
@@ -113,6 +114,27 @@
                     <td>Your network address</td>
                     <td>Relay memory</td>
                     <td>For rate limits: while you are connected, and dropped after 10 minutes without a request</td>
+                </tr>
+                <tr>
+                    <td>
+                        Delivery mark: your account hash with the plugin's run number and its last batch number, so a
+                        batch resent after a dropped connection reaches the services once
+                    </td>
+                    <td>Relay memory</td>
+                    <td>Dropped within 20 minutes of your last batch</td>
+                </tr>
+                <tr>
+                    <td>
+                        Change marks: a one-way digest of each snapshot's kind and content, so an unchanged snapshot
+                        is not sent twice
+                    </td>
+                    <td>Relay memory</td>
+                    <td>While you are connected</td>
+                </tr>
+                <tr>
+                    <td>Events not yet delivered while your connection is down, up to 2,000 batches</td>
+                    <td>Your RuneLite's memory</td>
+                    <td>Until the relay confirms them, or until RuneLite closes</td>
                 </tr>
                 <tr>
                     <td>

@@ -13,6 +13,8 @@ const (
 
 type Envelope struct {
 	Seq    int64   `json:"seq"`
+	Run    string  `json:"run,omitempty"`
+	Origin int64   `json:"origin,omitempty"`
 	Tick   int64   `json:"tick"`
 	Events []Event `json:"events"`
 }

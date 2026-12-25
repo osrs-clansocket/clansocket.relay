@@ -20,6 +20,7 @@ const (
 	TypeRSNVerifyCancel = "rsn_verify_cancelled"
 	TypeClaimReq        = "claim_consent_request"
 	TypeClaimCancel     = "claim_consent_cancelled"
+	TypeAck             = "ack"
 )
 
 const (
@@ -80,6 +81,7 @@ const (
 	FieldClanProof       = "clanProof"
 	FieldRevoked         = "revoked"
 	FieldClosed          = "closed"
+	FieldSeq             = "seq"
 )
 
 const (

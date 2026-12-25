@@ -13,7 +13,7 @@
       "path": "/data",
       "auth": "game identity (accountHash, clanName, clanRank)",
       "request": "hello, batch, claim_consent_response, rsn_verify_response, clan_config_request, data_request_response, data_request_items",
-      "response": "welcome, identity_ok, reidentify, error, and relay-to-plugin commands"
+      "response": "welcome, identity_ok, ack {seq} for each accepted batch, reidentify, error, and relay-to-plugin commands; a batch carries {seq, run, origin}, and one at or below its account's highest origin of the run is acknowledged and dropped"
     },
     {
       "method": "WS",

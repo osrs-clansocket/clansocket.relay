@@ -19,6 +19,12 @@ func IdentityOK() types.Frame {
 	return types.Frame{Type: constants.TypeIdentityOK}
 }
 
+func Ack(seq int64) types.Frame {
+	return frame(constants.TypeAck, map[string]any{
+		constants.FieldSeq: seq,
+	})
+}
+
 func Reidentify() types.Frame {
 	return types.Frame{Type: constants.TypeReidentify}
 }

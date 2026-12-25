@@ -1,6 +1,6 @@
 import { connect } from "../../runtime/adapters/figure.adapter.ts";
 import { onMount } from "../../runtime/registries/tab.registry.ts";
-import { received, repaint, stale, tick } from "../views/relay.view.ts";
+import { live, received, repaint, stale, tick } from "../views/relay.view.ts";
 import { start } from "../views/tab.view.ts";
 import { mountCode } from "../views/code.view.ts";
 import { mountDirectory } from "../views/consumer.view.ts";
@@ -29,6 +29,6 @@ onMount("plugin", mountStreams);
 onMount("api", mountReference);
 
 watchFlow();
-connect({ received, stale });
+connect({ live, received, stale });
 tick();
 void start();
