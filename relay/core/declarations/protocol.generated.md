@@ -1,6 +1,6 @@
 # ClanSocket relay wire contract
 
-Generated from the Go wire types, `core/declarations/wire.declaration.json` and `core/declarations/field.declaration.json` by `runtime/protocol/entrypoints`. Do not edit; change the source and run `go run ./runtime/protocol/entrypoints`.
+Generated from the Go wire types, `core/declarations/wire.generated.json` and `core/declarations/field.declaration.json` by `runtime/protocol/entrypoints`. Do not edit; change the source and run `go run ./runtime/protocol/entrypoints`.
 
 ## hosts
 
@@ -559,7 +559,7 @@ The player gained experience. Sent with the XP gains switch.
 | `CompletedTask` | { taskId: task id, name: task name or null } |
 | `DiaryEntry` | { region: diary region, tier: diary tier, complete: true when done } |
 | `Item` | { id: item id, qty: quantity, name: item name, price: value of one item in coins, slot: container slot, bankTab: bank tab number or null } |
-| `ItemCause` | { action: the menu action type, option: the menu option, target: the menu target, id: the target id } |
+| `ItemCause` | { action: the menu action type, option: the menu option, target: the menu target, empty for another player, id: the target id } |
 | `ItemChange` | { id: item id, qty: change in quantity, positive when gained and negative when lost, name: item name, price: value of one item in coins } |
 | `PrayerActive` | { id: prayer id, name: prayer name } |
 | `QuestEntry` | { id: quest id, name: quest name, state: NOT_STARTED, IN_PROGRESS or FINISHED } |

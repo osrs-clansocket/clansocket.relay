@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"relay/core/parsers"
 	"relay/core/types"
 )
 
@@ -95,8 +96,8 @@ func (s *scan) readConstants() (int, error) {
 }
 
 func (s *scan) readPayloads(body string) error {
-	for at := strings.Index(body, payloadCall); at >= 0; at = nextIndex(body, payloadCall, at) {
-		args, err := callArguments(body, at+len(payloadCall))
+	for at := strings.Index(body, payloadCall); at >= 0; at = parsers.NextIndex(body, payloadCall, at) {
+		args, err := parsers.CallArguments(body, at+len(payloadCall))
 		if err != nil {
 			return err
 		}
@@ -127,8 +128,8 @@ func (s *scan) readPayloads(body string) error {
 }
 
 func (s *scan) readTypeOnlySends(body string) error {
-	for at := strings.Index(body, singletonCall); at >= 0; at = nextIndex(body, singletonCall, at) {
-		args, err := callArguments(body, at+len(singletonCall))
+	for at := strings.Index(body, singletonCall); at >= 0; at = parsers.NextIndex(body, singletonCall, at) {
+		args, err := parsers.CallArguments(body, at+len(singletonCall))
 		if err != nil {
 			return err
 		}
@@ -146,7 +147,7 @@ func (s *scan) readTypeOnlySends(body string) error {
 
 func (s *scan) resolveAll(expr string) ([]string, error) {
 	expr = strings.TrimSpace(expr)
-	if name, ok := strings.CutSuffix(expr, callParentheses); ok && isIdentifier(name) {
+	if name, ok := strings.CutSuffix(expr, callParentheses); ok && parsers.IsIdentifier(name) {
 		return s.methodReturns(name)
 	}
 	value, err := s.resolve(expr)
@@ -177,7 +178,7 @@ func (s *scan) methodReturns(method string) ([]string, error) {
 	var values []string
 	for _, name := range slices.Sorted(maps.Keys(s.files)) {
 		body := s.files[name]
-		for at := strings.Index(body, signature); at >= 0; at = nextIndex(body, signature, at) {
+		for at := strings.Index(body, signature); at >= 0; at = parsers.NextIndex(body, signature, at) {
 			ret := strings.Index(body[at:], returnKeyword)
 			end := strings.Index(body[at:], ";")
 			if ret < 0 || end < ret {
@@ -239,75 +240,10 @@ func messages(by map[string]map[string]bool) []types.WireMessage {
 	return out
 }
 
-func nextIndex(body, needle string, from int) int {
-	next := strings.Index(body[from+1:], needle)
-	if next < 0 {
-		return -1
-	}
-	return from + 1 + next
-}
-
 func precededBySend(body string, at int) bool {
 	before := strings.TrimRight(body[:at], " \t\r\n")
 	before = strings.TrimRightFunc(before, func(r rune) bool {
 		return r == '.' || r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
 	})
 	return strings.HasSuffix(strings.TrimRight(before, " \t\r\n"), sendCall)
-}
-
-func isIdentifier(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i, r := range s {
-		letter := r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
-		if !letter && (i == 0 || r < '0' || r > '9') {
-			return false
-		}
-	}
-	return true
-}
-
-func callArguments(body string, start int) ([]string, error) {
-	var args []string
-	depth := 0
-	current := strings.Builder{}
-	for i := start; i < len(body); i++ {
-		c := body[i]
-		switch {
-		case c == '"' || c == '\'':
-			end := literalEnd(body, i)
-			current.WriteString(body[i : end+1])
-			i = end
-			continue
-		case c == '(' || c == '[' || c == '{':
-			depth++
-		case (c == ')' || c == ']' || c == '}') && depth > 0:
-			depth--
-		case c == ')':
-			if strings.TrimSpace(current.String()) != "" || len(args) > 0 {
-				args = append(args, current.String())
-			}
-			return args, nil
-		case c == ',' && depth == 0:
-			args = append(args, current.String())
-			current.Reset()
-			continue
-		}
-		current.WriteByte(c)
-	}
-	return nil, fmt.Errorf("a call opened at offset %d never closes", start)
-}
-
-func literalEnd(body string, open int) int {
-	quote := body[open]
-	for i := open + 1; i < len(body); i++ {
-		switch body[i] {
-		case '\\':
-			i++
-		case quote:
-			return i
-		}
-	}
-	return len(body) - 1
 }

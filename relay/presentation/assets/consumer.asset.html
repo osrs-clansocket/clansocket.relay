@@ -1,16 +1,29 @@
 <!doctype html>
 <section aria-labelledby="consumers-h">
     <h2 id="consumers-h">Consumers</h2>
-    <p class="lead">A consumer is a site or service that a clan's Owner or Deputy Owner has allowed to receive the clan's stream. The consumer stores, shows and decides what to do with the data. The relay only delivers it.</p>
+    <p class="lead">
+        A consumer is a site or service that a clan's Owner or Deputy Owner has allowed to receive the clan's stream.
+        The consumer stores, shows and decides what to do with the data. The relay only delivers it.
+    </p>
     <div class="grid grid--wide" data-consumers="directory">
         <p class="notice">Loading the consumer directory.</p>
     </div>
-    <p class="meta">To list your service here, open an issue at <a href="https://github.com/osrs-clansocket/clansocket-plugin/issues">github.com/osrs-clansocket/clansocket-plugin/issues</a> with its name, address and a one-line description. A listed service holds at least one live grant.</p>
+    <p class="meta">
+        To list your service here, open an issue at
+        <a href="https://github.com/osrs-clansocket/clansocket-plugin/issues"
+            >github.com/osrs-clansocket/clansocket-plugin/issues</a
+        >
+        with its name, address and a one-line description. A listed service holds at least one live grant.
+    </p>
 </section>
 
 <section aria-labelledby="become-h">
     <h2 id="become-h">Become a consumer</h2>
-    <p class="lead">Any service can build on the relay. There is no sign-up and no API key. A clan's Owner or Deputy Owner approves your service in game, and the relay gives you a signed grant for that clan. Work through the steps in order. Every example has a copy button, and the values you replace are highlighted.</p>
+    <p class="lead">
+        Any service can build on the relay. There is no sign-up and no API key. A clan's Owner or Deputy Owner approves
+        your service in game, and the relay gives you a signed grant for that clan. Work through the steps in order.
+        Every example has a copy button, and the values you replace are highlighted.
+    </p>
 
     <div class="guide" data-guide>
         <nav class="guide__nav" aria-label="Guide steps">
@@ -19,23 +32,58 @@
         <div class="guide__body">
             <article class="guide__step" data-step="overview" data-title="How it fits together">
                 <h3>1. How it fits together</h3>
-                <p>The plugin in each player's RuneLite client sends game events to the relay. Your server holds one connection per clan and receives that clan's events as they happen. The relay keeps nothing: you store, filter and show the data.</p>
+                <p>
+                    The plugin in each player's RuneLite client sends game events to the relay. Your server holds one
+                    connection per clan and receives that clan's events as they happen. The relay keeps nothing: you
+                    store, filter and show the data.
+                </p>
                 <table class="facts">
                     <tbody>
-                        <tr><th scope="row">HTTP requests</th><td><code>https://api.clansocket.com</code></td></tr>
-                        <tr><th scope="row">Event stream</th><td><code>wss://ws.clansocket.com</code></td></tr>
-                        <tr><th scope="row"><code>{clanId}</code></th><td>The in-game clan name in lower case, spaces kept, URL-encoded in the path. The clan <q>Iron Foundry</q> is <code>iron%20foundry</code>.</td></tr>
-                        <tr><th scope="row">Keys and signatures</th><td>Ed25519. Keys, grants, nonces and signatures travel as base64url without padding.</td></tr>
-                        <tr><th scope="row">Errors</th><td>An HTTP status code with an empty body. Each step lists the codes it can return.</td></tr>
-                        <tr><th scope="row">Grant lifetime</th><td><span data-k="relay.grantLifetimeSeconds" data-f="words">180 days</span> from the moment the clan approves.</td></tr>
+                        <tr>
+                            <th scope="row">HTTP requests</th>
+                            <td><code>https://api.clansocket.com</code></td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Event stream</th>
+                            <td><code>wss://ws.clansocket.com</code></td>
+                        </tr>
+                        <tr>
+                            <th scope="row"><code>{clanId}</code></th>
+                            <td>
+                                The in-game clan name in lower case, spaces kept, URL-encoded in the path. The clan
+                                <q>Iron Foundry</q> is <code>iron%20foundry</code>.
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Keys and signatures</th>
+                            <td>Ed25519. Keys, grants, nonces and signatures travel as base64url without padding.</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Errors</th>
+                            <td>An HTTP status code with an empty body. Each step lists the codes it can return.</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">Grant lifetime</th>
+                            <td>
+                                <span data-k="relay.grantLifetimeSeconds" data-f="words">180 days</span> from the moment
+                                the clan approves.
+                            </td>
+                        </tr>
                     </tbody>
                 </table>
-                <p>What you need: a server that can keep a WebSocket open, an Ed25519 library, and a clan whose Owner or Deputy Owner runs the plugin and agrees to your service.</p>
+                <p>
+                    What you need: a server that can keep a WebSocket open, an Ed25519 library, and a clan whose Owner
+                    or Deputy Owner runs the plugin and agrees to your service.
+                </p>
             </article>
 
             <article class="guide__step" data-step="key" data-title="Make your key pair">
                 <h3>2. Make your key pair</h3>
-                <p>Your key pair identifies your service to every clan. The public key goes into each claim. The private key signs your stream proofs and requests, and never leaves your server. Make one pair for the service and keep it for as long as you hold grants: a new key needs a new claim from every clan.</p>
+                <p>
+                    Your key pair identifies your service to every clan. The public key goes into each claim. The
+                    private key signs your stream proofs and requests, and never leaves your server. Make one pair for
+                    the service and keep it for as long as you hold grants: a new key needs a new claim from every clan.
+                </p>
                 <div class="code" data-code>
                     <pre data-lang="shell"><code># Private key, kept on your server
 openssl genpkey -algorithm ed25519 -out consumer.pem
@@ -74,7 +122,10 @@ _ = privateKey // keep on your server</code></pre>
                 </div>
                 <div class="tool" data-tool="keygen">
                     <h4>Make a test key in this browser</h4>
-                    <p>For trying the steps only. The key exists in this tab alone, and the examples on this page fill in its public half. Use a key made on your server for real grants.</p>
+                    <p>
+                        For trying the steps only. The key exists in this tab alone, and the examples on this page fill
+                        in its public half. Use a key made on your server for real grants.
+                    </p>
                     <button type="button" class="button" data-keygen>Make a test key</button>
                     <dl class="tool__out" data-keygen-out hidden>
                         <dt>Public key</dt>
@@ -88,36 +139,104 @@ _ = privateKey // keep on your server</code></pre>
 
             <article class="guide__step" data-step="claim" data-title="Claim a clan">
                 <h3>3. Claim a clan</h3>
-                <p>The claim asks the clan to approve your service. The relay shows a prompt in the plugin of every online member of that clan. An Owner or Deputy Owner confirms it there, and the relay answers your request with a grant.</p>
+                <p>
+                    The claim asks the clan to approve your service. The relay shows a prompt in the plugin of every
+                    online member of that clan. An Owner or Deputy Owner confirms it there, and the relay answers your
+                    request with a grant.
+                </p>
                 <figure class="seq" data-seq aria-labelledby="seq-claim-caption">
                     <svg class="seq__plot" viewBox="0 0 640 330" role="img" aria-labelledby="seq-claim-caption">
-                        <defs><marker id="seq-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="seq__head" d="M0 0 8 4 0 8z" /></marker></defs>
+                        <defs>
+                            <marker
+                                id="seq-arrow"
+                                viewBox="0 0 8 8"
+                                refX="7"
+                                refY="4"
+                                markerWidth="8"
+                                markerHeight="8"
+                                orient="auto-start-reverse"
+                            >
+                                <path class="seq__head" d="M0 0 8 4 0 8z" />
+                            </marker>
+                        </defs>
                         <g class="seq__lanes">
-                            <text x="80" y="20">Your server</text><line x1="80" y1="30" x2="80" y2="320" />
-                            <text x="240" y="20">Relay</text><line x1="240" y1="30" x2="240" y2="320" />
-                            <text x="400" y="20">Plugin</text><line x1="400" y1="30" x2="400" y2="320" />
-                            <text x="560" y="20">Owner</text><line x1="560" y1="30" x2="560" y2="320" />
+                            <text x="80" y="20">Your server</text>
+                            <line x1="80" y1="30" x2="80" y2="320" />
+                            <text x="240" y="20">Relay</text>
+                            <line x1="240" y1="30" x2="240" y2="320" />
+                            <text x="400" y="20">Plugin</text>
+                            <line x1="400" y1="30" x2="400" y2="320" />
+                            <text x="560" y="20">Owner</text>
+                            <line x1="560" y1="30" x2="560" y2="320" />
                         </g>
-                        <g class="seq__msg" data-at="1"><text x="160" y="58">POST /claim</text><line x1="80" y1="66" x2="240" y2="66" marker-end="url(#seq-arrow)" /></g>
-                        <g class="seq__msg" data-at="2"><text x="320" y="102">claim_consent_request</text><line x1="240" y1="110" x2="400" y2="110" marker-end="url(#seq-arrow)" /></g>
-                        <g class="seq__msg" data-at="3"><text x="480" y="146">prompt in the side panel</text><line x1="400" y1="154" x2="560" y2="154" marker-end="url(#seq-arrow)" /></g>
-                        <g class="seq__msg" data-at="4"><text x="480" y="190">Confirm</text><line x1="560" y1="198" x2="400" y2="198" marker-end="url(#seq-arrow)" /></g>
-                        <g class="seq__msg" data-at="5"><text x="320" y="234">confirm, rank and clan proof</text><line x1="400" y1="242" x2="240" y2="242" marker-end="url(#seq-arrow)" /></g>
-                        <g class="seq__msg" data-at="6"><text x="160" y="278">200 with the grant</text><line x1="240" y1="286" x2="80" y2="286" marker-end="url(#seq-arrow)" /></g>
+                        <g class="seq__msg" data-at="1">
+                            <text x="160" y="58">POST /claim</text>
+                            <line x1="80" y1="66" x2="240" y2="66" marker-end="url(#seq-arrow)" />
+                        </g>
+                        <g class="seq__msg" data-at="2">
+                            <text x="320" y="102">claim_consent_request</text>
+                            <line x1="240" y1="110" x2="400" y2="110" marker-end="url(#seq-arrow)" />
+                        </g>
+                        <g class="seq__msg" data-at="3">
+                            <text x="480" y="146">prompt in the side panel</text>
+                            <line x1="400" y1="154" x2="560" y2="154" marker-end="url(#seq-arrow)" />
+                        </g>
+                        <g class="seq__msg" data-at="4">
+                            <text x="480" y="190">Confirm</text>
+                            <line x1="560" y1="198" x2="400" y2="198" marker-end="url(#seq-arrow)" />
+                        </g>
+                        <g class="seq__msg" data-at="5">
+                            <text x="320" y="234">confirm, rank and clan proof</text>
+                            <line x1="400" y1="242" x2="240" y2="242" marker-end="url(#seq-arrow)" />
+                        </g>
+                        <g class="seq__msg" data-at="6">
+                            <text x="160" y="278">200 with the grant</text>
+                            <line x1="240" y1="286" x2="80" y2="286" marker-end="url(#seq-arrow)" />
+                        </g>
                     </svg>
-                    <figcaption id="seq-claim-caption">The claim: your request waits while the relay asks the clan in game, then returns the grant.</figcaption>
+                    <figcaption id="seq-claim-caption">
+                        The claim: your request waits while the relay asks the clan in game, then returns the grant.
+                    </figcaption>
                 </figure>
                 <table class="facts">
-                    <thead><tr><th>Body field</th><th>Meaning</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Body field</th>
+                            <th>Meaning</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        <tr><td><code>consumerKey</code></td><td>Your public key from step 2.</td></tr>
-                        <tr><td><code>requestingName</code></td><td>Your service's name as the clan sees it in the prompt. At most 64 characters.</td></tr>
-                        <tr><td><code>requestedRsn</code></td><td>The RuneScape name of the Owner or Deputy Owner you expect to confirm. It is shown in the prompt.</td></tr>
+                        <tr>
+                            <td><code>consumerKey</code></td>
+                            <td>Your public key from step 2.</td>
+                        </tr>
+                        <tr>
+                            <td><code>requestingName</code></td>
+                            <td>Your service's name as the clan sees it in the prompt. At most 64 characters.</td>
+                        </tr>
+                        <tr>
+                            <td><code>requestedRsn</code></td>
+                            <td>
+                                The RuneScape name of the Owner or Deputy Owner you expect to confirm. It is shown in
+                                the prompt.
+                            </td>
+                        </tr>
                     </tbody>
                 </table>
-                <p>The prompt reads: <q><span class="fill">My Clan Site</span> wants to claim clan '<span class="fill">iron foundry</span>' as rsn '<span class="fill">Zezima</span>' on clansocket.com</q>, with Confirm and Reject buttons and a countdown. The request stays open for up to <span data-k="relay.limits.consentWaitSeconds" data-f="words">60 seconds</span>. Tell the clan to expect it.</p>
+                <p>
+                    The prompt reads:
+                    <q
+                        ><span class="fill">My Clan Site</span> wants to claim clan '<span class="fill"
+                            >iron foundry</span
+                        >' as rsn '<span class="fill">Zezima</span>' on clansocket.com</q
+                    >, with Confirm and Reject buttons and a countdown. The request stays open for up to
+                    <span data-k="relay.limits.consentWaitSeconds" data-f="words">60 seconds</span>. Tell the clan to
+                    expect it.
+                </p>
                 <div class="code" data-code>
-                    <pre data-lang="shell"><code>curl -sS -X POST https://api.clansocket.com/v1/clans/<span class="fill">iron%20foundry</span>/claim \
+                    <pre
+                        data-lang="shell"
+                    ><code>curl -sS -X POST https://api.clansocket.com/v1/clans/<span class="fill">iron%20foundry</span>/claim \
   -H 'Content-Type: application/json' \
   -d '{"consumerKey":"<span class="fill" data-fill="consumerKey">YOUR_PUBLIC_KEY</span>","requestingName":"<span class="fill">My Clan Site</span>","requestedRsn":"<span class="fill">Zezima</span>"}'</code></pre>
                     <pre data-lang="node"><code>const clan = "<span class="fill">iron foundry</span>";
@@ -175,24 +294,70 @@ err = json.NewDecoder(res.Body).Decode(&amp;answer)</code></pre>
 }</code></pre>
                 </div>
                 <table class="facts">
-                    <thead><tr><th>Status</th><th>What happened</th><th>What to do</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th>What happened</th>
+                            <th>What to do</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        <tr><td><code>200</code></td><td>An Owner or Deputy Owner confirmed.</td><td>Store the grant against the clan.</td></tr>
-                        <tr><td><code>400</code></td><td>The clan id is empty, the body is not JSON, or the key is not a 32-byte base64url key.</td><td>Fix the request.</td></tr>
-                        <tr><td><code>409</code></td><td>No member of the clan is online with the plugin.</td><td>Ask the clan to log in, then try again.</td></tr>
-                        <tr><td><code>429</code></td><td>The clan received too many prompts in a short time.</td><td>Wait a minute and try again.</td></tr>
-                        <tr><td><code>504</code></td><td>Nobody with the Owner or Deputy Owner rank confirmed in time. A rejected prompt also ends here.</td><td>Ask the clan, then try again.</td></tr>
+                        <tr>
+                            <td><code>200</code></td>
+                            <td>An Owner or Deputy Owner confirmed.</td>
+                            <td>Store the grant against the clan.</td>
+                        </tr>
+                        <tr>
+                            <td><code>400</code></td>
+                            <td>
+                                The clan id is empty, the body is not JSON, or the key is not a 32-byte base64url key.
+                            </td>
+                            <td>Fix the request.</td>
+                        </tr>
+                        <tr>
+                            <td><code>409</code></td>
+                            <td>No member of the clan is online with the plugin.</td>
+                            <td>Ask the clan to log in, then try again.</td>
+                        </tr>
+                        <tr>
+                            <td><code>429</code></td>
+                            <td>The clan received too many prompts in a short time.</td>
+                            <td>Wait a minute and try again.</td>
+                        </tr>
+                        <tr>
+                            <td><code>504</code></td>
+                            <td>
+                                Nobody with the Owner or Deputy Owner rank confirmed in time. A rejected prompt also
+                                ends here.
+                            </td>
+                            <td>Ask the clan, then try again.</td>
+                        </tr>
                     </tbody>
                 </table>
-                <p><code>clanProof</code> carries the confirming plugin's <code>clan_roster</code> and <code>clan_titles_snapshot</code> payloads. You can use it to seed your member list.</p>
+                <p>
+                    <code>clanProof</code> carries the confirming plugin's <code>clan_roster</code> and
+                    <code>clan_titles_snapshot</code> payloads. You can use it to seed your member list.
+                </p>
             </article>
 
             <article class="guide__step" data-step="grant" data-title="Keep the grant">
                 <h3>4. Keep the grant</h3>
-                <p>The grant is your authority for one clan. The relay keeps no copy, so store it with the clan in your database. It has two base64url parts joined by a dot: a payload and the relay's signature over the payload.</p>
-                <pre class="code__single" data-lang="text"><code>payload = clan name \n consumer key \n issued at (unix ms) \n expires at (unix ms)
+                <p>
+                    The grant is your authority for one clan. The relay keeps no copy, so store it with the clan in your
+                    database. It has two base64url parts joined by a dot: a payload and the relay's signature over the
+                    payload.
+                </p>
+                <pre
+                    class="code__single"
+                    data-lang="text"
+                ><code>payload = clan name \n consumer key \n issued at (unix ms) \n expires at (unix ms)
 grant   = base64url(payload) . base64url(signature)</code></pre>
-                <p>You can check a grant without asking the relay. The relay's signing key is on the <a href="#relay">Relay</a> tab and in <code>/v1/stats</code> as <code>relay.signingKey</code>. A grant is valid while its expiry is in the future and the clan has not revoked it. Claim again before the expiry to keep the stream.</p>
+                <p>
+                    You can check a grant without asking the relay. The relay's signing key is on the
+                    <a href="#relay">Relay</a> tab and in <code>/v1/stats</code> as <code>relay.signingKey</code>. A
+                    grant is valid while its expiry is in the future and the clan has not revoked it. Claim again before
+                    the expiry to keep the stream.
+                </p>
                 <div class="code" data-code>
                     <pre data-lang="node"><code>import { createPublicKey, verify } from "node:crypto";
 
@@ -214,7 +379,9 @@ relay_key = Ed25519PublicKey.from_public_bytes(unb64url("<span class="fill" data
 payload, signature = grant.split(".")
 relay_key.verify(unb64url(signature), unb64url(payload))  # raises InvalidSignature
 clan, consumer_key, issued_at, expires_at = unb64url(payload).decode().split("\n")</code></pre>
-                    <pre data-lang="go"><code>relayKey, _ := base64.RawURLEncoding.DecodeString("<span class="fill" data-k="relay.signingKey">RELAY_SIGNING_KEY</span>")
+                    <pre
+                        data-lang="go"
+                    ><code>relayKey, _ := base64.RawURLEncoding.DecodeString("<span class="fill" data-k="relay.signingKey">RELAY_SIGNING_KEY</span>")
 payloadPart, signaturePart, _ := strings.Cut(grant, ".")
 payload, _ := base64.RawURLEncoding.DecodeString(payloadPart)
 signature, _ := base64.RawURLEncoding.DecodeString(signaturePart)
@@ -223,9 +390,18 @@ fields := strings.Split(string(payload), "\n") // clan, consumer key, issued at,
                 </div>
                 <div class="tool" data-tool="grant">
                     <h4>Read a grant</h4>
-                    <p>Paste a grant to see its clan, key and dates, and to check its signature against this relay's key. The grant stays in this tab.</p>
+                    <p>
+                        Paste a grant to see its clan, key and dates, and to check its signature against this relay's
+                        key. The grant stays in this tab.
+                    </p>
                     <label class="tool__label" for="grant-input">Grant</label>
-                    <textarea id="grant-input" class="tool__input" rows="3" spellcheck="false" data-grant-input></textarea>
+                    <textarea
+                        id="grant-input"
+                        class="tool__input"
+                        rows="3"
+                        spellcheck="false"
+                        data-grant-input
+                    ></textarea>
                     <button type="button" class="button" data-grant-read>Read the grant</button>
                     <dl class="tool__out" data-grant-out hidden></dl>
                 </div>
@@ -233,43 +409,139 @@ fields := strings.Split(string(payload), "\n") // clan, consumer key, issued at,
 
             <article class="guide__step" data-step="stream" data-title="Open the stream">
                 <h3>5. Open the stream</h3>
-                <p>Open one WebSocket per clan. You have <span data-k="relay.limits.streamAuthTimeoutSeconds" data-f="words">5 seconds</span> to send the grant and prove you hold its key.</p>
+                <p>
+                    Open one WebSocket per clan. You have
+                    <span data-k="relay.limits.streamAuthTimeoutSeconds" data-f="words">5 seconds</span> to send the
+                    grant and prove you hold its key.
+                </p>
                 <figure class="seq" data-seq aria-labelledby="seq-stream-caption">
                     <svg class="seq__plot" viewBox="0 0 640 370" role="img" aria-labelledby="seq-stream-caption">
                         <g class="seq__lanes">
-                            <text x="120" y="20">Your server</text><line x1="120" y1="30" x2="120" y2="360" />
-                            <text x="340" y="20">Relay</text><line x1="340" y1="30" x2="340" y2="360" />
-                            <text x="560" y="20">Plugins</text><line x1="560" y1="30" x2="560" y2="360" />
+                            <text x="120" y="20">Your server</text>
+                            <line x1="120" y1="30" x2="120" y2="360" />
+                            <text x="340" y="20">Relay</text>
+                            <line x1="340" y1="30" x2="340" y2="360" />
+                            <text x="560" y="20">Plugins</text>
+                            <line x1="560" y1="30" x2="560" y2="360" />
                         </g>
-                        <g class="seq__msg" data-at="1"><text x="230" y="58">connect …/stream</text><line x1="120" y1="66" x2="340" y2="66" marker-end="url(#seq-arrow)" /></g>
-                        <g class="seq__msg" data-at="2"><text x="230" y="98">auth, grant</text><line x1="120" y1="106" x2="340" y2="106" marker-end="url(#seq-arrow)" /></g>
-                        <g class="seq__msg" data-at="3"><text x="230" y="138">challenge, nonce</text><line x1="340" y1="146" x2="120" y2="146" marker-end="url(#seq-arrow)" /></g>
-                        <g class="seq__msg" data-at="4"><text x="230" y="178">proof, signed nonce</text><line x1="120" y1="186" x2="340" y2="186" marker-end="url(#seq-arrow)" /></g>
-                        <g class="seq__msg" data-at="5"><text x="230" y="218">auth_ok</text><line x1="340" y1="226" x2="120" y2="226" marker-end="url(#seq-arrow)" /></g>
-                        <g class="seq__msg" data-at="6"><text x="450" y="258">batch of events</text><line x1="560" y1="266" x2="340" y2="266" marker-end="url(#seq-arrow)" /></g>
-                        <g class="seq__msg" data-at="7"><text x="230" y="298">event, one per game event</text><line x1="340" y1="306" x2="120" y2="306" marker-end="url(#seq-arrow)" /></g>
-                        <g class="seq__msg" data-at="8"><text x="230" y="338">ping, then your client's pong</text><line x1="340" y1="346" x2="120" y2="346" marker-end="url(#seq-arrow)" /></g>
+                        <g class="seq__msg" data-at="1">
+                            <text x="230" y="58">connect …/stream</text>
+                            <line x1="120" y1="66" x2="340" y2="66" marker-end="url(#seq-arrow)" />
+                        </g>
+                        <g class="seq__msg" data-at="2">
+                            <text x="230" y="98">auth, grant</text>
+                            <line x1="120" y1="106" x2="340" y2="106" marker-end="url(#seq-arrow)" />
+                        </g>
+                        <g class="seq__msg" data-at="3">
+                            <text x="230" y="138">challenge, nonce</text>
+                            <line x1="340" y1="146" x2="120" y2="146" marker-end="url(#seq-arrow)" />
+                        </g>
+                        <g class="seq__msg" data-at="4">
+                            <text x="230" y="178">proof, signed nonce</text>
+                            <line x1="120" y1="186" x2="340" y2="186" marker-end="url(#seq-arrow)" />
+                        </g>
+                        <g class="seq__msg" data-at="5">
+                            <text x="230" y="218">auth_ok</text>
+                            <line x1="340" y1="226" x2="120" y2="226" marker-end="url(#seq-arrow)" />
+                        </g>
+                        <g class="seq__msg" data-at="6">
+                            <text x="450" y="258">batch of events</text>
+                            <line x1="560" y1="266" x2="340" y2="266" marker-end="url(#seq-arrow)" />
+                        </g>
+                        <g class="seq__msg" data-at="7">
+                            <text x="230" y="298">event, one per game event</text>
+                            <line x1="340" y1="306" x2="120" y2="306" marker-end="url(#seq-arrow)" />
+                        </g>
+                        <g class="seq__msg" data-at="8">
+                            <text x="230" y="338">ping, then your client's pong</text>
+                            <line x1="340" y1="346" x2="120" y2="346" marker-end="url(#seq-arrow)" />
+                        </g>
                     </svg>
-                    <figcaption id="seq-stream-caption">The handshake: send the grant, sign the challenge, then receive events.</figcaption>
+                    <figcaption id="seq-stream-caption">
+                        The handshake: send the grant, sign the challenge, then receive events.
+                    </figcaption>
                 </figure>
                 <table class="facts">
-                    <thead><tr><th>Frame</th><th>Direction</th><th>Fields</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Frame</th>
+                            <th>Direction</th>
+                            <th>Fields</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        <tr><td><code>auth</code></td><td>you to relay</td><td><code>grant</code></td></tr>
-                        <tr><td><code>challenge</code></td><td>relay to you</td><td><code>nonce</code>, a base64url string</td></tr>
-                        <tr><td><code>proof</code></td><td>you to relay</td><td><code>signature</code> over the nonce string's UTF-8 bytes, exactly as received. Do not decode the nonce before signing.</td></tr>
-                        <tr><td><code>auth_ok</code></td><td>relay to you</td><td>none. Events follow.</td></tr>
-                        <tr><td><code>auth_fail</code></td><td>relay to you</td><td><code>reason</code>: <code>auth expected</code>, <code>invalid-grant</code>, <code>proof expected</code> or <code>invalid-proof</code>. The relay then closes with code 1008.</td></tr>
+                        <tr>
+                            <td><code>auth</code></td>
+                            <td>you to relay</td>
+                            <td><code>grant</code></td>
+                        </tr>
+                        <tr>
+                            <td><code>challenge</code></td>
+                            <td>relay to you</td>
+                            <td><code>nonce</code>, a base64url string</td>
+                        </tr>
+                        <tr>
+                            <td><code>proof</code></td>
+                            <td>you to relay</td>
+                            <td>
+                                <code>signature</code> over the nonce string's UTF-8 bytes, exactly as received. Do not
+                                decode the nonce before signing.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>auth_ok</code></td>
+                            <td>relay to you</td>
+                            <td>none. Events follow.</td>
+                        </tr>
+                        <tr>
+                            <td><code>auth_fail</code></td>
+                            <td>relay to you</td>
+                            <td>
+                                <code>reason</code>: <code>auth expected</code>, <code>invalid-grant</code>,
+                                <code>proof expected</code> or <code>invalid-proof</code>. The relay then closes with
+                                code 1008.
+                            </td>
+                        </tr>
                     </tbody>
                 </table>
-                <p>The relay sends a WebSocket ping control frame every <span data-k="relay.limits.streamPingIntervalSeconds" data-f="words">30 seconds</span>. Your WebSocket client answers it with a pong by itself, so your code sends nothing. Most clients answer only while they read the socket, so keep reading. The relay also answers pings that your client sends.</p>
+                <p>
+                    The relay sends a WebSocket ping control frame every
+                    <span data-k="relay.limits.streamPingIntervalSeconds" data-f="words">30 seconds</span>. Your
+                    WebSocket client answers it with a pong by itself, so your code sends nothing. Most clients answer
+                    only while they read the socket, so keep reading. The relay also answers pings that your client
+                    sends.
+                </p>
                 <table class="facts">
-                    <thead><tr><th>Close code</th><th>Reason</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Close code</th>
+                            <th>Reason</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        <tr><td><code>4001</code></td><td>No grant and proof within the auth window.</td></tr>
-                        <tr><td><code>1008</code> <code>auth failed</code></td><td>The grant is invalid, expired, revoked or for another clan, or the proof does not verify.</td></tr>
-                        <tr><td><code>1008</code> <code>grant revoked</code></td><td>The grant was revoked while the stream was open.</td></tr>
-                        <tr><td><code>1011</code> <code>pong timeout</code></td><td>No pong answered a ping within <span data-k="relay.limits.streamPongTimeoutSeconds" data-f="words">10 seconds</span>. Reconnect.</td></tr>
+                        <tr>
+                            <td><code>4001</code></td>
+                            <td>No grant and proof within the auth window.</td>
+                        </tr>
+                        <tr>
+                            <td><code>1008</code> <code>auth failed</code></td>
+                            <td>
+                                The grant is invalid, expired, revoked or for another clan, or the proof does not
+                                verify.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>1008</code> <code>grant revoked</code></td>
+                            <td>The grant was revoked while the stream was open.</td>
+                        </tr>
+                        <tr>
+                            <td><code>1011</code> <code>pong timeout</code></td>
+                            <td>
+                                No pong answered a ping within
+                                <span data-k="relay.limits.streamPongTimeoutSeconds" data-f="words">10 seconds</span>.
+                                Reconnect.
+                            </td>
+                        </tr>
                     </tbody>
                 </table>
                 <div class="code" data-code>
@@ -347,16 +619,33 @@ for {
                 </div>
                 <div class="tool" data-tool="proof">
                     <h4>Check a proof</h4>
-                    <p>Paste a public key, the nonce from a challenge and your signature to see whether the relay would accept the proof. With a test key from step 2, the second button signs a nonce for you.</p>
+                    <p>
+                        Paste a public key, the nonce from a challenge and your signature to see whether the relay would
+                        accept the proof. With a test key from step 2, the second button signs a nonce for you.
+                    </p>
                     <label class="tool__label" for="proof-key">Public key</label>
                     <input id="proof-key" class="tool__input" spellcheck="false" autocomplete="off" data-proof="key" />
                     <label class="tool__label" for="proof-nonce">Nonce</label>
-                    <input id="proof-nonce" class="tool__input" spellcheck="false" autocomplete="off" data-proof="nonce" />
+                    <input
+                        id="proof-nonce"
+                        class="tool__input"
+                        spellcheck="false"
+                        autocomplete="off"
+                        data-proof="nonce"
+                    />
                     <label class="tool__label" for="proof-signature">Signature</label>
-                    <input id="proof-signature" class="tool__input" spellcheck="false" autocomplete="off" data-proof="signature" />
+                    <input
+                        id="proof-signature"
+                        class="tool__input"
+                        spellcheck="false"
+                        autocomplete="off"
+                        data-proof="signature"
+                    />
                     <div class="tool__actions">
                         <button type="button" class="button" data-proof-check>Check the proof</button>
-                        <button type="button" class="button button--quiet" data-proof-sign>Sign with the test key</button>
+                        <button type="button" class="button button--quiet" data-proof-sign>
+                            Sign with the test key
+                        </button>
                     </div>
                     <p class="tool__note" role="status" data-proof-result hidden></p>
                 </div>
@@ -364,7 +653,11 @@ for {
 
             <article class="guide__step" data-step="events" data-title="Handle events">
                 <h3>6. Handle events</h3>
-                <p>Each game event arrives as one frame. <code>event</code> names the type, <code>accountHash</code> identifies the player's account, and <code>data</code> carries the plugin's event object. Every event type and its fields are on the <a href="#api">API</a> tab.</p>
+                <p>
+                    Each game event arrives as one frame. <code>event</code> names the type,
+                    <code>accountHash</code> identifies the player's account, and <code>data</code> carries the plugin's
+                    event object. Every event type and its fields are on the <a href="#api">API</a> tab.
+                </p>
                 <pre class="code__single" data-lang="json"><code>{
   "type": "event",
   "event": "xp_gained",
@@ -372,34 +665,98 @@ for {
   "accountHash": "4519273648123",
   "data": { "type": "xp_gained", "skill": "Attack", "xp": 1234567, "delta": 120 }
 }</code></pre>
-                <p>Send <code>subscribe</code> with a list of event types to receive only those types. The list replaces the one before it. <code>unsubscribe</code> removes types from the list, and an empty list delivers every type again.</p>
-                <pre class="code__single" data-lang="json"><code>{ "type": "subscribe", "events": ["xp_gained", "level_up", "loot", "chat"] }</code></pre>
+                <p>
+                    Send <code>subscribe</code> with a list of event types to receive only those types. The list
+                    replaces the one before it. <code>unsubscribe</code> removes types from the list, and an empty list
+                    delivers every type again.
+                </p>
+                <pre
+                    class="code__single"
+                    data-lang="json"
+                ><code>{ "type": "subscribe", "events": ["xp_gained", "level_up", "loot", "chat"] }</code></pre>
                 <ul class="points">
-                    <li><strong>Delivery is live only.</strong> Events sent while your stream is down are lost. The relay has no replay.</li>
-                    <li><strong>Rebuild from snapshots.</strong> Events with a <code>hash</code> field, such as <code>stats</code>, <code>quests</code>, <code>container</code> and <code>clan_roster</code>, carry a player's full state. The plugin sends them when the player logs in, when the state changes and after the plugin reconnects. Your own reconnect does not bring them back, so keep the last one you received.</li>
-                    <li><strong>Read fast.</strong> The relay holds up to <span data-k="relay.limits.streamBufferEvents" data-f="count">256</span> events for a slow stream and drops the rest. Hand events to a queue rather than processing them on the socket.</li>
-                    <li><strong>Reconnect with backoff.</strong> On a close other than 1008, wait one second and double the wait up to a minute. Run the handshake again with the same grant.</li>
-                    <li><strong>Stop on 1008.</strong> The grant is no longer accepted. Check its expiry and ask the clan to claim again.</li>
+                    <li>
+                        <strong>Delivery is live only.</strong> Events sent while your stream is down are lost. The
+                        relay has no replay.
+                    </li>
+                    <li>
+                        <strong>Rebuild from snapshots.</strong> Events with a <code>hash</code> field, such as
+                        <code>stats</code>, <code>quests</code>, <code>container</code> and <code>clan_roster</code>,
+                        carry a player's full state. The plugin sends them when the player logs in, when the state
+                        changes and after the plugin reconnects. Your own reconnect does not bring them back, so keep
+                        the last one you received.
+                    </li>
+                    <li>
+                        <strong>Read fast.</strong> The relay holds up to
+                        <span data-k="relay.limits.streamBufferEvents" data-f="count">256</span> events for a slow
+                        stream and drops the rest. Hand events to a queue rather than processing them on the socket.
+                    </li>
+                    <li>
+                        <strong>Reconnect with backoff.</strong> On a close other than 1008, wait one second and double
+                        the wait up to a minute. Run the handshake again with the same grant.
+                    </li>
+                    <li>
+                        <strong>Stop on 1008.</strong> The grant is no longer accepted. Check its expiry and ask the
+                        clan to claim again.
+                    </li>
                 </ul>
             </article>
 
             <article class="guide__step" data-step="commands" data-title="Send commands">
                 <h3>7. Send commands</h3>
-                <p>A command reaches the plugins of the clan's online members, or the sockets of one account when you add <code>accountHash</code>. Sign each request with your private key.</p>
+                <p>
+                    A command reaches the plugins of the clan's online members, or the sockets of one account when you
+                    add <code>accountHash</code>. Sign each request with your private key.
+                </p>
                 <table class="facts">
-                    <thead><tr><th>Command</th><th>Payload</th><th>Effect in the plugin</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Command</th>
+                            <th>Payload</th>
+                            <th>Effect in the plugin</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        <tr><td><code>broadcast</code></td><td><code>message</code></td><td>Shows the message in the player's chat.</td></tr>
-                        <tr><td><code>clan_reminder</code></td><td><code>reason</code>, <code>clanName</code></td><td>Shows a reminder about the clan.</td></tr>
-                        <tr><td><code>clan_config_push</code></td><td>Your settings object</td><td>Applies the clan's plugin settings for players who turned Clan mode on.</td></tr>
+                        <tr>
+                            <td><code>broadcast</code></td>
+                            <td><code>message</code></td>
+                            <td>Shows the message in the player's chat.</td>
+                        </tr>
+                        <tr>
+                            <td><code>clan_reminder</code></td>
+                            <td><code>reason</code>, <code>clanName</code></td>
+                            <td>Shows a reminder about the clan.</td>
+                        </tr>
+                        <tr>
+                            <td><code>clan_config_push</code></td>
+                            <td>Your settings object</td>
+                            <td>Applies the clan's plugin settings for players who turned Clan mode on.</td>
+                        </tr>
                     </tbody>
                 </table>
                 <table class="facts">
-                    <thead><tr><th>Header</th><th>Value</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Header</th>
+                            <th>Value</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        <tr><td><code>X-ClanSocket-Grant</code></td><td>The clan's grant.</td></tr>
-                        <tr><td><code>X-ClanSocket-Timestamp</code></td><td>The current time in unix milliseconds. It must be within 30 seconds of the relay's clock.</td></tr>
-                        <tr><td><code>X-ClanSocket-Signature</code></td><td>Your signature over the timestamp, a newline, then the exact body bytes you send.</td></tr>
+                        <tr>
+                            <td><code>X-ClanSocket-Grant</code></td>
+                            <td>The clan's grant.</td>
+                        </tr>
+                        <tr>
+                            <td><code>X-ClanSocket-Timestamp</code></td>
+                            <td>
+                                The current time in unix milliseconds. It must be within 30 seconds of the relay's
+                                clock.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>X-ClanSocket-Signature</code></td>
+                            <td>Your signature over the timestamp, a newline, then the exact body bytes you send.</td>
+                        </tr>
                     </tbody>
                 </table>
                 <pre class="code__single" data-lang="text"><code>signed bytes = timestamp + "\n" + body</code></pre>
@@ -453,7 +810,9 @@ def signed_post(clan: str, path: str, grant: str, payload: dict) -> httpx.Respon
     )
 
 res = signed_post(clan, "commands", grant, {"type": "broadcast", "payload": {"message": "<span class="fill">Clan event starts in 10 minutes.</span>"}})</code></pre>
-                    <pre data-lang="go"><code>func signedPost(clan, path, grant string, privateKey ed25519.PrivateKey, payload any) (*http.Response, error) {
+                    <pre
+                        data-lang="go"
+                    ><code>func signedPost(clan, path, grant string, privateKey ed25519.PrivateKey, payload any) (*http.Response, error) {
     body, err := json.Marshal(payload)
     if err != nil {
         return nil, err
@@ -473,23 +832,59 @@ res = signed_post(clan, "commands", grant, {"type": "broadcast", "payload": {"me
 }</code></pre>
                 </div>
                 <table class="facts">
-                    <thead><tr><th>Status</th><th>What happened</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th>What happened</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        <tr><td><code>200</code></td><td><code>{"data":{"delivered":N}}</code>, the number of plugin sockets the command reached. <code>0</code> means nobody was online.</td></tr>
-                        <tr><td><code>400</code></td><td>The body is not JSON, the type is not a command, or the payload lacks its fields.</td></tr>
-                        <tr><td><code>401</code></td><td>The grant is invalid, expired, revoked or for another clan, the timestamp is outside 30 seconds, or the signature does not verify. Bodies over 64 KiB fail here too.</td></tr>
+                        <tr>
+                            <td><code>200</code></td>
+                            <td>
+                                <code>{"data":{"delivered":N}}</code>, the number of plugin sockets the command reached.
+                                <code>0</code> means nobody was online.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>400</code></td>
+                            <td>The body is not JSON, the type is not a command, or the payload lacks its fields.</td>
+                        </tr>
+                        <tr>
+                            <td><code>401</code></td>
+                            <td>
+                                The grant is invalid, expired, revoked or for another clan, the timestamp is outside 30
+                                seconds, or the signature does not verify. Bodies over 64 KiB fail here too.
+                            </td>
+                        </tr>
                     </tbody>
                 </table>
             </article>
 
             <article class="guide__step" data-step="verify" data-title="Verify a member's name">
                 <h3>8. Verify a member's name</h3>
-                <p>Your users sign in to your service your own way. To link a user to a RuneScape account, ask the relay to verify the name. The player logged in with that name sees a prompt in the plugin, and on their confirmation the relay returns the name and the account hash. This proves the name and gives no access to clan data.</p>
+                <p>
+                    Your users sign in to your service your own way. To link a user to a RuneScape account, ask the
+                    relay to verify the name. The player logged in with that name sees a prompt in the plugin, and on
+                    their confirmation the relay returns the name and the account hash. This proves the name and gives
+                    no access to clan data.
+                </p>
                 <table class="facts">
-                    <thead><tr><th>Route</th><th>Who sees the prompt</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Route</th>
+                            <th>Who sees the prompt</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        <tr><td><code>POST /v1/verify</code></td><td>The player logged in with that name, in any clan or none.</td></tr>
-                        <tr><td><code>POST /v1/clans/{clanId}/verify</code></td><td>The player with that name among the clan's online members.</td></tr>
+                        <tr>
+                            <td><code>POST /v1/verify</code></td>
+                            <td>The player logged in with that name, in any clan or none.</td>
+                        </tr>
+                        <tr>
+                            <td><code>POST /v1/clans/{clanId}/verify</code></td>
+                            <td>The player with that name among the clan's online members.</td>
+                        </tr>
                     </tbody>
                 </table>
                 <div class="code" data-code>
@@ -504,19 +899,32 @@ res = signed_post(clan, "commands", grant, {"type": "broadcast", "payload": {"me
 if (res.status === 200) {
     const { data } = await res.json(); // data.rsn, data.accountHash
 }</code></pre>
-                    <pre data-lang="json"><code>{ "data": { "rsn": "Zezima", "accountHash": "4519273648123" } }</code></pre>
+                    <pre
+                        data-lang="json"
+                    ><code>{ "data": { "rsn": "Zezima", "accountHash": "4519273648123" } }</code></pre>
                 </div>
-                <p>The outcomes match the claim: <code>409</code> when nobody with that name is online, <code>429</code> after too many prompts, and <code>504</code> when the player does not confirm in time. Store <code>accountHash</code> with your user: it stays the same when the player changes their name, and it is the <code>accountHash</code> on every stream event.</p>
+                <p>
+                    The outcomes match the claim: <code>409</code> when nobody with that name is online,
+                    <code>429</code> after too many prompts, and <code>504</code> when the player does not confirm in
+                    time. Store <code>accountHash</code> with your user: it stays the same when the player changes their
+                    name, and it is the <code>accountHash</code> on every stream event.
+                </p>
             </article>
 
             <article class="guide__step" data-step="revoke" data-title="Revoke and your duties">
                 <h3>9. Revoke, and what your service owns</h3>
-                <p>To end access to a clan, send a signed <code>POST /v1/clans/{clanId}/revoke</code> with the body <code>{}</code>, using the same headers as a command. The relay closes your open streams for that clan and refuses the grant until it expires.</p>
+                <p>
+                    To end access to a clan, send a signed <code>POST /v1/clans/{clanId}/revoke</code> with the body
+                    <code>{}</code>, using the same headers as a command. The relay closes your open streams for that
+                    clan and refuses the grant until it expires.
+                </p>
                 <div class="code" data-code>
                     <pre data-lang="node"><code>const res = await signedPost(clan, "revoke", grant, {});
 const { data } = await res.json(); // data.revoked, data.closed: streams closed</code></pre>
                     <pre data-lang="python"><code>res = signed_post(clan, "revoke", grant, {})</code></pre>
-                    <pre data-lang="go"><code>res, err := signedPost(clan, "revoke", grant, privateKey, map[string]any{})</code></pre>
+                    <pre
+                        data-lang="go"
+                    ><code>res, err := signedPost(clan, "revoke", grant, privateKey, map[string]any{})</code></pre>
                 </div>
                 <p>The relay sends you every event of the clan and decides nothing else. Your service owns:</p>
                 <ul class="points">

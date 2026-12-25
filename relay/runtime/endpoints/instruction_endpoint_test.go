@@ -3,15 +3,12 @@ package endpoints
 import (
 	"context"
 	"crypto/ed25519"
-	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"relay/core/constants"
 	"relay/core/policies"
 	"relay/core/types"
 	"relay/runtime/counters"
@@ -43,11 +40,7 @@ func signedCommand(ctx context.Context, t *testing.T, base, clan, grant string, 
 	if err != nil {
 		t.Fatalf("could not build the request: %v", err)
 	}
-	signed := strconv.FormatInt(timestamp, 10) + "\n" + body
-	sig := ed25519.Sign(priv, []byte(signed))
-	req.Header.Set(constants.HeaderGrant, grant)
-	req.Header.Set(constants.HeaderTimestamp, strconv.FormatInt(timestamp, 10))
-	req.Header.Set(constants.HeaderSignature, base64.RawURLEncoding.EncodeToString(sig))
+	fixtures.Sign(req, grant, priv, timestamp, body)
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

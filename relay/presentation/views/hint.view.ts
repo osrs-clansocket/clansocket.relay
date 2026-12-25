@@ -5,7 +5,7 @@ import { STATS_EVENT } from "./relay.view.ts";
 let meanings: Promise<ReadonlyMap<string, string>> | null = null;
 
 const load = async function load(): Promise<ReadonlyMap<string, string>> {
-    meanings ??= getJSON("/assets/protocol.asset.json").then(
+    meanings ??= getJSON("/assets/protocol.generated.json").then(
         (spec) =>
             new Map(
                 listOf(field(spec, "stats")).map((entry) => [

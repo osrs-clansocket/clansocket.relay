@@ -1,7 +1,6 @@
 package listeners
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -16,13 +15,7 @@ import (
 	"relay/runtime/state"
 )
 
-const (
-	unauthedRejectCap  = 50
-	staleRejectCap     = 30
-	loggedOutRejectCap = 30
-	refuseWriteTimeout = time.Second
-	sequenceRestart    = 1
-)
+const sequenceRestart = 1
 
 func (l *SocketListener) consume(conn *websocket.Conn, sess *state.Session, data []byte) {
 	now := time.Now()
@@ -208,80 +201,6 @@ func (l *SocketListener) forwardTelemetry(conn *websocket.Conn, sess *state.Sess
 		}
 		l.forward(sess, clanID, ev, now)
 	}
-}
-
-func (l *SocketListener) answerRefusal(conn *websocket.Conn, sess *state.Session, reason predicates.Reason) {
-	switch reason {
-	case predicates.ReasonUnauthenticated:
-		sess.Rejects.Unauthed++
-		l.answerOrClose(conn, sess, factories.Error(constants.ReasonAuthRequired), sess.Rejects.Unauthed, rejectLimit{unauthedRejectCap, constants.CauseUnauthedFlood, constants.ReasonUnauthedFlood})
-	case predicates.ReasonIdentityStale:
-		sess.Rejects.Stale++
-		l.answerOrClose(conn, sess, factories.Reidentify(), sess.Rejects.Stale, rejectLimit{staleRejectCap, constants.CauseReidentifyIgnored, constants.ReasonReidentifyIdle})
-	case predicates.ReasonLoggedOut:
-		sess.Rejects.LoggedOut++
-		l.answerOrClose(conn, sess, factories.Error(constants.ReasonNotLoggedIn), sess.Rejects.LoggedOut, rejectLimit{loggedOutRejectCap, constants.CauseLoggedOutFlood, constants.ReasonLoggedOutFlood})
-	case predicates.ReasonClanUnverified:
-	}
-}
-
-type rejectLimit struct {
-	count  int
-	cause  constants.Cause
-	reason string
-}
-
-func (l *SocketListener) answerOrClose(conn *websocket.Conn, sess *state.Session, answer types.Frame, count int, limit rejectLimit) {
-	if count >= limit.count {
-		l.refuseNow(conn, sess, limit.cause, limit.reason)
-		return
-	}
-	l.send(sess, answer)
-}
-
-func (l *SocketListener) refuseNow(conn *websocket.Conn, sess *state.Session, cause constants.Cause, reason string) {
-	sess.Closing.Mark(cause)
-	ctx, cancel := context.WithTimeout(context.Background(), refuseWriteTimeout)
-	defer cancel()
-	if data, err := json.Marshal(factories.Error(reason)); err == nil && conn.Write(ctx, websocket.MessageText, data) == nil {
-		l.sockets.Sent(len(data), time.Now())
-	}
-	_ = conn.Close(websocket.StatusPolicyViolation, reason)
-}
-
-func (l *SocketListener) handleClaimResponse(sess *state.Session, data []byte, now time.Time) {
-	if l.claims == nil {
-		return
-	}
-	var in struct {
-		RequestID int64           `json:"requestId"`
-		Action    string          `json:"action"`
-		ClanProof json.RawMessage `json:"clanProof"`
-	}
-	if json.Unmarshal(data, &in) != nil || in.Action != constants.ActionConfirm {
-		return
-	}
-	clanID, _ := sess.Clan()
-	l.claims.Complete(in.RequestID, clanID, types.Confirmer{
-		RSN:       sess.Identity.RSN,
-		ClanRank:  sess.Identity.ClanRank,
-		ClanProof: in.ClanProof,
-	}, now)
-}
-
-func (l *SocketListener) handleVerifyResponse(sess *state.Session, data []byte) {
-	if l.verifies == nil {
-		return
-	}
-	var in struct {
-		RequestID int64  `json:"requestId"`
-		Action    string `json:"action"`
-	}
-	if json.Unmarshal(data, &in) != nil || in.Action != constants.ActionConfirm {
-		return
-	}
-	clanID, _ := sess.Clan()
-	l.verifies.Complete(in.RequestID, clanID, sess.Identity.RSN, sess.Identity.AccountHash)
 }
 
 func (l *SocketListener) handleConfigRequest(sess *state.Session, data []byte, now time.Time) {

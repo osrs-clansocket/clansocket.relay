@@ -3,25 +3,48 @@
     <h2 id="data-h">What happens to your data</h2>
     <figure class="flow flow--privacy" aria-labelledby="privacy-flow-caption">
         <ol class="flow__lanes">
-            <li class="flow__node"><span class="flow__name">Your plugin</span><span class="flow__note">Sends the streams you leave on</span></li>
-            <li class="flow__node"><span class="flow__name">Relay</span><span class="flow__note">Holds each event in memory while it delivers it</span></li>
-            <li class="flow__node flow__node--store"><span class="flow__name">Approved services</span><span class="flow__note">Store and show the data under their own policy</span></li>
+            <li class="flow__node">
+                <span class="flow__name">Your plugin</span
+                ><span class="flow__note">Sends the streams you leave on</span>
+            </li>
+            <li class="flow__node">
+                <span class="flow__name">Relay</span
+                ><span class="flow__note">Holds each event in memory while it delivers it</span>
+            </li>
+            <li class="flow__node flow__node--store">
+                <span class="flow__name">Approved services</span
+                ><span class="flow__note">Store and show the data under their own policy</span>
+            </li>
         </ol>
-        <figcaption id="privacy-flow-caption">Data is stored only at the services your clan's Owner or Deputy Owner approved. A clan with no approved service sends its events nowhere.</figcaption>
+        <figcaption id="privacy-flow-caption">
+            Data is stored only at the services your clan's Owner or Deputy Owner approved. A clan with no approved
+            service sends its events nowhere.
+        </figcaption>
     </figure>
     <div class="grid grid--wide">
         <div class="card">
             <h3>In the relay</h3>
-            <p>The relay checks that a plugin is really in the clan it reports, tags each event with that clan, and writes it to the streams that clan has allowed. The event exists in memory only while it is being delivered.</p>
+            <p>
+                The relay checks that a plugin is really in the clan it reports, tags each event with that clan, and
+                writes it to the streams that clan has allowed. The event exists in memory only while it is being
+                delivered.
+            </p>
             <p>The relay writes no event to disk. It keeps no log of events, no retry queue and no copy for later.</p>
         </div>
         <div class="card">
             <h3>At an approved service</h3>
-            <p>A service receives a clan's events only after an Owner or Deputy Owner of that clan confirms it in game. From then on the service stores and uses the data under its own privacy policy. The approved services are listed on the <a href="#consumers">Consumers</a> tab.</p>
+            <p>
+                A service receives a clan's events only after an Owner or Deputy Owner of that clan confirms it in game.
+                From then on the service stores and uses the data under its own privacy policy. The approved services
+                are listed on the <a href="#consumers">Consumers</a> tab.
+            </p>
         </div>
         <div class="card">
             <h3>On this page</h3>
-            <p>This page shows counts across the whole relay. It never shows a clan name, a player name, an account or the content of an event.</p>
+            <p>
+                This page shows counts across the whole relay. It never shows a clan name, a player name, an account or
+                the content of an event.
+            </p>
         </div>
     </div>
 </section>
@@ -32,42 +55,116 @@
     <div class="grid grid--wide">
         <div class="card">
             <h3>Who runs the relay</h3>
-            <p>The relay at clansocket.com is run by Varietyz (Smoke), an independent developer, who also publishes the plugin at <a href="https://github.com/osrs-clansocket">github.com/osrs-clansocket</a>. Varietyz is the controller of the data the relay processes.</p>
-            <p>Questions about this policy: <a href="https://github.com/osrs-clansocket/clansocket-plugin/issues">open an issue</a>. Security reports: the contact in <a href="/.well-known/security.txt">security.txt</a>.</p>
-            <p>ClanSocket is not affiliated with or endorsed by Jagex. Old School RuneScape is a trademark of Jagex Ltd.</p>
+            <p>
+                The relay at clansocket.com is run by Varietyz (Smoke), an independent developer, who also publishes the
+                plugin at <a href="https://github.com/osrs-clansocket">github.com/osrs-clansocket</a>. Varietyz is the
+                controller of the data the relay processes.
+            </p>
+            <p>
+                Questions about this policy:
+                <a href="https://github.com/osrs-clansocket/clansocket-plugin/issues">open an issue</a>. Security
+                reports: the contact in <a href="/.well-known/security.txt">security.txt</a>.
+            </p>
+            <p>
+                ClanSocket is not affiliated with or endorsed by Jagex. Old School RuneScape is a trademark of Jagex
+                Ltd.
+            </p>
         </div>
         <div class="card">
             <h3>What the relay processes, and why</h3>
-            <p>The relay processes what the plugin sends for one purpose: delivering it live to the services a clan has approved. It does not sell, share or analyse that data.</p>
-            <p>That data is your RuneScape name, your account hash, your clan, your rank, and the events of the streams you leave on. The full list is on the <a href="#plugin">Plugin</a> tab.</p>
-            <p>The legal basis is your consent under Article 6(1)(a) of the GDPR. You give it by installing the plugin and leaving a stream on, and you withdraw it by turning the stream off or disabling the plugin. Messages and names of other clan members in clan chat are processed on the basis of legitimate interest under Article 6(1)(f): delivering a clan's own chat to the services that clan approved.</p>
-            <p>Clan chat carries other people's words. With the Clan chat stream on, the plugin sends each clan chat message with its sender's name. A member who turns Clan chat off stops sending messages from their own client. The same message can still reach a service through another member who has it on.</p>
+            <p>
+                The relay processes what the plugin sends for one purpose: delivering it live to the services a clan has
+                approved. It does not sell, share or analyse that data.
+            </p>
+            <p>
+                That data is your RuneScape name, your account hash, your clan, your rank, and the events of the streams
+                you leave on. The full list is on the <a href="#plugin">Plugin</a> tab.
+            </p>
+            <p>
+                The legal basis is your consent under Article 6(1)(a) of the GDPR. You give it by installing the plugin
+                and leaving a stream on, and you withdraw it by turning the stream off or disabling the plugin. Messages
+                and names of other clan members in clan chat are processed on the basis of legitimate interest under
+                Article 6(1)(f): delivering a clan's own chat to the services that clan approved.
+            </p>
+            <p>
+                Clan chat carries other people's words. With the Clan chat stream on, the plugin sends each clan chat
+                message with its sender's name. A member who turns Clan chat off stops sending messages from their own
+                client. The same message can still reach a service through another member who has it on.
+            </p>
         </div>
     </div>
     <div class="card">
         <h3>What is kept, and for how long</h3>
         <table class="facts">
-            <thead><tr><th>Data</th><th>Where</th><th>Kept</th></tr></thead>
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>Where</th>
+                    <th>Kept</th>
+                </tr>
+            </thead>
             <tbody>
-                <tr><td>Events from the plugin</td><td>Relay memory</td><td>While being delivered, then discarded</td></tr>
-                <tr><td>Your network address</td><td>Relay memory</td><td>For rate limits: while you are connected, and dropped after 10 minutes without a request</td></tr>
-                <tr><td>Web server access log: a shortened network address with its last part removed, the path, the status and the time</td><td>The server's disk</td><td>52 days</td></tr>
-                <tr><td>Counts, rates and timings across all users</td><td>Relay memory</td><td>Until the relay restarts</td></tr>
-                <tr><td>Relay health samples: counts across all users, no personal data</td><td>The watchdog's disk</td><td>90 days</td></tr>
-                <tr><td>Grants: a service's key and its clan</td><td>At the service only</td><td>Until the grant expires, <span data-k="relay.grantLifetimeSeconds" data-f="words">180 days</span> after approval</td></tr>
+                <tr>
+                    <td>Events from the plugin</td>
+                    <td>Relay memory</td>
+                    <td>While being delivered, then discarded</td>
+                </tr>
+                <tr>
+                    <td>Your network address</td>
+                    <td>Relay memory</td>
+                    <td>For rate limits: while you are connected, and dropped after 10 minutes without a request</td>
+                </tr>
+                <tr>
+                    <td>
+                        Web server access log: a shortened network address with its last part removed, the path, the
+                        status and the time
+                    </td>
+                    <td>The server's disk</td>
+                    <td>52 days</td>
+                </tr>
+                <tr>
+                    <td>Counts, rates and timings across all users</td>
+                    <td>Relay memory</td>
+                    <td>Until the relay restarts</td>
+                </tr>
+                <tr>
+                    <td>Relay health samples: counts across all users, no personal data</td>
+                    <td>The watchdog's disk</td>
+                    <td>90 days</td>
+                </tr>
+                <tr>
+                    <td>Grants: a service's key and its clan</td>
+                    <td>At the service only</td>
+                    <td>
+                        Until the grant expires,
+                        <span data-k="relay.grantLifetimeSeconds" data-f="words">180 days</span> after approval
+                    </td>
+                </tr>
             </tbody>
         </table>
     </div>
     <div class="grid grid--wide">
         <div class="card">
             <h3>Your rights and choices</h3>
-            <p>The relay holds no stored copy of your data, so it has nothing to show you, export or delete. A service you were streamed to holds its own copy. Ask that service to see, export or delete it.</p>
-            <p>To stop sending, turn off the streams you do not want in the plugin's side panel, or disable the plugin. A stream you turn off stops at once.</p>
-            <p>A service keeps its access to your clan until its grant expires or it revokes the grant. Ask your clan's Owner or Deputy Owner which services they approved.</p>
+            <p>
+                The relay holds no stored copy of your data, so it has nothing to show you, export or delete. A service
+                you were streamed to holds its own copy. Ask that service to see, export or delete it.
+            </p>
+            <p>
+                To stop sending, turn off the streams you do not want in the plugin's side panel, or disable the plugin.
+                A stream you turn off stops at once.
+            </p>
+            <p>
+                A service keeps its access to your clan until its grant expires or it revokes the grant. Ask your clan's
+                Owner or Deputy Owner which services they approved.
+            </p>
         </div>
         <div class="card">
             <h3>What the relay never does</h3>
-            <p>It never stores an event, never builds a profile, and never sends data to a service the clan did not approve.</p>
+            <p>
+                It never stores an event, never builds a profile, and never sends data to a service the clan did not
+                approve.
+            </p>
             <p>It never sets a cookie. This page loads nothing from other sites.</p>
         </div>
     </div>

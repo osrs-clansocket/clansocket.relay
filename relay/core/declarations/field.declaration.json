@@ -4,7 +4,7 @@
         "Item": "{ id: item id, qty: quantity, name: item name, price: value of one item in coins, slot: container slot, bankTab: bank tab number or null }",
         "ItemChange": "{ id: item id, qty: change in quantity, positive when gained and negative when lost, name: item name, price: value of one item in coins }",
         "Where": "{ world, x, y, plane, regionId, regionName, area }, each null when unknown",
-        "ItemCause": "{ action: the menu action type, option: the menu option, target: the menu target, id: the target id }",
+        "ItemCause": "{ action: the menu action type, option: the menu option, target: the menu target, empty for another player, id: the target id }",
         "SkillEntry": "{ name: skill name, level: real level, boosted: current boosted level, xp: total experience }",
         "QuestEntry": "{ id: quest id, name: quest name, state: NOT_STARTED, IN_PROGRESS or FINISHED }",
         "PrayerActive": "{ id: prayer id, name: prayer name }",

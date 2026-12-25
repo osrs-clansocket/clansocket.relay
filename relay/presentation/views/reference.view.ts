@@ -63,7 +63,7 @@ export const mountReference = async function mountReference(root: HTMLElement): 
         return;
     }
     try {
-        host.replaceChildren(...(await panel("protocol")));
+        host.replaceChildren(...(await panel("protocol.generated.html")));
     } catch {
         host.replaceChildren(cell("p", "The API reference is unavailable right now.", "notice"));
         return;

@@ -11,9 +11,9 @@ import (
 )
 
 const (
-	contractPath = "core/declarations/protocol.declaration.md"
-	htmlPath     = "presentation/assets/protocol.asset.html"
-	jsonPath     = "presentation/assets/protocol.asset.json"
+	contractPath = "core/declarations/protocol.generated.md"
+	htmlPath     = "presentation/assets/protocol.generated.html"
+	jsonPath     = "presentation/assets/protocol.generated.json"
 )
 
 func fail(err error) {

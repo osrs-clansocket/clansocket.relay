@@ -47,7 +47,7 @@ func TestPageRoutesAnswerUnderASelfOnlyPolicy(t *testing.T) {
 			t.Errorf("the page sent %s %q, want %q", name, got, want)
 		}
 	}
-	for _, path := range []string{"/assets/badge.asset.png", "/assets/icon.asset.ico", "/assets/theme.asset.css", "/assets/insight.asset.css", "/assets/js/presentation/entrypoints/insight.entrypoint.js", "/assets/overview.asset.html", "/assets/protocol.asset.html", "/assets/contract.generated.json", "/.well-known/security.txt"} {
+	for _, path := range []string{"/assets/badge.asset.png", "/assets/icon.asset.ico", "/assets/theme.asset.css", "/assets/insight.asset.css", "/assets/js/presentation/entrypoints/insight.entrypoint.js", "/assets/overview.asset.html", "/assets/protocol.generated.html", "/assets/contract.generated.json", "/.well-known/security.txt"} {
 		if resp := getPage(t, srv.URL+path); resp.StatusCode != http.StatusOK {
 			t.Errorf("%s answered %d, want 200", path, resp.StatusCode)
 		}

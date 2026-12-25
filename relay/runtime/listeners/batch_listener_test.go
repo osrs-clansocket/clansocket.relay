@@ -1,11 +1,13 @@
 package listeners
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"testing"
 	"time"
 
+	"relay/core/constants"
 	"relay/core/rules"
 	"relay/core/types"
 	"relay/runtime/caches"
@@ -66,6 +68,77 @@ func TestBatchCountsAcceptedEventsByDeclaredType(t *testing.T) {
 	case <-pulse.Changes():
 	default:
 		t.Fatal("counting the batch did not mark the pulse")
+	}
+}
+
+func TestEveryPluginEventReachesTheClanStream(t *testing.T) {
+	wire := readPluginWire(t)
+	h := newHarness(t, testConfig())
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn := h.dial(ctx, t)
+	authenticate(ctx, t, conn)
+
+	events := make([]map[string]any, 0, len(wire.Events))
+	for i, ev := range wire.Events {
+		if ev.Type == constants.TypeIdentity {
+			events = append(events, identityEvent("h-1", "Bane", "Varietyz", "Owner"))
+			continue
+		}
+		body := map[string]any{"type": ev.Type}
+		for _, name := range ev.Fields {
+			body[name] = fmt.Sprintf("value-%d-%s", i, name)
+		}
+		if ev.Type == constants.TypeLoginState {
+			body["state"] = constants.StateLoggedIn
+		}
+		events = append(events, body)
+	}
+	send(ctx, t, conn, batch(2, events...))
+
+	waitFor(t, func() bool {
+		seen := h.sink.types()
+		for _, ev := range wire.Events {
+			if seen[ev.Type] == 0 {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+func TestReplayedBatchIsDroppedAndARestartIsAccepted(t *testing.T) {
+	h := newHarness(t, testConfig())
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn := h.dial(ctx, t)
+	authenticate(ctx, t, conn)
+
+	xp := map[string]any{"type": "xp_gained", "skill": "Attack", "xp": 10, "delta": 10}
+	send(ctx, t, conn, batch(5, xp))
+	send(ctx, t, conn, batch(5, xp))
+	send(ctx, t, conn, batch(1, xp))
+	waitFor(t, func() bool { return h.sink.types()["xp_gained"] == 2 })
+	time.Sleep(50 * time.Millisecond)
+	if got := h.sink.types()["xp_gained"]; got != 2 {
+		t.Fatalf("the replayed batch was forwarded: %d xp events, want 2", got)
+	}
+}
+
+func TestRepeatedSnapshotIsDropped(t *testing.T) {
+	h := newHarness(t, testConfig())
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn := h.dial(ctx, t)
+	authenticate(ctx, t, conn)
+
+	stats := map[string]any{"type": "stats", "hash": "s-1", "skills": []int{}}
+	send(ctx, t, conn, batch(2, stats))
+	send(ctx, t, conn, batch(3, stats))
+	send(ctx, t, conn, batch(4, map[string]any{"type": "xp_gained", "skill": "Attack"}))
+	waitFor(t, func() bool { return h.sink.types()["xp_gained"] == 1 })
+	if got := h.sink.types()["stats"]; got != 1 {
+		t.Fatalf("a repeated snapshot was forwarded %d times, want once", got)
 	}
 }
 

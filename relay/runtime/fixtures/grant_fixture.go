@@ -2,9 +2,13 @@ package fixtures
 
 import (
 	"crypto/ed25519"
+	"encoding/base64"
+	"net/http"
+	"strconv"
 	"testing"
 	"time"
 
+	"relay/core/constants"
 	"relay/core/policies"
 )
 
@@ -34,4 +38,11 @@ func Grant(authority *policies.GrantAuthority, consumerKey ed25519.PublicKey, cl
 		IssuedAt:    now.UnixMilli(),
 		ExpiresAt:   now.Add(time.Hour).UnixMilli(),
 	})
+}
+
+func Sign(req *http.Request, grant string, priv ed25519.PrivateKey, timestamp int64, body string) {
+	stamp := strconv.FormatInt(timestamp, 10)
+	req.Header.Set(constants.HeaderGrant, grant)
+	req.Header.Set(constants.HeaderTimestamp, stamp)
+	req.Header.Set(constants.HeaderSignature, base64.RawURLEncoding.EncodeToString(ed25519.Sign(priv, []byte(stamp+"\n"+body))))
 }

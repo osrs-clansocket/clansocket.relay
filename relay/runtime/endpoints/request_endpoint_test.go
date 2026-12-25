@@ -3,11 +3,9 @@ package endpoints
 import (
 	"context"
 	"crypto/ed25519"
-	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -66,10 +64,7 @@ func (f *dataFixture) post(ctx context.Context, body string) dataResult {
 	if err != nil {
 		f.t.Fatalf("could not build the request: %v", err)
 	}
-	ts := strconv.FormatInt(time.Now().UnixMilli(), 10)
-	req.Header.Set(constants.HeaderGrant, f.grant)
-	req.Header.Set(constants.HeaderTimestamp, ts)
-	req.Header.Set(constants.HeaderSignature, base64.RawURLEncoding.EncodeToString(ed25519.Sign(f.priv, []byte(ts+"\n"+body))))
+	fixtures.Sign(req, f.grant, f.priv, time.Now().UnixMilli(), body)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return dataResult{}

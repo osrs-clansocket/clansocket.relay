@@ -16,7 +16,10 @@ import (
 	"relay/core/extractors"
 )
 
-const fetchTimeout = 60 * time.Second
+const (
+	fetchTimeout = 60 * time.Second
+	sourceCap    = 256 << 20
+)
 
 func LoadSource(source string) (map[string]string, error) {
 	kind, rest, ok := strings.Cut(source, ":")
@@ -51,6 +54,7 @@ func loadGitHub(spec string) (map[string]string, error) {
 		return nil, err
 	}
 	files := make(map[string]string)
+	var held int64
 	archive := tar.NewReader(gz)
 	for {
 		header, err := archive.Next()
@@ -63,6 +67,10 @@ func loadGitHub(spec string) (map[string]string, error) {
 		_, inside, _ := strings.Cut(header.Name, "/")
 		if header.Typeflag != tar.TypeReg || !extractors.IsJavaSource(inside) {
 			continue
+		}
+		held += header.Size
+		if held > sourceCap {
+			return nil, fmt.Errorf("the Java sources of %s@%s pass %d bytes", repo, ref, sourceCap)
 		}
 		body, err := io.ReadAll(archive)
 		if err != nil {

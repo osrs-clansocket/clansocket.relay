@@ -32,7 +32,7 @@ func TestGeneratedContractIsNotStale(t *testing.T) {
 }
 
 func TestGeneratedReferenceIsNotStale(t *testing.T) {
-	committed, err := assets.Files.ReadFile("protocol.asset.html")
+	committed, err := assets.Files.ReadFile("protocol.generated.html")
 	if err != nil {
 		t.Fatalf("the generated API reference is missing (%v); %s", err, regenerate)
 	}

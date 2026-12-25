@@ -11,7 +11,7 @@ const show = async function show(): Promise<void> {
     }
     markCurrent(tabs(), (tab) => tab instanceof HTMLElement && tab.dataset["tab"] === name, "page");
     try {
-        host.replaceChildren(...(await panel(panelOf(name))));
+        host.replaceChildren(...(await panel(`${panelOf(name)}.asset.html`)));
     } catch {
         const note = document.createElement("p");
         note.className = "notice";

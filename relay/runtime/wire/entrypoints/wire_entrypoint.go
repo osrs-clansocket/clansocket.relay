@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	wirePath      = "core/declarations/wire.declaration.json"
+	wirePath      = "core/declarations/wire.generated.json"
 	defaultSource = "dir:../plugin"
 )
 

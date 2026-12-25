@@ -5,9 +5,9 @@ import "embed"
 const (
 	PageFile       = "insight.asset.html"
 	DisclosureFile = "disclosure.asset.txt"
-	ProtocolFile   = "protocol.asset.json"
+	ProtocolFile   = "protocol.generated.json"
 	ScriptsDir     = "dist"
 )
 
-//go:embed *.asset.* dist
+//go:embed *.asset.* *.generated.* dist
 var Files embed.FS

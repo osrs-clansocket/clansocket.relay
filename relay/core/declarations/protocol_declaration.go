@@ -7,10 +7,10 @@ import (
 	"encoding/json"
 )
 
-//go:embed protocol.declaration.md
+//go:embed protocol.generated.md
 var wireContract []byte
 
-//go:embed wire.declaration.json
+//go:embed wire.generated.json
 var pluginWire []byte
 
 //go:embed field.declaration.json
