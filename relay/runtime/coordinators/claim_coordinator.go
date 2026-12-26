@@ -42,7 +42,8 @@ func (n *Notary) Cancel(id int64) {
 
 func (n *Notary) Complete(id int64, respondingClan string, confirmer types.Confirmer, now time.Time) bool {
 	c, ok := n.pending.Take(id)
-	if !ok || c.clanName != respondingClan || !policies.RankEligible(confirmer.ClanRank) {
+	responder := policies.Authority{SocketClanID: respondingClan, ClanRank: confirmer.ClanRank}
+	if !ok || !responder.MayAuthorize(c.clanName) {
 		return false
 	}
 

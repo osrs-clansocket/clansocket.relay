@@ -67,19 +67,6 @@ func (s *Sessions) Census() SessionCensus {
 	return census
 }
 
-func (s *Sessions) ForClan(clanID string) []*state.Session {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	var out []*state.Session
-	for _, sess := range s.byID {
-		if id, _ := sess.Clan(); id == clanID {
-			out = append(out, sess)
-		}
-	}
-	return out
-}
-
 func (s *Sessions) Deliver(clanID string, f types.Frame) int {
 	return s.deliverWhere(f, func(sess *state.Session) bool {
 		id, _ := sess.Clan()

@@ -76,6 +76,15 @@ func TestNotaryRefusesAClanMismatch(t *testing.T) {
 	}
 }
 
+func TestNotaryRefusesAClaimOfNoClan(t *testing.T) {
+	notary, _ := testNotary(t)
+	id, _ := notary.Open("", consumerKey(t))
+
+	if notary.Complete(id, "", confirmedBy("Owner"), time.Now()) {
+		t.Fatal("an owner outside every clan minted a grant")
+	}
+}
+
 func TestNotaryRefusesAnUnknownRequest(t *testing.T) {
 	notary, _ := testNotary(t)
 	if notary.Complete(999, "varietyz", confirmedBy("Owner"), time.Now()) {
