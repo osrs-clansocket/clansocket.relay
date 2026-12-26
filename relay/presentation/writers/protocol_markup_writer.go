@@ -119,11 +119,12 @@ func prettyJSON(raw json.RawMessage) string {
 func eventsHTML(b *strings.Builder, wire types.Wire, docs types.EventDocs) {
 	section(b, "api-events", fmt.Sprintf("Plugin events, protocol %d", wire.ProtocolVersion))
 	b.WriteString("<p>Each event reaches your stream as the <code>data</code> of an <code>event</code> frame. Open an event to see its fields and an example.</p>\n")
-	for _, event := range generators.EventTypes(wire) {
+	for _, message := range generators.SortedEvents(wire) {
+		event := message.Type
 		doc := docs.Events[event]
 		fmt.Fprintf(b, "<details class=\"ref\" id=\"event-%s\" data-search><summary><code>%s</code> <span class=\"ref__note\">%s</span></summary>\n", event, event, html.EscapeString(doc.Summary))
 		rows := [][]string{}
-		for _, name := range generators.WireFields(wire, event) {
+		for _, name := range message.Fields {
 			f, _ := docs.Field(event, name)
 			rows = append(rows, []string{name, f.Type, f.Meaning})
 		}

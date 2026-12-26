@@ -13,7 +13,7 @@
       "path": "/data",
       "auth": "game identity (accountHash, clanName, clanRank)",
       "request": "hello, batch, claim_consent_response, rsn_verify_response, clan_config_request, data_request_response, data_request_items",
-      "response": "welcome, identity_ok, ack {seq} for each accepted batch, reidentify, error, and relay-to-plugin commands; a batch carries {seq, run, origin}, and one at or below its account's highest origin of the run is acknowledged and dropped"
+      "response": "welcome, identity_ok, ack {seq} for each accepted batch, refused {seq, reason, resend: pause|identity|never} for a batch the relay took no event of, reidentify, error, and relay-to-plugin commands; a batch carries {seq, run, origin}, and one at or below its account's highest origin of the run is acknowledged and dropped"
     },
     {
       "method": "WS",
@@ -1754,7 +1754,7 @@
     },
     {
       "type": "status_effect",
-      "summary": "Poison or venom started or ended. Sent with the Status effects switch.",
+      "summary": "Poison, venom, disease or cold started or ended. Sent with the Status effects switch.",
       "fields": {
         "active": {
           "type": "boolean",
@@ -1762,7 +1762,7 @@
         },
         "effect": {
           "type": "string",
-          "meaning": "POISON or VENOM."
+          "meaning": "POISON, VENOM, DISEASE or COLD."
         },
         "where": {
           "type": "Where",

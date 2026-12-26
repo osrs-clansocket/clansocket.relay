@@ -21,6 +21,13 @@ const (
 	TypeClaimReq        = "claim_consent_request"
 	TypeClaimCancel     = "claim_consent_cancelled"
 	TypeAck             = "ack"
+	TypeRefused         = "refused"
+)
+
+const (
+	ResendPause    = "pause"
+	ResendIdentity = "identity"
+	ResendNever    = "never"
 )
 
 const (
@@ -82,6 +89,7 @@ const (
 	FieldRevoked         = "revoked"
 	FieldClosed          = "closed"
 	FieldSeq             = "seq"
+	FieldResend          = "resend"
 )
 
 const (
@@ -93,6 +101,7 @@ const (
 
 const (
 	ReasonRateLimit       = "rate limit"
+	ReasonBatchTooLarge   = "batch too large"
 	ReasonInvalidJSON     = "invalid json"
 	ReasonUnknownType     = "unknown message type"
 	ReasonAuthRequired    = "auth required"

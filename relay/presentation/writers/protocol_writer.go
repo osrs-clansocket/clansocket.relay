@@ -29,7 +29,7 @@ func ProtocolMarkdown(wire types.Wire, docs types.EventDocs) string {
 	b.WriteString("| method | path | auth | request | response |\n")
 	b.WriteString("| --- | --- | --- | --- | --- |\n")
 	for _, e := range generators.Endpoints() {
-		fmt.Fprintf(&b, "| %s | `%s` | %s | %s | %s |\n", e.Method, e.Path, e.Auth, e.Request, e.Response)
+		fmt.Fprintf(&b, "| %s | `%s` | %s | %s | %s |\n", e.Method, cell(e.Path), cell(e.Auth), cell(e.Request), cell(e.Response))
 	}
 	b.WriteString("\n")
 
@@ -97,6 +97,10 @@ func ProtocolJSON(wire types.Wire, docs types.EventDocs) string {
 	return string(out) + "\n"
 }
 
+func cell(text string) string {
+	return strings.ReplaceAll(text, "|", `\|`)
+}
+
 func fieldList(fields []string) string {
 	if len(fields) == 0 {
 		return "none"
@@ -134,11 +138,11 @@ func referenceMarkdown(b *strings.Builder, wire types.Wire, docs types.EventDocs
 		fmt.Fprintf(b, "| `%s` | %s | %s |\n", f.Frame, f.Direction, f.Fields)
 	}
 	b.WriteString("\n## event fields\n\n")
-	for _, event := range generators.EventTypes(wire) {
-		doc := docs.Events[event]
-		fmt.Fprintf(b, "### %s\n\n%s\n\n| field | type | meaning |\n| --- | --- | --- |\n", event, doc.Summary)
-		for _, name := range generators.WireFields(wire, event) {
-			f, _ := docs.Field(event, name)
+	for _, event := range generators.SortedEvents(wire) {
+		doc := docs.Events[event.Type]
+		fmt.Fprintf(b, "### %s\n\n%s\n\n| field | type | meaning |\n| --- | --- | --- |\n", event.Type, doc.Summary)
+		for _, name := range event.Fields {
+			f, _ := docs.Field(event.Type, name)
 			fmt.Fprintf(b, "| `%s` | `%s` | %s |\n", name, f.Type, f.Meaning)
 		}
 		b.WriteString("\n")

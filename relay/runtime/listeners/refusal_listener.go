@@ -27,6 +27,39 @@ type rejectLimit struct {
 	reason string
 }
 
+type refusal struct {
+	reason string
+	resend string
+}
+
+func refusalOf(reason predicates.Reason) *refusal {
+	switch reason {
+	case predicates.ReasonUnauthenticated, predicates.ReasonIdentityStale:
+		return &refusal{string(reason), constants.ResendIdentity}
+	default:
+		return &refusal{string(reason), constants.ResendNever}
+	}
+}
+
+func (l *SocketListener) refuse(sess *state.Session, seq int64, given refusal) {
+	if seq > 0 {
+		l.send(sess, factories.Refused(seq, given.reason, given.resend))
+	}
+}
+
+func (l *SocketListener) refuseThrottled(sess *state.Session, data []byte) {
+	l.counters.Throttled()
+	var head struct {
+		Type string `json:"type"`
+		Seq  int64  `json:"seq"`
+	}
+	if sess.Authenticated() && json.Unmarshal(data, &head) == nil && head.Type == constants.TypeBatch && head.Seq > 0 {
+		l.refuse(sess, head.Seq, refusal{constants.ReasonRateLimit, constants.ResendPause})
+		return
+	}
+	l.send(sess, factories.Error(constants.ReasonRateLimit))
+}
+
 func (l *SocketListener) answerRefusal(conn *websocket.Conn, sess *state.Session, reason predicates.Reason) {
 	switch reason {
 	case predicates.ReasonUnauthenticated:

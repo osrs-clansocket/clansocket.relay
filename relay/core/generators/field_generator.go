@@ -3,7 +3,7 @@ package generators
 import (
 	"encoding/json"
 	"reflect"
-	"sort"
+	"slices"
 	"strings"
 
 	"relay/core/types"
@@ -11,22 +11,10 @@ import (
 
 var rawJSON = reflect.TypeOf(json.RawMessage(nil))
 
-func EventTypes(wire types.Wire) []string {
-	out := make([]string, 0, len(wire.Events))
-	for _, m := range wire.Events {
-		out = append(out, m.Type)
-	}
-	sort.Strings(out)
-	return out
-}
-
-func WireFields(wire types.Wire, event string) []string {
-	for _, m := range wire.Events {
-		if m.Type == event {
-			return m.Fields
-		}
-	}
-	return nil
+func SortedEvents(wire types.Wire) []types.WireMessage {
+	return slices.SortedStableFunc(slices.Values(wire.Events), func(a, b types.WireMessage) int {
+		return strings.Compare(a.Type, b.Type)
+	})
 }
 
 func jsonName(f reflect.StructField) (string, bool) {

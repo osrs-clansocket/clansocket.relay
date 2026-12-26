@@ -86,7 +86,7 @@
             "group": "State",
             "name": "Status effects",
             "key": "streamStatusEffects",
-            "sends": "When poison or venom starts and ends.",
+            "sends": "When poison, venom, disease or cold starts and ends.",
             "events": ["status_effect"]
         },
         {

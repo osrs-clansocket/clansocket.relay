@@ -1,7 +1,10 @@
 package generators
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
+	"io"
 	"maps"
 	"reflect"
 	"slices"
@@ -22,6 +25,8 @@ const (
 	sampleText       = "text"
 	wrappedFieldNote = "the consumer's `payload` object, carried as the frame's `payload`"
 )
+
+var errTrailingText = errors.New("the field declaration holds text after its object")
 
 var EndpointExamples = map[string]types.Example{
 	"POST /v1/clans/{clanId}/claim": {Lang: "shell", Text: `curl -sS -X POST https://api.clansocket.com/v1/clans/iron%20foundry/claim \
@@ -62,7 +67,15 @@ func ParseWire(data []byte) (types.Wire, error) {
 
 func ParseFields(data []byte) (types.EventDocs, error) {
 	var docs types.EventDocs
-	return docs, json.Unmarshal(data, &docs)
+	strict := json.NewDecoder(bytes.NewReader(data))
+	strict.DisallowUnknownFields()
+	if err := strict.Decode(&docs); err != nil {
+		return docs, err
+	}
+	if _, err := strict.Token(); !errors.Is(err, io.EOF) {
+		return docs, errTrailingText
+	}
+	return docs, nil
 }
 
 func StructDocs() []types.StructDoc {
@@ -77,7 +90,7 @@ func StructDocs() []types.StructDoc {
 
 func Endpoints() []types.Endpoint {
 	return []types.Endpoint{
-		{Method: "WS", Path: "/data", Auth: "game identity (accountHash, clanName, clanRank)", Request: "hello, batch, claim_consent_response, rsn_verify_response, clan_config_request, data_request_response, data_request_items", Response: "welcome, identity_ok, ack {seq} for each accepted batch, reidentify, error, and relay-to-plugin commands; a batch carries {seq, run, origin}, and one at or below its account's highest origin of the run is acknowledged and dropped"},
+		{Method: "WS", Path: "/data", Auth: "game identity (accountHash, clanName, clanRank)", Request: "hello, batch, claim_consent_response, rsn_verify_response, clan_config_request, data_request_response, data_request_items", Response: "welcome, identity_ok, ack {seq} for each accepted batch, refused {seq, reason, resend: pause|identity|never} for a batch the relay took no event of, reidentify, error, and relay-to-plugin commands; a batch carries {seq, run, origin}, and one at or below its account's highest origin of the run is acknowledged and dropped"},
 		{Method: "WS", Path: "GET /v1/clans/{clanId}/stream", Auth: "grant + possession proof, refused once revoked", Request: "auth, proof, subscribe, unsubscribe; pong control frames", Response: "challenge, auth_ok, auth_fail, event {event, id, accountHash, data}; ping control frames; closed on revoke"},
 		{Method: "POST", Path: "POST /v1/clans/{clanId}/commands", Auth: "grant + request signature", Request: "{type, payload, accountHash?}; accountHash addresses one member's sockets", Response: "{data:{delivered}}"},
 		{Method: "POST", Path: "POST /v1/clans/{clanId}/revoke", Auth: "grant + request signature", Request: "{}", Response: "{data:{revoked, closed}}; the grant is refused until its expiry, held in memory"},
@@ -113,6 +126,7 @@ func PluginFrames() []types.Frame {
 		factories.Welcome(sampleText),
 		factories.IdentityOK(),
 		factories.Ack(sampleRequestID),
+		factories.Refused(sampleRequestID, sampleText, sampleText),
 		factories.Reidentify(),
 		factories.Error(sampleText),
 		factories.Broadcast(sampleText),
@@ -223,14 +237,14 @@ func Spec(wire types.Wire, docs types.EventDocs) types.ProtocolSpec {
 	s.Statuses = StatusRows()
 	s.StreamFrames = StreamFrames()
 	s.Commands = CommandSpecs()
-	for _, event := range EventTypes(wire) {
+	for _, event := range SortedEvents(wire) {
 		fields := map[string]types.FieldDoc{}
-		for _, name := range WireFields(wire, event) {
-			f, _ := docs.Field(event, name)
+		for _, name := range event.Fields {
+			f, _ := docs.Field(event.Type, name)
 			fields[name] = f
 		}
-		doc := docs.Events[event]
-		s.Events = append(s.Events, types.SpecEvent{Type: event, Summary: doc.Summary, Fields: fields, Example: doc.Example})
+		doc := docs.Events[event.Type]
+		s.Events = append(s.Events, types.SpecEvent{Type: event.Type,Summary: doc.Summary, Fields: fields, Example: doc.Example})
 	}
 	s.Stats = StatsFields(reflect.TypeOf(types.Stats{}), "")
 	return s

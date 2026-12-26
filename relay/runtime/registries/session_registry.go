@@ -122,6 +122,18 @@ func (s *Sessions) HoldsAccount(accountHash string) bool {
 	return false
 }
 
+func (s *Sessions) Yielded(accountHash, run string) (*state.Session, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	for _, sess := range s.byID {
+		if sess.Yield(accountHash, run) {
+			return sess, true
+		}
+	}
+	return nil, false
+}
+
 func (s *Sessions) DeliverToRSN(rsn string, f types.Frame) int {
 	folded := rules.FoldRSN(rsn)
 	return s.deliverWhere(f, func(sess *state.Session) bool {

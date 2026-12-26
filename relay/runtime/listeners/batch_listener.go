@@ -20,8 +20,7 @@ const sequenceRestart = 1
 func (l *SocketListener) consume(conn *websocket.Conn, sess *state.Session, data []byte) {
 	now := time.Now()
 	if !sess.Bucket.Allow(now) {
-		l.counters.Throttled()
-		l.send(sess, factories.Error(constants.ReasonRateLimit))
+		l.refuseThrottled(sess, data)
 		return
 	}
 
@@ -80,26 +79,38 @@ func (l *SocketListener) handleBatch(conn *websocket.Conn, sess *state.Session, 
 		l.acknowledge(sess, env.Seq)
 		return
 	}
-	if l.handled(conn, sess, env.Events, now) {
-		l.acknowledge(sess, env.Seq)
+	refused := l.priced(sess, len(env.Events), now)
+	if refused == nil {
+		refused = l.handled(conn, sess, env, now)
+	}
+	if refused != nil {
+		l.batches.Release(account, env.Run, env.Origin)
+		l.refuse(sess, env.Seq, *refused)
 		return
 	}
-	l.batches.Release(account, env.Run, env.Origin)
+	l.acknowledge(sess, env.Seq)
 }
 
-func (l *SocketListener) handled(conn *websocket.Conn, sess *state.Session, list []types.Event, now time.Time) bool {
-	events := rules.IdentityFirst(list)
+func (l *SocketListener) priced(sess *state.Session, events int, now time.Time) *refusal {
+	if l.cfg.AuthedBurst > 0 && float64(events) > l.cfg.AuthedBurst {
+		l.counters.Throttled()
+		return &refusal{constants.ReasonBatchTooLarge, constants.ResendNever}
+	}
+	if !sess.Bucket.AllowWhole(events, now) {
+		l.counters.Throttled()
+		return &refusal{constants.ReasonRateLimit, constants.ResendPause}
+	}
+	return nil
+}
+
+func (l *SocketListener) handled(conn *websocket.Conn, sess *state.Session, env types.Envelope, now time.Time) *refusal {
+	events := rules.IdentityFirst(env.Events)
 	telemetry := make([]types.Event, 0, len(events))
 	for _, ev := range events {
-		if !sess.Bucket.Allow(now) {
-			l.counters.Throttled()
-			l.send(sess, factories.Error(constants.ReasonRateLimit))
-			break
-		}
 		switch ev.Type {
 		case constants.TypeIdentity:
-			if !l.handleIdentity(conn, sess, ev, now) {
-				return false
+			if refused := l.handleIdentity(conn, sess, ev, env.Run, now); refused != nil {
+				return refused
 			}
 			l.forwardControl(sess, ev, now)
 		case constants.TypeLoginState:
@@ -112,7 +123,7 @@ func (l *SocketListener) handled(conn *websocket.Conn, sess *state.Session, list
 	if len(telemetry) > 0 {
 		return l.forwardTelemetry(conn, sess, telemetry, now)
 	}
-	return true
+	return nil
 }
 
 func (l *SocketListener) acknowledge(sess *state.Session, seq int64) {
@@ -132,67 +143,6 @@ func acceptSequence(sess *state.Session, seq int64) bool {
 	return true
 }
 
-func (l *SocketListener) handleIdentity(conn *websocket.Conn, sess *state.Session, ev types.Event, now time.Time) bool {
-	var in struct {
-		RSN           string `json:"rsn"`
-		AccountHash   string `json:"accountHash"`
-		ClanName      string `json:"clanName"`
-		ClanRank      string `json:"clanRank"`
-		PluginVersion string `json:"pluginVersion"`
-	}
-	if err := json.Unmarshal(ev.Fields, &in); err != nil || in.AccountHash == "" {
-		return true
-	}
-
-	held, _ := sess.Account()
-	if held != "" && held != in.AccountHash {
-		l.refuseNow(conn, sess, constants.CauseAccountChanged, constants.ReasonAccountChanged)
-		return false
-	}
-	if held == "" && !l.cap.Acquire(in.AccountHash) {
-		l.counters.Refused(predicates.ReasonUnauthenticated)
-		return true
-	}
-
-	sess.SetAccount(in.AccountHash, in.RSN)
-	sess.SetPluginVersion(in.PluginVersion)
-	sess.Identity.AccountHash = in.AccountHash
-	sess.Identity.RSN = in.RSN
-	sess.Identity.ClanName = in.ClanName
-	sess.Identity.ClanRank = in.ClanRank
-	sess.Identity.PluginVersion = in.PluginVersion
-	sess.Identity.LoggedIn = true
-	sess.Identity.ObservedAt = now.UnixMilli()
-	sess.Rejects.Stale = 0
-	sess.Rejects.LoggedOut = 0
-	if sess.MarkAuthenticated() {
-		sess.Bucket.Reconfigure(l.cfg.AuthedBurst, l.cfg.AuthedRefill, now)
-		l.sockets.Authenticated()
-	}
-
-	clan := rules.FoldClan(in.ClanName)
-	sess.SetClan(clan, clan != "")
-	l.send(sess, factories.IdentityOK())
-	return true
-}
-
-func (l *SocketListener) handleLoginState(sess *state.Session, ev types.Event) {
-	var in struct {
-		State string `json:"state"`
-	}
-	if err := json.Unmarshal(ev.Fields, &in); err != nil {
-		return
-	}
-	switch in.State {
-	case constants.StateLoggedIn:
-		sess.Identity.LoggedIn = true
-		sess.Rejects.LoggedOut = 0
-	case constants.StateLoginScreen:
-		sess.Identity.LoggedIn = false
-		l.accountLoggedOut(sess)
-	}
-}
-
 func (l *SocketListener) forwardControl(sess *state.Session, ev types.Event, now time.Time) {
 	clanID, verified := sess.Clan()
 	if !sess.Authenticated() || !verified {
@@ -201,7 +151,7 @@ func (l *SocketListener) forwardControl(sess *state.Session, ev types.Event, now
 	l.forward(sess, clanID, ev, now)
 }
 
-func (l *SocketListener) forwardTelemetry(conn *websocket.Conn, sess *state.Session, telemetry []types.Event, now time.Time) bool {
+func (l *SocketListener) forwardTelemetry(conn *websocket.Conn, sess *state.Session, telemetry []types.Event, now time.Time) *refusal {
 	clanID, clanVerified := sess.Clan()
 	admitted, reason := l.guard.Admit(predicates.Session{
 		Authenticated: sess.Authenticated(),
@@ -212,7 +162,7 @@ func (l *SocketListener) forwardTelemetry(conn *websocket.Conn, sess *state.Sess
 	if !admitted {
 		l.counters.Refused(reason)
 		l.answerRefusal(conn, sess, reason)
-		return false
+		return refusalOf(reason)
 	}
 	for _, ev := range telemetry {
 		if !sess.Snapshots.Changed(ev.SnapshotKey(), ev.Hash) {
@@ -221,7 +171,7 @@ func (l *SocketListener) forwardTelemetry(conn *websocket.Conn, sess *state.Sess
 		}
 		l.forward(sess, clanID, ev, now)
 	}
-	return true
+	return nil
 }
 
 func (l *SocketListener) handleConfigRequest(sess *state.Session, data []byte, now time.Time) {

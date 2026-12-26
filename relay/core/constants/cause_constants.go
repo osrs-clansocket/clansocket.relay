@@ -12,6 +12,7 @@ const (
 	CauseUnauthedFlood     Cause = "unauthed_flood"
 	CauseReidentifyIgnored Cause = "reidentify_ignored"
 	CauseLoggedOutFlood    Cause = "logged_out_flood"
+	CauseReplaced          Cause = "replaced"
 )
 
 const (

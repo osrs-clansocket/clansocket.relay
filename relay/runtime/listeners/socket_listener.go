@@ -128,6 +128,7 @@ func (l *SocketListener) run(parent context.Context, conn *websocket.Conn) {
 		Snapshots: caches.NewSnapshots(),
 		Out:       make(chan types.Frame, commandBuffer),
 		OpenedAt:  now,
+		End:       func() { _ = conn.CloseNow() },
 	}
 	l.sessions.Open(sess)
 	l.sockets.Opened()
@@ -181,7 +182,7 @@ func (l *SocketListener) write(ctx context.Context, conn *websocket.Conn, sess *
 }
 
 func (l *SocketListener) closeSession(sess *state.Session) {
-	hash, _ := sess.Account()
+	hash := sess.Leave()
 	if hash != "" {
 		l.cap.Release(hash)
 	}

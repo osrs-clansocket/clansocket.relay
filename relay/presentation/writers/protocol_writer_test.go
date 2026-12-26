@@ -1,6 +1,7 @@
 package writers
 
 import (
+	"strings"
 	"testing"
 
 	"relay/core/declarations"
@@ -28,6 +29,28 @@ func TestGeneratedContractIsNotStale(t *testing.T) {
 	wire, docs := sources(t)
 	if string(declarations.Contract()) != ProtocolMarkdown(wire, docs) {
 		t.Fatalf("the protocol declaration is stale; %s", regenerate)
+	}
+}
+
+func TestEachTableRowHasTheCellsOfItsHeader(t *testing.T) {
+	wire, docs := sources(t)
+	columns, rows := 0, 0
+	for _, line := range strings.Split(ProtocolMarkdown(wire, docs), "\n") {
+		if !strings.HasPrefix(line, "| ") {
+			columns = 0
+			continue
+		}
+		marks := strings.Count(line, "|") - strings.Count(line, `\|`)
+		if columns == 0 {
+			columns = marks
+		}
+		if marks != columns {
+			t.Errorf("a row has %d marks and its header %d: %s", marks, columns, line)
+		}
+		rows++
+	}
+	if rows == 0 {
+		t.Fatal("the reference holds no table row")
 	}
 }
 

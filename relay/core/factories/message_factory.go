@@ -25,6 +25,14 @@ func Ack(seq int64) types.Frame {
 	})
 }
 
+func Refused(seq int64, reason, resend string) types.Frame {
+	return frame(constants.TypeRefused, map[string]any{
+		constants.FieldSeq:    seq,
+		constants.FieldReason: reason,
+		constants.FieldResend: resend,
+	})
+}
+
 func Reidentify() types.Frame {
 	return types.Frame{Type: constants.TypeReidentify}
 }

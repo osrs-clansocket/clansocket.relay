@@ -17,6 +17,7 @@ const LABELS: Readonly<Record<string, string>> = {
     pong_timeout: "Ping not answered",
     protocol_mismatch: "Outdated protocol",
     reidentify_ignored: "Ignored re-identify",
+    replaced: "Replaced by a newer socket",
     restart: "Restarted",
     slow: "Slow responses",
     throttled: "Rate-limited",

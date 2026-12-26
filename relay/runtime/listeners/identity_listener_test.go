@@ -1,0 +1,82 @@
+package listeners
+
+import (
+	"context"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"relay/core/constants"
+	"relay/core/types"
+	"relay/runtime/state"
+	"relay/runtime/throttling"
+)
+
+func identify(ctx context.Context, t *testing.T, conn *websocket.Conn, run string) map[string]any {
+	t.Helper()
+	frame := batch(1, identityEvent("h-1", "Bane", "Varietyz", "Owner"))
+	frame["run"] = run
+	send(ctx, t, conn, frame)
+	return readFlat(ctx, t, conn)
+}
+
+func TestASocketTakesThePlaceOfAnOlderOneOfItsOwnRunAlone(t *testing.T) {
+	cfg := testConfig()
+	cfg.SocketsPerHash = 1
+	h := newHarness(t, cfg)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	first := h.dial(ctx, t)
+	if frame := identify(ctx, t, first, "run-1"); frame["type"] != constants.TypeIdentityOK {
+		t.Fatalf("the first socket was answered with %v, want identity_ok", frame)
+	}
+	second := h.dial(ctx, t)
+	if frame := identify(ctx, t, second, "run-1"); frame["type"] != constants.TypeIdentityOK {
+		t.Fatalf("a socket of the same run was answered with %v, want identity_ok", frame)
+	}
+	waitFor(t, func() bool { return h.sessions.Count() == 1 })
+
+	for _, run := range []string{"run-2", ""} {
+		other := h.dial(ctx, t)
+		if frame := identify(ctx, t, other, run); frame["type"] != constants.TypeRefused || frame["resend"] != constants.ResendIdentity {
+			t.Fatalf("a socket of run %q was answered with %v, want a refusal that waits for an identity", run, frame)
+		}
+	}
+	if frame := readFlat(ctx, t, second); frame["type"] != constants.TypeAck {
+		t.Fatalf("the live socket read %v after the refused ones, want its ack", frame)
+	}
+
+	_ = second.CloseNow()
+	waitFor(t, func() bool { return h.sessions.Count() == 2 })
+	freed := h.dial(ctx, t)
+	if frame := identify(ctx, t, freed, "run-2"); frame["type"] != constants.TypeIdentityOK {
+		t.Fatalf("the freed place was answered with %v, want identity_ok", frame)
+	}
+}
+
+func TestASessionThatYieldedItsPlaceTakesNoIdentityAgain(t *testing.T) {
+	now := time.Now()
+	l := limitedListener(&countingSink{}, 100)
+	sess := &state.Session{Bucket: throttling.NewBucket(10, 0, now), Out: make(chan types.Frame, 8)}
+	sess.SetAccount("h-1", "Bane")
+	sess.SetRun("run-1")
+	sess.MarkAuthenticated()
+
+	if sess.Yield("h-1", "") || sess.Yield("h-1", "run-2") || sess.Yield("h-2", "run-1") {
+		t.Fatal("a session yielded to another account, another run or none")
+	}
+	if !sess.Yield("h-1", "run-1") || sess.Yield("h-1", "run-1") {
+		t.Fatal("a session did not yield its place exactly once")
+	}
+	if left := sess.Leave(); left != "" {
+		t.Fatalf("a session that yielded its place left %q, want no account to release", left)
+	}
+
+	l.consume(nil, sess, []byte(`{"type":"batch","seq":2,"run":"run-1","tick":1,"events":[{"type":"identity","rsn":"Bane","accountHash":"h-1"}]}`))
+	if got := answers(sess.Out); !slices.Equal(got, []string{"refused 2 identity"}) {
+		t.Fatalf("a yielded session's identity was answered %v, want a refusal", got)
+	}
+}

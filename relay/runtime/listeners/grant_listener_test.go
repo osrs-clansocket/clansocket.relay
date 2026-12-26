@@ -13,6 +13,7 @@ import (
 	"github.com/coder/websocket"
 
 	"relay/core/constants"
+	"relay/core/policies"
 	"relay/runtime/counters"
 	"relay/runtime/endpoints"
 	"relay/runtime/fixtures"
@@ -58,17 +59,20 @@ func TestSilentClientIsClosedOnAuthTimeout(t *testing.T) {
 	}
 }
 
-func TestBadGrantIsRejected(t *testing.T) {
+func dialled(t *testing.T) (context.Context, *websocket.Conn, *policies.GrantAuthority, *registries.Subscribers) {
+	t.Helper()
 	authority := fixtures.Authority(t)
 	subscribers := registries.NewSubscribers()
 	srv := serve(t, newListener(authority, subscribers))
-
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
+	t.Cleanup(cancel)
 	conn := dial(ctx, t, srv.URL, "clan-1")
-	defer func() { _ = conn.CloseNow() }()
+	t.Cleanup(func() { _ = conn.CloseNow() })
+	return ctx, conn, authority, subscribers
+}
 
+func TestBadGrantIsRejected(t *testing.T) {
+	ctx, conn, _, subscribers := dialled(t)
 	writeJSON(ctx, t, conn, map[string]any{"type": "auth", "grant": "not-a-real-grant"})
 	if frame := readFrame(ctx, t, conn); frame["type"] != "auth_fail" {
 		t.Fatalf("a bad grant replied %v, want auth_fail", frame["type"])
@@ -79,17 +83,8 @@ func TestBadGrantIsRejected(t *testing.T) {
 }
 
 func TestGrantForAnotherClanIsRejected(t *testing.T) {
-	authority := fixtures.Authority(t)
+	ctx, conn, authority, _ := dialled(t)
 	consumerKey, _ := fixtures.Consumer(t)
-	subscribers := registries.NewSubscribers()
-	srv := serve(t, newListener(authority, subscribers))
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	conn := dial(ctx, t, srv.URL, "clan-1")
-	defer func() { _ = conn.CloseNow() }()
-
 	writeJSON(ctx, t, conn, map[string]any{"type": "auth", "grant": fixtures.Grant(authority, consumerKey, "clan-2")})
 	frame := readFrame(ctx, t, conn)
 	if frame["type"] != "auth_fail" || frame["reason"] != "invalid-grant" {
@@ -98,18 +93,9 @@ func TestGrantForAnotherClanIsRejected(t *testing.T) {
 }
 
 func TestBadPossessionProofIsRejected(t *testing.T) {
-	authority := fixtures.Authority(t)
+	ctx, conn, authority, subscribers := dialled(t)
 	consumerKey, _ := fixtures.Consumer(t)
 	_, wrongPriv := fixtures.Consumer(t)
-	subscribers := registries.NewSubscribers()
-	srv := serve(t, newListener(authority, subscribers))
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	conn := dial(ctx, t, srv.URL, "clan-1")
-	defer func() { _ = conn.CloseNow() }()
-
 	writeJSON(ctx, t, conn, map[string]any{"type": "auth", "grant": fixtures.Grant(authority, consumerKey, "clan-1")})
 	challenge := readFrame(ctx, t, conn)
 	nonce, _ := challenge["nonce"].(string)

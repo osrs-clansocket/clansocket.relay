@@ -57,7 +57,12 @@ func Extract(files map[string]string) (types.Wire, error) {
 	if len(s.sends) == 0 || len(s.events) == 0 {
 		return types.Wire{}, fmt.Errorf("the source holds %d sends and %d events: no %s call was read under %s", len(s.sends), len(s.events), payloadCall, JavaRoot)
 	}
+	switches, err := s.switches()
+	if err != nil {
+		return types.Wire{}, err
+	}
 	return types.Wire{
+		Switches:        switches,
 		ProtocolVersion: protocol,
 		Sends:           messages(s.sends),
 		Events:          messages(s.events),

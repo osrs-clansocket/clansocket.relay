@@ -129,17 +129,21 @@ func TestRevokedGrantCommandIsUnauthorized(t *testing.T) {
 	}
 }
 
-func TestUnknownCommandIsRejected(t *testing.T) {
+func granted(t *testing.T) (ctx context.Context, base, grant string, priv ed25519.PrivateKey) {
+	t.Helper()
 	authority := fixtures.Authority(t)
 	consumerKey, consumerPriv := fixtures.Consumer(t)
 	sessions := registries.NewSessions()
 	pluginSession(sessions, "clan-1")
-
 	srv := serveCommands(t, NewCommands(authority, state.NewRevocations(), sessions, counters.NewCommand(signals.NewPulse())))
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
+	t.Cleanup(cancel)
+	return ctx, srv.URL, fixtures.Grant(authority, consumerKey, "clan-1"), consumerPriv
+}
 
-	resp := signedCommand(ctx, t, srv.URL, "clan-1", fixtures.Grant(authority, consumerKey, "clan-1"), consumerPriv, time.Now().UnixMilli(), `{"type":"delete_everything","payload":{}}`)
+func TestUnknownCommandIsRejected(t *testing.T) {
+	ctx, base, grant, priv := granted(t)
+	resp := signedCommand(ctx, t, base, "clan-1", grant, priv, time.Now().UnixMilli(), `{"type":"delete_everything","payload":{}}`)
 	defer fixtures.Drain(resp)
 
 	if resp.StatusCode != http.StatusBadRequest {
@@ -148,15 +152,8 @@ func TestUnknownCommandIsRejected(t *testing.T) {
 }
 
 func TestCommandWithNoGrantIsUnauthorized(t *testing.T) {
-	authority := fixtures.Authority(t)
-	sessions := registries.NewSessions()
-	pluginSession(sessions, "clan-1")
-
-	srv := serveCommands(t, NewCommands(authority, state.NewRevocations(), sessions, counters.NewCommand(signals.NewPulse())))
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, srv.URL+"/v1/clans/clan-1/commands", strings.NewReader(`{"type":"broadcast","payload":{}}`))
+	ctx, base, _, _ := granted(t)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/v1/clans/clan-1/commands", strings.NewReader(`{"type":"broadcast","payload":{}}`))
 	if err != nil {
 		t.Fatalf("could not build the request: %v", err)
 	}
@@ -172,17 +169,9 @@ func TestCommandWithNoGrantIsUnauthorized(t *testing.T) {
 }
 
 func TestCommandWithWrongSignatureIsUnauthorized(t *testing.T) {
-	authority := fixtures.Authority(t)
-	consumerKey, _ := fixtures.Consumer(t)
+	ctx, base, grant, _ := granted(t)
 	_, wrongPriv := fixtures.Consumer(t)
-	sessions := registries.NewSessions()
-	pluginSession(sessions, "clan-1")
-
-	srv := serveCommands(t, NewCommands(authority, state.NewRevocations(), sessions, counters.NewCommand(signals.NewPulse())))
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	resp := signedCommand(ctx, t, srv.URL, "clan-1", fixtures.Grant(authority, consumerKey, "clan-1"), wrongPriv, time.Now().UnixMilli(), `{"type":"broadcast","payload":{}}`)
+	resp := signedCommand(ctx, t, base, "clan-1", grant, wrongPriv, time.Now().UnixMilli(), `{"type":"broadcast","payload":{}}`)
 	defer fixtures.Drain(resp)
 
 	if resp.StatusCode != http.StatusUnauthorized {
@@ -191,17 +180,9 @@ func TestCommandWithWrongSignatureIsUnauthorized(t *testing.T) {
 }
 
 func TestStaleCommandTimestampIsRejected(t *testing.T) {
-	authority := fixtures.Authority(t)
-	consumerKey, consumerPriv := fixtures.Consumer(t)
-	sessions := registries.NewSessions()
-	pluginSession(sessions, "clan-1")
-
-	srv := serveCommands(t, NewCommands(authority, state.NewRevocations(), sessions, counters.NewCommand(signals.NewPulse())))
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
+	ctx, base, grant, priv := granted(t)
 	stale := time.Now().Add(-time.Hour).UnixMilli()
-	resp := signedCommand(ctx, t, srv.URL, "clan-1", fixtures.Grant(authority, consumerKey, "clan-1"), consumerPriv, stale, `{"type":"broadcast","payload":{}}`)
+	resp := signedCommand(ctx, t, base, "clan-1", grant, priv, stale, `{"type":"broadcast","payload":{}}`)
 	defer fixtures.Drain(resp)
 
 	if resp.StatusCode != http.StatusUnauthorized {

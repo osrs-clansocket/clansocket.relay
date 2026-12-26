@@ -27,6 +27,7 @@ type Session struct {
 	LastSeq   int64
 	Rejects   RejectCounts
 	Closing   Closing
+	End       func()
 
 	authenticated atomic.Bool
 	mu            sync.RWMutex
@@ -35,6 +36,7 @@ type Session struct {
 	accountHash   string
 	foldedRSN     string
 	pluginVersion string
+	run           string
 }
 
 func (s *Session) MarkAuthenticated() bool {
@@ -69,6 +71,30 @@ func (s *Session) Account() (string, string) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.accountHash, s.foldedRSN
+}
+
+func (s *Session) SetRun(run string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.run = run
+}
+
+func (s *Session) Leave() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	left := s.accountHash
+	s.accountHash, s.foldedRSN = "", ""
+	return left
+}
+
+func (s *Session) Yield(accountHash, run string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if run == "" || s.run != run || s.accountHash != accountHash {
+		return false
+	}
+	s.accountHash, s.foldedRSN = "", ""
+	return true
 }
 
 func (s *Session) SetPluginVersion(version string) {

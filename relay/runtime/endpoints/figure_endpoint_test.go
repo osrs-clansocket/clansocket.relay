@@ -51,9 +51,17 @@ func serveStats(t *testing.T, burst float64, readers int) *httptest.Server {
 
 func get(ctx context.Context, t *testing.T, url string) *http.Response {
 	t.Helper()
+	return getFrom(ctx, t, url, "")
+}
+
+func getFrom(ctx context.Context, t *testing.T, url, forwarded string) *http.Response {
+	t.Helper()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		t.Fatalf("could not build the request: %v", err)
+	}
+	if forwarded != "" {
+		req.Header.Set("X-Forwarded-For", forwarded)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -122,17 +130,7 @@ func TestStatsStreamSendsItsSignOfLifeAsAnEventTheScriptReceives(t *testing.T) {
 
 func openStream(ctx context.Context, t *testing.T, url, forwarded string) *http.Response {
 	t.Helper()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		t.Fatalf("could not build the request: %v", err)
-	}
-	if forwarded != "" {
-		req.Header.Set("X-Forwarded-For", forwarded)
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatalf("the request failed: %v", err)
-	}
+	resp := getFrom(ctx, t, url, forwarded)
 	if resp.StatusCode == http.StatusOK {
 		lines := bufio.NewScanner(resp.Body)
 		if !lines.Scan() {
@@ -192,19 +190,7 @@ func TestStatsIsRateLimitedPerAddress(t *testing.T) {
 }
 
 func TestBadgeShowsTheRelayAndTheWatchdogUptime(t *testing.T) {
-	pulse := signals.NewPulse()
-	reporter := reporters.New(reporters.Sources{
-		Facts:       types.RelayFacts{Version: "test"},
-		Batches:     counters.NewBatch(pulse, nil),
-		Sockets:     counters.NewSocket(pulse),
-		Streams:     counters.NewSubscriber(pulse),
-		Consents:    counters.NewConsent(pulse),
-		Commands:    counters.NewCommand(pulse),
-		Sessions:    registries.NewSessions(),
-		Subscribers: registries.NewSubscribers(),
-		Revocations: state.NewRevocations(),
-	})
-	stats := NewStats(StatsConfig{Limiter: throttling.NewKeyedLimiter(10, 1, time.Minute)}, emitters.New(reporter, pulse, time.Second, 1))
+	stats := newStats(10, 1)
 	for _, c := range []struct {
 		uptime readers.UptimeSource
 		want   string

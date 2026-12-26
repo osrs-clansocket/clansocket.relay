@@ -506,12 +506,12 @@ The player's full skills table, on login and on change. Sent with the Skills sna
 
 ### status_effect
 
-Poison or venom started or ended. Sent with the Status effects switch.
+Poison, venom, disease or cold started or ended. Sent with the Status effects switch.
 
 | field | type | meaning |
 | --- | --- | --- |
 | `active` | `boolean` | True when it started, false when it ended. |
-| `effect` | `string` | POISON or VENOM. |
+| `effect` | `string` | POISON, VENOM, DISEASE or COLD. |
 | `where` | `Where` | Where the player was when it happened. |
 
 ### vitals
@@ -571,17 +571,17 @@ The player gained experience. Sent with the XP gains switch.
 
 | method | path | auth | request | response |
 | --- | --- | --- | --- | --- |
-| WS | `/data` | game identity (accountHash, clanName, clanRank) | hello, batch, claim_consent_response, rsn_verify_response, clan_config_request, data_request_response, data_request_items | welcome, identity_ok, ack {seq} for each accepted batch, reidentify, error, and relay-to-plugin commands; a batch carries {seq, run, origin}, and one at or below its account's highest origin of the run is acknowledged and dropped |
+| WS | `/data` | game identity (accountHash, clanName, clanRank) | hello, batch, claim_consent_response, rsn_verify_response, clan_config_request, data_request_response, data_request_items | welcome, identity_ok, ack {seq} for each accepted batch, refused {seq, reason, resend: pause\|identity\|never} for a batch the relay took no event of, reidentify, error, and relay-to-plugin commands; a batch carries {seq, run, origin}, and one at or below its account's highest origin of the run is acknowledged and dropped |
 | WS | `GET /v1/clans/{clanId}/stream` | grant + possession proof, refused once revoked | auth, proof, subscribe, unsubscribe; pong control frames | challenge, auth_ok, auth_fail, event {event, id, accountHash, data}; ping control frames; closed on revoke |
 | POST | `POST /v1/clans/{clanId}/commands` | grant + request signature | {type, payload, accountHash?}; accountHash addresses one member's sockets | {data:{delivered}} |
 | POST | `POST /v1/clans/{clanId}/revoke` | grant + request signature | {} | {data:{revoked, closed}}; the grant is refused until its expiry, held in memory |
 | POST | `POST /v1/clans/{clanId}/claim` | in-game owner or deputy consent | {consumerKey, requestingName, requestedRsn} | {data:{grant, confirmedBy:{rsn, clanRank}, clanProof}} · 409 · 429 · 504 |
 | POST | `POST /v1/clans/{clanId}/verify` | in-game rsn holder consent | {requestedRsn, requestingName} | {data:{rsn, accountHash}} · 409 · 429 · 504 |
 | POST | `POST /v1/verify` | in-game rsn holder consent, any clan or none | {requestedRsn, requestingName} | {data:{rsn, accountHash}} · 409 · 429 · 504 |
-| POST | `POST /v1/clans/{clanId}/data-requests` | grant + request signature, then the member's in-game consent | {accountHash, requestingName, requester, switches, mode: snapshot|window, seconds: 1..300}; one member, one prompt for every listed switch | {data:{items:[{switch, event, data}], sent, missing}} · 403 {reason:declined} · 409 {reason:not_connected} · 426 · 429; held open through the prompt and then `seconds`; nothing is stored and no item reaches a clan stream |
+| POST | `POST /v1/clans/{clanId}/data-requests` | grant + request signature, then the member's in-game consent | {accountHash, requestingName, requester, switches, mode: snapshot\|window, seconds: 1..300}; one member, one prompt for every listed switch | {data:{items:[{switch, event, data}], sent, missing}} · 403 {reason:declined} · 409 {reason:not_connected} · 426 · 429; held open through the prompt and then `seconds`; nothing is stored and no item reaches a clan stream |
 | GET | `GET /v1/stats` | none, rate-limited per address | none | the relay-wide `Stats` snapshot as JSON; no clan, member or payload data |
 | SSE | `GET /v1/stats/stream` | none, rate-limited per address, capped readers (503) | none | `event: stats` frames carrying the `Stats` snapshot, sent on change and at most once per second |
-| GET | `GET /v1/history?range=24h|7d|30d|90d` | none, rate-limited per address | none | uptime share, peaks, at most 288 merged samples and one row per day for the range, from the watchdog beside the relay |
+| GET | `GET /v1/history?range=24h\|7d\|30d\|90d` | none, rate-limited per address | none | uptime share, peaks, at most 288 merged samples and one row per day for the range, from the watchdog beside the relay |
 | GET | `GET /v1/incidents` | none, rate-limited per address | none | every unreachable, slow and restart incident of the last 90 days, newest first, from the watchdog |
 | GET | `GET /v1/status.svg` | none, rate-limited per address | none | an SVG badge with the relay state, the plugins online and the 24-hour uptime from the watchdog; other sites may embed it |
 | GET | `GET /` | none | none | the relay insight page; its assets under `/assets/`, self-hosted, under a self-only content security policy and cross-origin isolation |
@@ -593,7 +593,7 @@ The frozen plugin's frames, read from `dir:../plugin`, protocol version 1. Every
 
 | frame | fields |
 | --- | --- |
-| `batch` | `events`, `origin`, `run`, `tick` |
+| `batch` | `events`, `tick` |
 | `claim_consent_response` | `action`, `clanProof`, `requestId` |
 | `clan_config_request` | none |
 | `data_request_items` | `items`, `requestId` |
@@ -656,6 +656,7 @@ Every frame the relay writes to a plugin socket, flat, with the fields the plugi
 | `welcome` | `sessionId` |
 | `identity_ok` | none |
 | `ack` | `seq` |
+| `refused` | `reason`, `resend`, `seq` |
 | `reidentify` | none |
 | `error` | `reason` |
 | `broadcast` | `message` |

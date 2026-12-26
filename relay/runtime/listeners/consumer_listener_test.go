@@ -72,18 +72,27 @@ func readFrame(ctx context.Context, t *testing.T, conn *websocket.Conn) map[stri
 	return frame
 }
 
-func TestSubscriberAuthenticatesAndReceivesEvents(t *testing.T) {
+func subscribed(t *testing.T, listening func(*policies.GrantAuthority, *registries.Subscribers) *ConsumerListener) (context.Context, *websocket.Conn, *registries.Subscribers) {
+	t.Helper()
 	authority := fixtures.Authority(t)
 	consumerKey, consumerPriv := fixtures.Consumer(t)
 	subscribers := registries.NewSubscribers()
-	srv := serve(t, newListener(authority, subscribers))
-
+	srv := serve(t, listening(authority, subscribers))
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
+	t.Cleanup(cancel)
 	conn := subscribeOK(ctx, t, srv.URL, "clan-1", fixtures.Grant(authority, consumerKey, "clan-1"), consumerPriv)
-	defer func() { _ = conn.CloseNow() }()
+	t.Cleanup(func() { _ = conn.CloseNow() })
+	return ctx, conn, subscribers
+}
 
+func beating(tally *counters.Subscriber, pong time.Duration) func(*policies.GrantAuthority, *registries.Subscribers) *ConsumerListener {
+	return func(authority *policies.GrantAuthority, subscribers *registries.Subscribers) *ConsumerListener {
+		return heartbeatListener(authority, subscribers, tally, pong)
+	}
+}
+
+func TestSubscriberAuthenticatesAndReceivesEvents(t *testing.T) {
+	ctx, conn, subscribers := subscribed(t, newListener)
 	waitFor(t, func() bool { return subscribers.Count() == 1 })
 	subscribers.Forward(types.Tagged{ClanID: "clan-1", AccountHash: "h-1", EventType: "telemetry", Body: json.RawMessage(`{"x":1}`)})
 
@@ -133,32 +142,15 @@ func heartbeatListener(authority *policies.GrantAuthority, subscribers *registri
 }
 
 func TestPingControlFramesAreAnswered(t *testing.T) {
-	authority := fixtures.Authority(t)
-	consumerKey, consumerPriv := fixtures.Consumer(t)
 	tally := streamCounters()
-	srv := serve(t, heartbeatListener(authority, registries.NewSubscribers(), tally, time.Second))
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	conn := subscribeOK(ctx, t, srv.URL, "clan-1", fixtures.Grant(authority, consumerKey, "clan-1"), consumerPriv)
-	defer func() { _ = conn.CloseNow() }()
+	ctx, conn, _ := subscribed(t, beating(tally, time.Second))
 	_ = conn.CloseRead(ctx)
 
 	waitFor(t, func() bool { return tally.Read(time.Now().Unix()).PingP50Ms != nil })
 }
 
 func TestAnsweringClientStaysOpen(t *testing.T) {
-	authority := fixtures.Authority(t)
-	consumerKey, consumerPriv := fixtures.Consumer(t)
-	subscribers := registries.NewSubscribers()
-	srv := serve(t, heartbeatListener(authority, subscribers, streamCounters(), 60*time.Millisecond))
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	conn := subscribeOK(ctx, t, srv.URL, "clan-1", fixtures.Grant(authority, consumerKey, "clan-1"), consumerPriv)
-	defer func() { _ = conn.CloseNow() }()
+	ctx, conn, subscribers := subscribed(t, beating(streamCounters(), 60*time.Millisecond))
 	waitFor(t, func() bool { return subscribers.Count() == 1 })
 
 	go func() {
@@ -171,16 +163,8 @@ func TestAnsweringClientStaysOpen(t *testing.T) {
 }
 
 func TestSilentPeerClosesOnPongTimeout(t *testing.T) {
-	authority := fixtures.Authority(t)
-	consumerKey, consumerPriv := fixtures.Consumer(t)
 	tally := streamCounters()
-	srv := serve(t, heartbeatListener(authority, registries.NewSubscribers(), tally, 60*time.Millisecond))
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	conn := subscribeOK(ctx, t, srv.URL, "clan-1", fixtures.Grant(authority, consumerKey, "clan-1"), consumerPriv)
-	defer func() { _ = conn.CloseNow() }()
+	ctx, conn, _ := subscribed(t, beating(tally, 60*time.Millisecond))
 
 	time.Sleep(250 * time.Millisecond)
 	for {
@@ -197,15 +181,8 @@ func TestSilentPeerClosesOnPongTimeout(t *testing.T) {
 }
 
 func TestDroppedPeerIsNotCountedAsPongTimeout(t *testing.T) {
-	authority := fixtures.Authority(t)
-	consumerKey, consumerPriv := fixtures.Consumer(t)
 	tally := streamCounters()
-	srv := serve(t, heartbeatListener(authority, registries.NewSubscribers(), tally, time.Second))
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	conn := subscribeOK(ctx, t, srv.URL, "clan-1", fixtures.Grant(authority, consumerKey, "clan-1"), consumerPriv)
+	_, conn, _ := subscribed(t, beating(tally, time.Second))
 	time.Sleep(60 * time.Millisecond)
 	_ = conn.CloseNow()
 
@@ -216,16 +193,7 @@ func TestDroppedPeerIsNotCountedAsPongTimeout(t *testing.T) {
 }
 
 func TestRuntimeControlFramesKeepTheStreamAlive(t *testing.T) {
-	authority := fixtures.Authority(t)
-	consumerKey, consumerPriv := fixtures.Consumer(t)
-	subscribers := registries.NewSubscribers()
-	srv := serve(t, newListener(authority, subscribers))
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	conn := subscribeOK(ctx, t, srv.URL, "clan-1", fixtures.Grant(authority, consumerKey, "clan-1"), consumerPriv)
-	defer func() { _ = conn.CloseNow() }()
+	ctx, conn, subscribers := subscribed(t, newListener)
 	waitFor(t, func() bool { return subscribers.Count() == 1 })
 
 	writeJSON(ctx, t, conn, map[string]any{"type": "subscribe", "events": []string{"telemetry"}})

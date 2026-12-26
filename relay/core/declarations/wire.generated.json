@@ -6,8 +6,6 @@
       "type": "batch",
       "fields": [
         "events",
-        "origin",
-        "run",
         "tick"
       ]
     },
@@ -452,6 +450,7 @@
     "data_request",
     "data_request_cancelled",
     "identity_ok",
+    "refused",
     "reidentify",
     "rsn_verify_cancelled",
     "rsn_verify_request",
@@ -474,6 +473,7 @@
     "requestedRsn",
     "requester",
     "requestingDisplayName",
+    "resend",
     "run",
     "seconds",
     "seq",
@@ -481,5 +481,234 @@
     "switch",
     "switches",
     "type"
+  ],
+  "switches": [
+    {
+      "name": "Skills snapshot",
+      "key": "streamSkillsSnapshot",
+      "hidden": true,
+      "compact": true,
+      "events": [
+        "stats"
+      ]
+    },
+    {
+      "name": "XP gains",
+      "key": "streamXpGains",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "xp_gained"
+      ]
+    },
+    {
+      "name": "Level-ups",
+      "key": "streamLevelUps",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "level_up"
+      ]
+    },
+    {
+      "name": "Combat",
+      "key": "streamCombat",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "damage_dealt",
+        "damage_taken",
+        "interacting"
+      ]
+    },
+    {
+      "name": "Death",
+      "key": "streamDeath",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "death"
+      ]
+    },
+    {
+      "name": "Slayer",
+      "key": "streamSlayer",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "slayer"
+      ]
+    },
+    {
+      "name": "Vitals",
+      "key": "streamVitals",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "vitals"
+      ]
+    },
+    {
+      "name": "Prayer",
+      "key": "streamPrayer",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "prayers"
+      ]
+    },
+    {
+      "name": "Stat boosts",
+      "key": "streamBoosts",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "boosts"
+      ]
+    },
+    {
+      "name": "Status effects",
+      "key": "streamStatusEffects",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "status_effect"
+      ]
+    },
+    {
+      "name": "Location",
+      "key": "streamLocation",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "location",
+        "world_hop"
+      ]
+    },
+    {
+      "name": "Inventory",
+      "key": "streamInventory",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "container",
+        "container_delta"
+      ]
+    },
+    {
+      "name": "Bank",
+      "key": "streamBank",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "bank_close",
+        "bank_open"
+      ]
+    },
+    {
+      "name": "Rune pouch",
+      "key": "streamRunePouch",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "rune_pouch"
+      ]
+    },
+    {
+      "name": "Loot",
+      "key": "streamLoot",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "loot"
+      ]
+    },
+    {
+      "name": "Pet drops",
+      "key": "streamPetDrops",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "pet_drop"
+      ]
+    },
+    {
+      "name": "Quests",
+      "key": "streamQuests",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "quest_completed",
+        "quests"
+      ]
+    },
+    {
+      "name": "Diaries",
+      "key": "streamDiaries",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "diaries",
+        "diary_completed"
+      ]
+    },
+    {
+      "name": "Clues",
+      "key": "streamClues",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "clue_completed",
+        "clue_opened"
+      ]
+    },
+    {
+      "name": "Collection log",
+      "key": "streamCollectionLog",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "collection_log_entry",
+        "collection_log_snapshot"
+      ]
+    },
+    {
+      "name": "Combat achievements",
+      "key": "streamCombatAchievements",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "combat_achievement_completed",
+        "combat_achievements_catalog",
+        "combat_achievements_snapshot"
+      ]
+    },
+    {
+      "name": "Clan chat",
+      "key": "sendClanChat",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "chat"
+      ]
+    },
+    {
+      "name": "Menu actions",
+      "key": "streamMenuActions",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "menu_action"
+      ]
+    },
+    {
+      "name": "Farming patches",
+      "key": "streamFarming",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "farming_patch"
+      ]
+    }
   ]
 }

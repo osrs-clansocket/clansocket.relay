@@ -728,9 +728,9 @@
             }
         },
         "status_effect": {
-            "summary": "Poison or venom started or ended. Sent with the Status effects switch.",
+            "summary": "Poison, venom, disease or cold started or ended. Sent with the Status effects switch.",
             "fields": {
-                "effect": { "type": "string", "meaning": "POISON or VENOM." },
+                "effect": { "type": "string", "meaning": "POISON, VENOM, DISEASE or COLD." },
                 "active": { "type": "boolean", "meaning": "True when it started, false when it ended." }
             },
             "example": {

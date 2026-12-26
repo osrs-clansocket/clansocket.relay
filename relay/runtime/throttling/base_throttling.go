@@ -23,6 +23,10 @@ func NewBucket(capacity, refillPerSec float64, now time.Time) *Bucket {
 }
 
 func (b *Bucket) Allow(now time.Time) bool {
+	return b.AllowWhole(1, now)
+}
+
+func (b *Bucket) AllowWhole(count int, now time.Time) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
@@ -30,7 +34,7 @@ func (b *Bucket) Allow(now time.Time) bool {
 	if b.tokens < 1 {
 		return false
 	}
-	b.tokens--
+	b.tokens -= float64(count)
 	return true
 }
 
@@ -39,6 +43,7 @@ func (b *Bucket) Reconfigure(capacity, refillPerSec float64, now time.Time) {
 	defer b.mu.Unlock()
 
 	b.advance(now)
+	b.tokens += max(0, capacity-b.capacity)
 	b.capacity = capacity
 	b.refill = refillPerSec
 	if b.tokens > capacity {

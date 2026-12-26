@@ -1,0 +1,123 @@
+package assets
+
+import (
+	"encoding/json"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"relay/core/constants"
+	"relay/core/declarations"
+	"relay/core/generators"
+	"relay/core/types"
+)
+
+const panelPage = "../../../wiki/Side-Panel.md"
+
+func pluginWire(t *testing.T) types.Wire {
+	t.Helper()
+	wire, err := generators.ParseWire(declarations.Wire())
+	if err != nil || len(wire.Switches) == 0 {
+		t.Fatalf("the plugin wire declaration gives %d switches (%v)", len(wire.Switches), err)
+	}
+	return wire
+}
+
+func sorted(values []string) []string {
+	return slices.Sorted(slices.Values(values))
+}
+
+func TestTheRelayKnowsEachSwitchOfThePlugin(t *testing.T) {
+	var keys []string
+	for _, s := range pluginWire(t).Switches {
+		keys = append(keys, s.Key)
+	}
+	if !slices.Equal(sorted(constants.StreamSwitches), sorted(keys)) {
+		t.Errorf("the relay names %v and the plugin %v", constants.StreamSwitches, keys)
+	}
+}
+
+func TestTheStreamListEqualsThePluginsSwitches(t *testing.T) {
+	data, err := Files.ReadFile("switch.asset.json")
+	if err != nil {
+		t.Fatalf("the stream list is not embedded: %v", err)
+	}
+	var listed struct {
+		Always  []struct{ Events []string }
+		Streams []struct {
+			Name, Key string
+			Events    []string
+		}
+	}
+	if err := json.Unmarshal(data, &listed); err != nil {
+		t.Fatalf("the stream list does not parse: %v", err)
+	}
+	wire := pluginWire(t)
+	held := map[string]types.WireSwitch{}
+	unswitched := map[string]bool{}
+	for _, event := range wire.Events {
+		unswitched[event.Type] = true
+	}
+	for _, s := range wire.Switches {
+		held[s.Key] = s
+		for _, event := range s.Events {
+			delete(unswitched, event)
+		}
+	}
+	for _, stream := range listed.Streams {
+		s := held[stream.Key]
+		if s.Name != stream.Name || !slices.Equal(s.Events, sorted(stream.Events)) {
+			t.Errorf("the list reads %+v and the plugin %+v", stream, s)
+		}
+		delete(held, stream.Key)
+	}
+	for key := range held {
+		t.Errorf("the list lacks the switch %q", key)
+	}
+	for _, kind := range listed.Always {
+		for _, event := range kind.Events {
+			if !unswitched[event] {
+				t.Errorf("the list says %q is always sent, and the plugin sends no such event without a switch", event)
+			}
+			delete(unswitched, event)
+		}
+	}
+	for event := range unswitched {
+		t.Errorf("the list lacks the event %q, which no switch turns off", event)
+	}
+}
+
+func TestTheWikiListsEachCardOfThePanel(t *testing.T) {
+	page, err := os.ReadFile(panelPage)
+	if err != nil {
+		t.Fatalf("the wiki page of the panel is missing: %v", err)
+	}
+	cards := func(opening string) []string {
+		_, rest, ok := strings.Cut(string(page), opening)
+		if !ok {
+			t.Fatalf("the page has no list that opens with %q", opening)
+		}
+		_, list, _ := strings.Cut(rest, ": ")
+		list, _, _ = strings.Cut(list, ".\n")
+		return sorted(strings.Split(strings.Replace(list, " and ", ", ", 1), ", "))
+	}
+	var frequent, occasional []string
+	for _, s := range pluginWire(t).Switches {
+		switch {
+		case s.Hidden:
+		case s.Compact:
+			occasional = append(occasional, s.Name)
+		default:
+			frequent = append(frequent, s.Name)
+		}
+	}
+	for opening, want := range map[string][]string{
+		"Cards for frequent streams":   frequent,
+		"Cards for occasional streams": occasional,
+	} {
+		if got := cards(opening); !slices.Equal(got, sorted(want)) {
+			t.Errorf("%s: the page lists %v and the panel shows %v", opening, got, sorted(want))
+		}
+	}
+}
