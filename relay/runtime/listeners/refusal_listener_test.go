@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,6 +17,33 @@ import (
 	"relay/runtime/state"
 	"relay/runtime/throttling"
 )
+
+func TestHelloWithAnotherProtocolIsRefused(t *testing.T) {
+	h := newHarness(t, testConfig())
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn := h.dial(ctx, t)
+
+	send(ctx, t, conn, map[string]any{"type": "hello", "protocolVersion": constants.ProtocolVersion + 1})
+	if frame := readFlat(ctx, t, conn); frame["type"] != constants.TypeError || !strings.HasPrefix(fmt.Sprint(frame["reason"]), constants.ReasonProtocolPrefix) {
+		t.Fatalf("a mismatched hello was answered with %v, want a protocol error", frame)
+	}
+	if _, _, err := conn.Read(ctx); websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
+		t.Fatalf("a mismatched hello left the socket open: %v", err)
+	}
+}
+
+func TestUnknownFrameIsAnsweredWithAnError(t *testing.T) {
+	h := newHarness(t, testConfig())
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn := h.dial(ctx, t)
+
+	send(ctx, t, conn, map[string]any{"type": "something_new"})
+	if frame := readFlat(ctx, t, conn); frame["type"] != constants.TypeError || frame["reason"] != constants.ReasonUnknownType {
+		t.Fatalf("an unknown frame was answered with %v", frame)
+	}
+}
 
 func TestAccountChangeClosesTheSocket(t *testing.T) {
 	h := newHarness(t, testConfig())

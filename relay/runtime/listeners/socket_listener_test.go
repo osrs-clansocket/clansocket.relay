@@ -13,6 +13,7 @@ import (
 
 	"relay/core/constants"
 	"relay/core/declarations"
+	"relay/core/factories"
 	"relay/core/predicates"
 	"relay/core/types"
 	"relay/runtime/counters"
@@ -104,6 +105,30 @@ func (h *harness) dial(ctx context.Context, t *testing.T) *websocket.Conn {
 	return conn
 }
 
+func send(ctx context.Context, t *testing.T, conn *websocket.Conn, frame map[string]any) {
+	t.Helper()
+	data, err := json.Marshal(frame)
+	if err != nil {
+		t.Fatalf("could not marshal the frame: %v", err)
+	}
+	if err := conn.Write(ctx, websocket.MessageText, data); err != nil {
+		t.Fatalf("the frame could not be sent: %v", err)
+	}
+}
+
+func readFlat(ctx context.Context, t *testing.T, conn *websocket.Conn) map[string]any {
+	t.Helper()
+	_, data, err := conn.Read(ctx)
+	if err != nil {
+		t.Fatalf("the socket received nothing: %v", err)
+	}
+	var frame map[string]any
+	if err := json.Unmarshal(data, &frame); err != nil {
+		t.Fatalf("the delivered bytes are not a json object: %v", err)
+	}
+	return frame
+}
+
 func waitFor(t *testing.T, cond func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
@@ -114,6 +139,22 @@ func waitFor(t *testing.T, cond func() bool) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatal("the condition was not met before the deadline")
+}
+
+func TestDeliveredFramesAreFlat(t *testing.T) {
+	h := newHarness(t, testConfig())
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn := h.dial(ctx, t)
+	authenticate(ctx, t, conn)
+
+	if sent := h.sessions.Deliver("varietyz", factories.RSNVerifyRequest(3, "OSRS Clans", "Bane", 99)); sent != 1 {
+		t.Fatalf("the frame reached %d sockets, want 1", sent)
+	}
+	frame := readFlat(ctx, t, conn)
+	if frame["type"] != constants.TypeRSNVerifyReq || frame["requestId"] != float64(3) || frame["requestedRsn"] != "Bane" || frame["payload"] != nil {
+		t.Fatalf("the verify request reached the plugin as %v, want flat fields beside type", frame)
+	}
 }
 
 func TestSocketCountsItsLifecycle(t *testing.T) {

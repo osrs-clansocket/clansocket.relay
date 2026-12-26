@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"relay/core/declarations"
-	"relay/core/generators"
+	"relay/core/parsers"
 	"relay/core/types"
 	"relay/presentation/assets"
 )
@@ -14,11 +14,11 @@ const regenerate = "run `go run ./runtime/protocol/entrypoints` and commit the r
 
 func sources(t *testing.T) (types.Wire, types.EventDocs) {
 	t.Helper()
-	wire, err := generators.ParseWire(declarations.Wire())
+	wire, err := parsers.ParseWire(declarations.Wire())
 	if err != nil {
 		t.Fatalf("the plugin wire declaration does not parse: %v", err)
 	}
-	docs, err := generators.ParseFields(declarations.Fields())
+	docs, err := parsers.ParseFields(declarations.Fields())
 	if err != nil {
 		t.Fatalf("the event field declaration does not parse: %v", err)
 	}

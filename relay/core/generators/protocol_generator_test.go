@@ -8,12 +8,13 @@ import (
 
 	"relay/core/constants"
 	"relay/core/declarations"
+	"relay/core/parsers"
 	"relay/core/types"
 )
 
 func testWire(t *testing.T) types.Wire {
 	t.Helper()
-	wire, err := ParseWire(declarations.Wire())
+	wire, err := parsers.ParseWire(declarations.Wire())
 	if err != nil {
 		t.Fatalf("the plugin wire declaration does not parse (%v); run `go run ./runtime/wire/entrypoints`", err)
 	}
@@ -22,23 +23,11 @@ func testWire(t *testing.T) types.Wire {
 
 func testDocs(t *testing.T) types.EventDocs {
 	t.Helper()
-	docs, err := ParseFields(declarations.Fields())
+	docs, err := parsers.ParseFields(declarations.Fields())
 	if err != nil {
 		t.Fatalf("the event field declaration does not parse (%v)", err)
 	}
 	return docs
-}
-
-func TestAFieldDeclarationWithAnUnknownKeyOrTrailingTextIsRefused(t *testing.T) {
-	const known = `{"schema":1,"events":{"level":{"summary":"s","fields":{"skill":{"type":"string","meaning":"m"}}}}}`
-	if _, err := ParseFields([]byte(known)); err != nil {
-		t.Fatalf("the clean declaration was refused: %v", err)
-	}
-	for _, broken := range []string{strings.Replace(known, "meaning", "meanning", 1), known + "{}", known + "]"} {
-		if _, err := ParseFields([]byte(broken)); err == nil {
-			t.Errorf("the declaration was read: %s", broken)
-		}
-	}
 }
 
 func setOf(values []string) map[string]bool {

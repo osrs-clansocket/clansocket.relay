@@ -14,6 +14,35 @@ import (
 	"relay/runtime/throttling"
 )
 
+func identityEvent(accountHash, rsn, clan, rank string) map[string]any {
+	return map[string]any{"type": "identity", "rsn": rsn, "accountHash": accountHash, "clanName": clan, "clanRank": rank, "world": 301, "worldTypes": []string{}}
+}
+
+func batch(seq int, events ...map[string]any) map[string]any {
+	return map[string]any{"type": "batch", "seq": seq, "tick": seq, "events": events}
+}
+
+func authenticate(ctx context.Context, t *testing.T, conn *websocket.Conn) {
+	t.Helper()
+	send(ctx, t, conn, map[string]any{"type": "hello", "protocolVersion": constants.ProtocolVersion, "token": nil})
+	if welcome := readFlat(ctx, t, conn); welcome["type"] != constants.TypeWelcome || welcome["sessionId"] == nil {
+		t.Fatalf("hello was answered with %v, want a welcome carrying a top-level sessionId", welcome)
+	}
+	send(ctx, t, conn, batch(1, identityEvent("h-1", "Bane", "Varietyz", "Owner"), map[string]any{"type": "login_state", "state": "LOGGED_IN"}))
+	identified, acknowledged := false, false
+	for !identified || !acknowledged {
+		frame := readFlat(ctx, t, conn)
+		switch {
+		case frame["type"] == constants.TypeIdentityOK && !identified:
+			identified = true
+		case frame["type"] == constants.TypeAck && frame["seq"] == float64(1) && !acknowledged:
+			acknowledged = true
+		default:
+			t.Fatalf("the identity batch was answered with %v, want identity_ok and the ack of batch 1", frame)
+		}
+	}
+}
+
 func identify(ctx context.Context, t *testing.T, conn *websocket.Conn, run string) map[string]any {
 	t.Helper()
 	frame := batch(1, identityEvent("h-1", "Bane", "Varietyz", "Owner"))

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 
 	"relay/core/declarations"
-	"relay/core/generators"
+	"relay/core/parsers"
 	"relay/presentation/writers"
 )
 
@@ -36,11 +36,11 @@ func main() {
 	if len(os.Args) > 1 {
 		out = os.Args[1]
 	}
-	wire, err := generators.ParseWire(declarations.Wire())
+	wire, err := parsers.ParseWire(declarations.Wire())
 	if err != nil {
 		fail(err)
 	}
-	docs, err := generators.ParseFields(declarations.Fields())
+	docs, err := parsers.ParseFields(declarations.Fields())
 	if err != nil {
 		fail(err)
 	}

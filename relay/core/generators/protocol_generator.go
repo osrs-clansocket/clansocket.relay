@@ -1,10 +1,7 @@
 package generators
 
 import (
-	"bytes"
 	"encoding/json"
-	"errors"
-	"io"
 	"maps"
 	"reflect"
 	"slices"
@@ -25,8 +22,6 @@ const (
 	sampleText       = "text"
 	wrappedFieldNote = "the consumer's `payload` object, carried as the frame's `payload`"
 )
-
-var errTrailingText = errors.New("the field declaration holds text after its object")
 
 var EndpointExamples = map[string]types.Example{
 	"POST /v1/clans/{clanId}/claim": {Lang: "shell", Text: `curl -sS -X POST https://api.clansocket.com/v1/clans/iron%20foundry/claim \
@@ -58,24 +53,6 @@ curl -sS -X POST https://api.clansocket.com/v1/clans/iron%20foundry/commands \
 ← {"type":"event","event":"xp_gained","id":"…","accountHash":"4519273648123","data":{"type":"xp_gained","skill":"ATTACK","xp":13034431,"delta":120}}
 ← ping control frame
 → pong control frame, sent by your WebSocket client`},
-}
-
-func ParseWire(data []byte) (types.Wire, error) {
-	var w types.Wire
-	return w, json.Unmarshal(data, &w)
-}
-
-func ParseFields(data []byte) (types.EventDocs, error) {
-	var docs types.EventDocs
-	strict := json.NewDecoder(bytes.NewReader(data))
-	strict.DisallowUnknownFields()
-	if err := strict.Decode(&docs); err != nil {
-		return docs, err
-	}
-	if _, err := strict.Token(); !errors.Is(err, io.EOF) {
-		return docs, errTrailingText
-	}
-	return docs, nil
 }
 
 func StructDocs() []types.StructDoc {
