@@ -28,6 +28,8 @@ const (
 	StatsKeepalive  = 30 * time.Second
 	FingerprintSize = 16
 	DevFlag         = "-dev"
-	DevAddr         = "127.0.0.1:18787"
+	DevHost         = "127.0.0.1"
+	DevPort         = "18787"
+	DevPortLeast    = 1024
 	DevSeedBytes    = 32
 )
