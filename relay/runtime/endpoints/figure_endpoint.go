@@ -19,7 +19,7 @@ const (
 )
 
 type StatsConfig struct {
-	Limiter        *throttling.KeyedLimiter
+	Limiter        *throttling.AddressLimiter
 	TrustForwarded bool
 	Keepalive      time.Duration
 	PerAddress     int

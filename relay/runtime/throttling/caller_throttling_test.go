@@ -105,6 +105,31 @@ func TestACallerPastItsShareTakesNothingFromTheTarget(t *testing.T) {
 	}
 }
 
+func TestAFullStoreOfAddressesCountsByTheWiderNetwork(t *testing.T) {
+	now := time.Now()
+	limiter := NewAddressLimiter(2, 0, time.Minute)
+	limiter.near.most = 1
+
+	if !limiter.Allow("2001:db8:1:1::/64", now) {
+		t.Fatal("the address that fills the store was refused")
+	}
+	passed := 0
+	for i := range 10 {
+		if limiter.Allow("2001:db8:1:"+strconv.Itoa(i+2)+"::/64", now) {
+			passed++
+		}
+	}
+	if passed != 2 {
+		t.Fatalf("one wide network passed %d calls over a full store, want its burst of 2", passed)
+	}
+	if !limiter.Allow("2001:db8:2:1::/64", now) {
+		t.Fatal("an address of another network was refused by a full store")
+	}
+	if !limiter.Allow("2001:db8:1:1::/64", now) {
+		t.Fatal("an address with a place in the store lost its own share")
+	}
+}
+
 func TestAFullStoreOfCallersLeavesTheTargetsLimitInForce(t *testing.T) {
 	now := time.Now()
 	callers := NewKeyedLimiter(1, 0, time.Minute)

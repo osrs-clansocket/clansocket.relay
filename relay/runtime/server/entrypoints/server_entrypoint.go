@@ -68,7 +68,7 @@ func main() {
 		IdentityTimeout: 30 * time.Second,
 		PingInterval:    30 * time.Second,
 		PongTimeout:     10 * time.Second,
-		UpgradeLimiter:  throttling.NewKeyedLimiter(constants.UpgradeBurst, constants.UpgradeRefill, constants.LimiterIdle),
+		UpgradeLimiter:  throttling.NewAddressLimiter(constants.UpgradeBurst, constants.UpgradeRefill, constants.LimiterIdle),
 		TrustForwarded:  trustForwarded,
 	}
 	streamConfig := listeners.ConsumerConfig{
@@ -126,7 +126,7 @@ func main() {
 	})
 	emitter := emitters.New(reporter, pulse, constants.StatsInterval, constants.StatsReaders)
 	stats := endpoints.NewStats(endpoints.StatsConfig{
-		Limiter:        throttling.NewKeyedLimiter(constants.StatsBurst, constants.StatsRefill, constants.LimiterIdle),
+		Limiter:        throttling.NewAddressLimiter(constants.StatsBurst, constants.StatsRefill, constants.LimiterIdle),
 		TrustForwarded: trustForwarded,
 		Keepalive:      constants.StatsKeepalive,
 		PerAddress:     constants.StatsPerAddress,

@@ -9,7 +9,10 @@ const (
 	ConsentRefill   = 0.1
 	PromptBurst     = 3
 	PromptRefill    = 1.0 / 30.0
+	AddressBits     = 32
 	NetworkBits     = 64
+	WideAddressBits = 24
+	WideNetworkBits = 48
 	UpgradeBurst    = 20
 	UpgradeRefill   = 20.0 / 60.0
 	LimiterIdle     = 10 * time.Minute

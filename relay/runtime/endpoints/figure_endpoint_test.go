@@ -35,7 +35,7 @@ func newStats(burst float64, readers int) *Stats {
 		Subscribers: registries.NewSubscribers(),
 		Revocations: state.NewRevocations(),
 	})
-	return NewStats(StatsConfig{Limiter: throttling.NewKeyedLimiter(burst, 0.001, time.Minute)}, emitters.New(reporter, pulse, time.Second, readers))
+	return NewStats(StatsConfig{Limiter: throttling.NewAddressLimiter(burst, 0.001, time.Minute)}, emitters.New(reporter, pulse, time.Second, readers))
 }
 
 func serveStats(t *testing.T, burst float64, readers int) *httptest.Server {

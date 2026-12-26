@@ -62,7 +62,7 @@ type SocketConfig struct {
 	IdentityTimeout time.Duration
 	PingInterval    time.Duration
 	PongTimeout     time.Duration
-	UpgradeLimiter  *throttling.KeyedLimiter
+	UpgradeLimiter  *throttling.AddressLimiter
 	TrustForwarded  bool
 }
 

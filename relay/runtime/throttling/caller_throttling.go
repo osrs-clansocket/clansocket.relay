@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"relay/core/constants"
+	"relay/core/rules"
 )
 
 const pairSeparator = "\x00"
@@ -31,6 +32,11 @@ type PromptLimiter struct {
 	targets *KeyedLimiter
 }
 
+type AddressLimiter struct {
+	near *KeyedLimiter
+	wide *KeyedLimiter
+}
+
 func NewKeyedLimiter(capacity, refillPerSec float64, idle time.Duration) *KeyedLimiter {
 	return &KeyedLimiter{
 		capacity: capacity,
@@ -51,6 +57,20 @@ func (p *PromptLimiter) Allow(address, target string, now time.Time) bool {
 		return false
 	}
 	return p.targets.Allow(target, now)
+}
+
+func NewAddressLimiter(capacity, refillPerSec float64, idle time.Duration) *AddressLimiter {
+	return &AddressLimiter{
+		near: NewKeyedLimiter(capacity, refillPerSec, idle),
+		wide: NewKeyedLimiter(capacity, refillPerSec, idle),
+	}
+}
+
+func (a *AddressLimiter) Allow(address string, now time.Time) bool {
+	if held := a.near.entry(address, now); held != nil {
+		return held.bucket.Allow(now)
+	}
+	return a.wide.Allow(rules.WideNetwork(address), now)
 }
 
 func (l *KeyedLimiter) Allow(key string, now time.Time) bool {
