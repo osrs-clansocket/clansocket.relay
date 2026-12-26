@@ -78,3 +78,48 @@ func TestKeyedLimiterHoldsNoMoreKeysThanItsCount(t *testing.T) {
 		t.Fatal("a new key was refused after the idle keys left")
 	}
 }
+
+func TestACallerPastItsShareTakesNothingFromTheTarget(t *testing.T) {
+	now := time.Now()
+	prompts := NewPromptLimiter(NewKeyedLimiter(3, 0, time.Minute), NewKeyedLimiter(5, 0, time.Minute))
+
+	passed := 0
+	for range 20 {
+		if prompts.Allow("192.0.2.1", "clan-a", now) {
+			passed++
+		}
+	}
+	if passed != 3 {
+		t.Fatalf("one address passed %d prompts, want its share of 3", passed)
+	}
+	if !prompts.Allow("192.0.2.1", "clan-b", now) {
+		t.Fatal("an address past its share for one clan was refused for another")
+	}
+	for i := range 2 {
+		if !prompts.Allow("192.0.2.2", "clan-a", now) {
+			t.Fatalf("prompt %d of a second address was refused while the clan had a share left", i)
+		}
+	}
+	if prompts.Allow("192.0.2.3", "clan-a", now) {
+		t.Fatal("a sixth prompt passed the clan's own limit of 5")
+	}
+}
+
+func TestAFullStoreOfCallersLeavesTheTargetsLimitInForce(t *testing.T) {
+	now := time.Now()
+	callers := NewKeyedLimiter(1, 0, time.Minute)
+	callers.most = 1
+	prompts := NewPromptLimiter(callers, NewKeyedLimiter(2, 0, time.Minute))
+
+	if !prompts.Allow("192.0.2.1", "clan-a", now) {
+		t.Fatal("the first caller was refused")
+	}
+	for i := range 2 {
+		if !prompts.Allow("192.0.2.2", "clan-b", now) {
+			t.Fatalf("prompt %d was refused by a full store of callers", i)
+		}
+	}
+	if prompts.Allow("192.0.2.2", "clan-b", now) {
+		t.Fatal("a full store of callers lifted the clan's own limit")
+	}
+}

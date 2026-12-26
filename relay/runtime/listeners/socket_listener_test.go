@@ -33,16 +33,16 @@ func readPluginWire(t *testing.T) types.Wire {
 
 type noopCounters struct{}
 
-func (noopCounters) Accepted(string, time.Time)           {}
-func (noopCounters) Refused(predicates.Reason)            {}
-func (noopCounters) Duplicate()                           {}
-func (noopCounters) Throttled()                           {}
-func (noopCounters) Opened()                              {}
-func (noopCounters) Authenticated()                       {}
+func (noopCounters) Accepted(string, time.Time)            {}
+func (noopCounters) Refused(predicates.Reason)             {}
+func (noopCounters) Duplicate()                            {}
+func (noopCounters) Throttled()                            {}
+func (noopCounters) Opened()                               {}
+func (noopCounters) Authenticated()                        {}
 func (noopCounters) Closed(constants.Cause, time.Duration) {}
-func (noopCounters) Received(int, time.Time)              {}
-func (noopCounters) Sent(int, time.Time)                  {}
-func (noopCounters) Pinged(time.Duration)                 {}
+func (noopCounters) Received(int, time.Time)               {}
+func (noopCounters) Sent(int, time.Time)                   {}
+func (noopCounters) Pinged(time.Duration)                  {}
 
 type recordingSink struct {
 	mu     sync.Mutex

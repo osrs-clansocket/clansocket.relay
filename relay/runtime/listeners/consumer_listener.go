@@ -20,7 +20,7 @@ import (
 )
 
 type ConsumerConfig struct {
-	Buffer      int
+	Buffer       int
 	ReadLimit    int64
 	AuthTimeout  time.Duration
 	PingInterval time.Duration

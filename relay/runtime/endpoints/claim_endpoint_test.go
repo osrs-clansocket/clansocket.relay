@@ -21,6 +21,14 @@ func testLimiter() *throttling.KeyedLimiter {
 	return throttling.NewKeyedLimiter(100, 100, time.Minute)
 }
 
+func testPrompts() *throttling.PromptLimiter {
+	return throttling.NewPromptLimiter(testLimiter(), testLimiter())
+}
+
+func onePrompt() *throttling.PromptLimiter {
+	return throttling.NewPromptLimiter(testLimiter(), throttling.NewKeyedLimiter(1, 0, time.Minute))
+}
+
 func serveClaims(t *testing.T, c *ClaimRequests) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -49,7 +57,7 @@ func TestClaimMintsAGrantOnOwnerConsent(t *testing.T) {
 	sessions := registries.NewSessions()
 	sess := pluginSession(sessions, "clan-1")
 
-	srv := serveClaims(t, NewClaimRequests(ClaimConfig{Wait: 3 * time.Second}, notary, sessions, testLimiter()))
+	srv := serveClaims(t, NewClaimRequests(ClaimConfig{Wait: 3 * time.Second}, notary, sessions, testPrompts()))
 
 	type answer struct {
 		Grant       string `json:"grant"`
@@ -115,7 +123,7 @@ func TestClaimWithNoClanMemberOnlineIsConflict(t *testing.T) {
 	notary := coordinators.NewNotary(authority, time.Hour)
 	sessions := registries.NewSessions()
 
-	srv := serveClaims(t, NewClaimRequests(ClaimConfig{Wait: time.Second}, notary, sessions, testLimiter()))
+	srv := serveClaims(t, NewClaimRequests(ClaimConfig{Wait: time.Second}, notary, sessions, testPrompts()))
 
 	resp, err := http.Post(srv.URL+"/v1/clans/clan-1/claim", "application/json", strings.NewReader(claimBody(t, consumerKey)))
 	if err != nil {
@@ -133,26 +141,33 @@ func TestClaimIsRateLimited(t *testing.T) {
 	consumerKey, _ := fixtures.Consumer(t)
 	notary := coordinators.NewNotary(authority, time.Hour)
 	sessions := registries.NewSessions()
-	limiter := throttling.NewKeyedLimiter(1, 0, time.Minute)
 
-	srv := serveClaims(t, NewClaimRequests(ClaimConfig{Wait: time.Second}, notary, sessions, limiter))
-
-	first, err := http.Post(srv.URL+"/v1/clans/clan-1/claim", "application/json", strings.NewReader(claimBody(t, consumerKey)))
-	if err != nil {
-		t.Fatalf("the first claim failed: %v", err)
-	}
-	_ = first.Body.Close()
-	if first.StatusCode == http.StatusTooManyRequests {
-		t.Fatal("the first claim was rate limited before the cap")
+	srv := serveClaims(t, NewClaimRequests(ClaimConfig{Wait: 50 * time.Millisecond}, notary, sessions, onePrompt()))
+	post := func(body string) int {
+		resp, err := http.Post(srv.URL+"/v1/clans/clan-1/claim", "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatalf("the claim request failed: %v", err)
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode
 	}
 
-	second, err := http.Post(srv.URL+"/v1/clans/clan-1/claim", "application/json", strings.NewReader(claimBody(t, consumerKey)))
-	if err != nil {
-		t.Fatalf("the second claim failed: %v", err)
+	for range 2 {
+		if status := post(claimBody(t, consumerKey)); status != http.StatusConflict {
+			t.Fatalf("a claim with no member online returned %d, want 409 ahead of the limiter", status)
+		}
 	}
-	_ = second.Body.Close()
-	if second.StatusCode != http.StatusTooManyRequests {
-		t.Fatalf("the second claim returned %d, want 429", second.StatusCode)
+	pluginSession(sessions, "clan-1")
+	for range 2 {
+		if status := post("{"); status != http.StatusBadRequest {
+			t.Fatalf("a malformed claim returned %d, want 400 ahead of the limiter", status)
+		}
+	}
+	if status := post(claimBody(t, consumerKey)); status != http.StatusGatewayTimeout {
+		t.Fatalf("the first claim that prompts a member returned %d, want 504", status)
+	}
+	if status := post(claimBody(t, consumerKey)); status != http.StatusTooManyRequests {
+		t.Fatalf("the second claim returned %d, want 429", status)
 	}
 }
 
@@ -163,7 +178,7 @@ func TestClaimTimesOutWithoutConsent(t *testing.T) {
 	sessions := registries.NewSessions()
 	pluginSession(sessions, "clan-1")
 
-	srv := serveClaims(t, NewClaimRequests(ClaimConfig{Wait: 100 * time.Millisecond}, notary, sessions, testLimiter()))
+	srv := serveClaims(t, NewClaimRequests(ClaimConfig{Wait: 100 * time.Millisecond}, notary, sessions, testPrompts()))
 
 	resp, err := http.Post(srv.URL+"/v1/clans/clan-1/claim", "application/json", strings.NewReader(claimBody(t, consumerKey)))
 	if err != nil {

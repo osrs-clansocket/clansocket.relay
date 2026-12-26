@@ -111,11 +111,33 @@ func (s *Sessions) AccountVersions(clanID, accountHash string) []string {
 }
 
 func (s *Sessions) HoldsAccount(accountHash string) bool {
+	return s.holds(func(sess *state.Session) bool {
+		hash, _ := sess.Account()
+		return hash == accountHash
+	})
+}
+
+func (s *Sessions) HoldsClan(clanID string) bool {
+	return s.holds(func(sess *state.Session) bool {
+		id, _ := sess.Clan()
+		return sess.Out != nil && id == clanID
+	})
+}
+
+func (s *Sessions) HoldsRSN(rsn string) bool {
+	folded := rules.FoldRSN(rsn)
+	return s.holds(func(sess *state.Session) bool {
+		_, sessionRSN := sess.Account()
+		return sess.Out != nil && folded != "" && sessionRSN == folded
+	})
+}
+
+func (s *Sessions) holds(matches func(*state.Session) bool) bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	for _, sess := range s.byID {
-		if hash, _ := sess.Account(); hash == accountHash {
+		if matches(sess) {
 			return true
 		}
 	}

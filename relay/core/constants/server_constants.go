@@ -7,6 +7,9 @@ const (
 	ConsentWait     = 60 * time.Second
 	ConsentBurst    = 5
 	ConsentRefill   = 0.1
+	PromptBurst     = 3
+	PromptRefill    = 1.0 / 30.0
+	NetworkBits     = 64
 	UpgradeBurst    = 20
 	UpgradeRefill   = 20.0 / 60.0
 	LimiterIdle     = 10 * time.Minute

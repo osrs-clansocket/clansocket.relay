@@ -52,7 +52,7 @@ type VerifySink interface {
 }
 
 type SocketConfig struct {
-	Freshness      time.Duration
+	Freshness       time.Duration
 	UnauthedBurst   float64
 	UnauthedRefill  float64
 	AuthedBurst     float64

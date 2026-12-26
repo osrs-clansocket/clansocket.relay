@@ -2061,6 +2061,16 @@
       "meaning": "prompt refill rate per clan and per member"
     },
     {
+      "field": "relay.limits.promptBurst",
+      "type": "float64",
+      "meaning": "claim and verify prompts one address may send at once to one clan or player"
+    },
+    {
+      "field": "relay.limits.promptRefillPerSecond",
+      "type": "float64",
+      "meaning": "claim and verify prompt refill rate per address and clan or player"
+    },
+    {
       "field": "relay.limits.dataRequestSecondsMax",
       "type": "int64",
       "meaning": "longest wait for a snapshot, or longest window, of one data request"

@@ -777,6 +777,8 @@ The body of `GET /v1/stats` and of each `event: stats` frame on `GET /v1/stats/s
 | `relay.limits.upgradeRefillPerSecond` | `float64` | plugin connection refill rate per address |
 | `relay.limits.consentBurst` | `float64` | prompts one clan, or one member for a data request, may receive at once |
 | `relay.limits.consentRefillPerSecond` | `float64` | prompt refill rate per clan and per member |
+| `relay.limits.promptBurst` | `float64` | claim and verify prompts one address may send at once to one clan or player |
+| `relay.limits.promptRefillPerSecond` | `float64` | claim and verify prompt refill rate per address and clan or player |
 | `relay.limits.dataRequestSecondsMax` | `int64` | longest wait for a snapshot, or longest window, of one data request |
 | `relay.limits.dataRequestBytesMax` | `int64` | event bytes one data request collects before it answers |
 | `live` | `object` | the relay at this moment |

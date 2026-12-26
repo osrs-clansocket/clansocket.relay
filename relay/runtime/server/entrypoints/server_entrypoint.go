@@ -96,15 +96,20 @@ func main() {
 	ingest := listeners.NewSocketListener(ingestConfig, sessions, subscribers, batches, sockets, listeners.Consents{Claims: notary, Verifies: verifier, Data: dataRequests})
 	subscribe := listeners.NewConsumerListener(streamConfig, authority, revocations, subscribers, streams)
 
-	consentLimiter := throttling.NewKeyedLimiter(constants.ConsentBurst, constants.ConsentRefill, constants.LimiterIdle)
-	verifyConfig := endpoints.VerifyConfig{Wait: constants.ConsentWait}
+	promptLimiter := throttling.NewPromptLimiter(
+		throttling.NewKeyedLimiter(constants.PromptBurst, constants.PromptRefill, constants.LimiterIdle),
+		throttling.NewKeyedLimiter(constants.ConsentBurst, constants.ConsentRefill, constants.LimiterIdle),
+	)
+	dataLimiter := throttling.NewKeyedLimiter(constants.ConsentBurst, constants.ConsentRefill, constants.LimiterIdle)
+	claimConfig := endpoints.ClaimConfig{Wait: constants.ConsentWait, TrustForwarded: trustForwarded}
+	verifyConfig := endpoints.VerifyConfig{Wait: constants.ConsentWait, TrustForwarded: trustForwarded}
 
 	commands := endpoints.NewCommands(authority, revocations, sessions, commandTally)
 	revoke := endpoints.NewRevokes(authority, revocations, subscribers, commandTally)
-	claim := endpoints.NewClaimRequests(endpoints.ClaimConfig{Wait: constants.ConsentWait}, notary, sessions, consentLimiter)
-	verify := endpoints.NewVerifyRequests(verifyConfig, verifier, sessions, consentLimiter)
-	verifyClanless := endpoints.NewClanlessVerifyRequests(verifyConfig, verifier, sessions, consentLimiter)
-	data := endpoints.NewDataRequests(endpoints.DataRequestConfig{Wait: constants.ConsentWait}, authority, revocations, sessions, dataRequests, consentLimiter)
+	claim := endpoints.NewClaimRequests(claimConfig, notary, sessions, promptLimiter)
+	verify := endpoints.NewVerifyRequests(verifyConfig, verifier, sessions, promptLimiter)
+	verifyClanless := endpoints.NewClanlessVerifyRequests(verifyConfig, verifier, sessions, promptLimiter)
+	data := endpoints.NewDataRequests(endpoints.DataRequestConfig{Wait: constants.ConsentWait}, authority, revocations, sessions, dataRequests, dataLimiter)
 
 	facts := factories.RelayFacts(started, authority, ingestConfig, streamConfig)
 	facts.Version, facts.Commit, facts.BuiltAt = readers.BuildFacts(version)

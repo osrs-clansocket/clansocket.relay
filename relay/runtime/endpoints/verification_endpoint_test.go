@@ -12,7 +12,6 @@ import (
 	"relay/runtime/coordinators"
 	"relay/runtime/registries"
 	"relay/runtime/state"
-	"relay/runtime/throttling"
 )
 
 func serveVerifies(t *testing.T, v *VerifyRequests) *httptest.Server {
@@ -29,7 +28,7 @@ func TestVerifyResolvesOnTheHoldersConfirmation(t *testing.T) {
 	sessions := registries.NewSessions()
 	sess := pluginSession(sessions, "clan-1")
 
-	srv := serveVerifies(t, NewVerifyRequests(VerifyConfig{Wait: 3 * time.Second}, verifier, sessions, testLimiter()))
+	srv := serveVerifies(t, NewVerifyRequests(VerifyConfig{Wait: 3 * time.Second}, verifier, sessions, testPrompts()))
 
 	type result struct {
 		status      int
@@ -91,7 +90,7 @@ func TestClanlessVerifyPromptsOnlyThePlayersOwnSocket(t *testing.T) {
 	sessions.Open(stranger)
 
 	mux := http.NewServeMux()
-	mux.Handle("POST /v1/verify", NewClanlessVerifyRequests(VerifyConfig{Wait: 3 * time.Second}, verifier, sessions, testLimiter()))
+	mux.Handle("POST /v1/verify", NewClanlessVerifyRequests(VerifyConfig{Wait: 3 * time.Second}, verifier, sessions, testPrompts()))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
@@ -134,7 +133,7 @@ func TestVerifyWithNoClanMemberOnlineIsConflict(t *testing.T) {
 	verifier := coordinators.NewVerifier()
 	sessions := registries.NewSessions()
 
-	srv := serveVerifies(t, NewVerifyRequests(VerifyConfig{Wait: time.Second}, verifier, sessions, testLimiter()))
+	srv := serveVerifies(t, NewVerifyRequests(VerifyConfig{Wait: time.Second}, verifier, sessions, testPrompts()))
 
 	resp, err := http.Post(srv.URL+"/v1/clans/clan-1/verify", "application/json", strings.NewReader(`{"requestedRsn":"Bane"}`))
 	if err != nil {
@@ -149,8 +148,8 @@ func TestVerifyWithNoClanMemberOnlineIsConflict(t *testing.T) {
 
 func TestClanlessVerifyRefusesANameLongerThanTheGameAdmitsAheadOfTheLimiter(t *testing.T) {
 	mux := http.NewServeMux()
-	limiter := throttling.NewKeyedLimiter(1, 0, time.Minute)
-	mux.Handle("POST /v1/verify", NewClanlessVerifyRequests(VerifyConfig{Wait: time.Second}, coordinators.NewVerifier(), registries.NewSessions(), limiter))
+	sessions := registries.NewSessions()
+	mux.Handle("POST /v1/verify", NewClanlessVerifyRequests(VerifyConfig{Wait: 50 * time.Millisecond}, coordinators.NewVerifier(), sessions, onePrompt()))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
@@ -169,8 +168,19 @@ func TestClanlessVerifyRefusesANameLongerThanTheGameAdmitsAheadOfTheLimiter(t *t
 			t.Fatalf("a 13-character name returned %d, want 400", status)
 		}
 	}
-	if status := post("Twelve__chars"); status != http.StatusConflict {
-		t.Fatalf("a name of 12 characters after folding returned %d, want 409", status)
+	for range 2 {
+		if status := post("Twelve__chars"); status != http.StatusConflict {
+			t.Fatalf("a name of 12 characters with no player online returned %d, want 409 ahead of the limiter", status)
+		}
+	}
+	holder := &state.Session{ID: "plugin-holder", Out: make(chan types.Frame, 4)}
+	holder.SetAccount("hash-1", "Twelve chars")
+	sessions.Open(holder)
+	if status := post("Twelve__chars"); status != http.StatusGatewayTimeout {
+		t.Fatalf("the first verify that prompts the player returned %d, want 504", status)
+	}
+	if status := post("Twelve__chars"); status != http.StatusTooManyRequests {
+		t.Fatalf("the second verify returned %d, want 429", status)
 	}
 }
 
@@ -179,7 +189,7 @@ func TestVerifyTimesOutWithoutConfirmation(t *testing.T) {
 	sessions := registries.NewSessions()
 	pluginSession(sessions, "clan-1")
 
-	srv := serveVerifies(t, NewVerifyRequests(VerifyConfig{Wait: 100 * time.Millisecond}, verifier, sessions, testLimiter()))
+	srv := serveVerifies(t, NewVerifyRequests(VerifyConfig{Wait: 100 * time.Millisecond}, verifier, sessions, testPrompts()))
 
 	resp, err := http.Post(srv.URL+"/v1/clans/clan-1/verify", "application/json", strings.NewReader(`{"requestedRsn":"Bane"}`))
 	if err != nil {

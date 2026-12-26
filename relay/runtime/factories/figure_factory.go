@@ -46,6 +46,8 @@ func RelayFacts(started time.Time, authority *policies.GrantAuthority, ingest li
 			UpgradeRefillPerSecond:    constants.UpgradeRefill,
 			ConsentBurst:              constants.ConsentBurst,
 			ConsentRefillPerSecond:    constants.ConsentRefill,
+			PromptBurst:               constants.PromptBurst,
+			PromptRefillPerSecond:     constants.PromptRefill,
 			DataRequestSecondsMax:     constants.DataRequestSecondsMax,
 			DataRequestBytesMax:       constants.DataRequestBytesMax,
 		},

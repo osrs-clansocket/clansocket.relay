@@ -10,12 +10,14 @@ import (
 	"relay/core/rules"
 	"relay/core/types"
 	"relay/runtime/coordinators"
+	"relay/runtime/readers"
 	"relay/runtime/registries"
 	"relay/runtime/throttling"
 )
 
 type VerifyConfig struct {
-	Wait time.Duration
+	Wait           time.Duration
+	TrustForwarded bool
 }
 
 type VerifyRequests struct {
@@ -23,14 +25,14 @@ type VerifyRequests struct {
 	clanless bool
 	verifier *coordinators.Verifier
 	sessions *registries.Sessions
-	limiter  *throttling.KeyedLimiter
+	limiter  *throttling.PromptLimiter
 }
 
-func NewVerifyRequests(cfg VerifyConfig, verifier *coordinators.Verifier, sessions *registries.Sessions, limiter *throttling.KeyedLimiter) *VerifyRequests {
+func NewVerifyRequests(cfg VerifyConfig, verifier *coordinators.Verifier, sessions *registries.Sessions, limiter *throttling.PromptLimiter) *VerifyRequests {
 	return &VerifyRequests{cfg: cfg, verifier: verifier, sessions: sessions, limiter: limiter}
 }
 
-func NewClanlessVerifyRequests(cfg VerifyConfig, verifier *coordinators.Verifier, sessions *registries.Sessions, limiter *throttling.KeyedLimiter) *VerifyRequests {
+func NewClanlessVerifyRequests(cfg VerifyConfig, verifier *coordinators.Verifier, sessions *registries.Sessions, limiter *throttling.PromptLimiter) *VerifyRequests {
 	return &VerifyRequests{cfg: cfg, clanless: true, verifier: verifier, sessions: sessions, limiter: limiter}
 }
 
@@ -52,11 +54,17 @@ func (v *VerifyRequests) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	limitKey := clan
+	isOnline := v.sessions.HoldsClan(clan)
 	if v.clanless {
 		clan = ""
 		limitKey = clanlessLimitPrefix + rules.FoldRSN(body.RequestedRSN)
+		isOnline = v.sessions.HoldsRSN(body.RequestedRSN)
 	}
-	if !v.limiter.Allow(limitKey, time.Now()) {
+	if !isOnline {
+		w.WriteHeader(http.StatusConflict)
+		return
+	}
+	if !v.limiter.Allow(readers.ClientIP(r, v.cfg.TrustForwarded), limitKey, time.Now()) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		return
 	}

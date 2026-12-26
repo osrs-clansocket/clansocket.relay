@@ -244,7 +244,7 @@ func Spec(wire types.Wire, docs types.EventDocs) types.ProtocolSpec {
 			fields[name] = f
 		}
 		doc := docs.Events[event.Type]
-		s.Events = append(s.Events, types.SpecEvent{Type: event.Type,Summary: doc.Summary, Fields: fields, Example: doc.Example})
+		s.Events = append(s.Events, types.SpecEvent{Type: event.Type, Summary: doc.Summary, Fields: fields, Example: doc.Example})
 	}
 	s.Stats = StatsFields(reflect.TypeOf(types.Stats{}), "")
 	return s

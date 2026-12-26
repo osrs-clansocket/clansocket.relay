@@ -10,22 +10,24 @@ import (
 	"relay/core/factories"
 	"relay/core/rules"
 	"relay/runtime/coordinators"
+	"relay/runtime/readers"
 	"relay/runtime/registries"
 	"relay/runtime/throttling"
 )
 
 type ClaimConfig struct {
-	Wait time.Duration
+	Wait           time.Duration
+	TrustForwarded bool
 }
 
 type ClaimRequests struct {
 	cfg      ClaimConfig
 	notary   *coordinators.Notary
 	sessions *registries.Sessions
-	limiter  *throttling.KeyedLimiter
+	limiter  *throttling.PromptLimiter
 }
 
-func NewClaimRequests(cfg ClaimConfig, notary *coordinators.Notary, sessions *registries.Sessions, limiter *throttling.KeyedLimiter) *ClaimRequests {
+func NewClaimRequests(cfg ClaimConfig, notary *coordinators.Notary, sessions *registries.Sessions, limiter *throttling.PromptLimiter) *ClaimRequests {
 	return &ClaimRequests{cfg: cfg, notary: notary, sessions: sessions, limiter: limiter}
 }
 
@@ -33,10 +35,6 @@ func (c *ClaimRequests) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	clan := rules.FoldClan(r.PathValue("clanId"))
 	if clan == "" {
 		w.WriteHeader(http.StatusBadRequest)
-		return
-	}
-	if !c.limiter.Allow(clan, time.Now()) {
-		w.WriteHeader(http.StatusTooManyRequests)
 		return
 	}
 
@@ -52,6 +50,15 @@ func (c *ClaimRequests) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	key, err := base64.RawURLEncoding.Strict().DecodeString(body.ConsumerKey)
 	if err != nil || len(key) != ed25519.PublicKeySize {
 		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	if !c.sessions.HoldsClan(clan) {
+		w.WriteHeader(http.StatusConflict)
+		return
+	}
+	if !c.limiter.Allow(readers.ClientIP(r, c.cfg.TrustForwarded), clan, time.Now()) {
+		w.WriteHeader(http.StatusTooManyRequests)
 		return
 	}
 
