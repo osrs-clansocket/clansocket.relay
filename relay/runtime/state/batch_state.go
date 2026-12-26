@@ -59,13 +59,21 @@ func (b *Batches) Count() int {
 	return len(b.marks)
 }
 
+func (b *Batches) Prune(now time.Time) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.pruneLocked(now)
+}
+
 func (b *Batches) pruneDue(now time.Time) {
-	ms := now.UnixMilli()
-	if ms-b.prunedAt < b.window.Milliseconds() {
-		return
+	if now.UnixMilli()-b.prunedAt >= b.window.Milliseconds() {
+		b.pruneLocked(now)
 	}
-	b.prunedAt = ms
-	cutoff := ms - b.window.Milliseconds()
+}
+
+func (b *Batches) pruneLocked(now time.Time) {
+	b.prunedAt = now.UnixMilli()
+	cutoff := b.prunedAt - b.window.Milliseconds()
 	for account, mark := range b.marks {
 		if mark.seenAt < cutoff {
 			delete(b.marks, account)

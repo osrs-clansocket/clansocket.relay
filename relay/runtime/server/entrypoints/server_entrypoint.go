@@ -24,6 +24,7 @@ import (
 	"relay/runtime/readers"
 	"relay/runtime/registries"
 	"relay/runtime/reporters"
+	"relay/runtime/schedulers"
 	"relay/runtime/signals"
 	"relay/runtime/state"
 	"relay/runtime/throttling"
@@ -125,13 +126,18 @@ func main() {
 		Revocations: revocations,
 	})
 	emitter := emitters.New(reporter, pulse, constants.StatsInterval, constants.StatsReaders)
+	statsLimiter := throttling.NewAddressLimiter(constants.StatsBurst, constants.StatsRefill, constants.LimiterIdle)
 	stats := endpoints.NewStats(endpoints.StatsConfig{
-		Limiter:        throttling.NewAddressLimiter(constants.StatsBurst, constants.StatsRefill, constants.LimiterIdle),
+		Limiter:        statsLimiter,
 		TrustForwarded: trustForwarded,
 		Keepalive:      constants.StatsKeepalive,
 		PerAddress:     constants.StatsPerAddress,
 	}, emitter)
 	go emitter.Run(context.Background())
+	go schedulers.Pruning{
+		Interval: constants.PruneInterval,
+		Held:     []schedulers.Pruned{ingest, promptLimiter, dataLimiter, statsLimiter},
+	}.Run(context.Background())
 
 	mux := http.NewServeMux()
 	mux.Handle("/data", ingest)

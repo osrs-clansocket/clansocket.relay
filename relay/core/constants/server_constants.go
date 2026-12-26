@@ -15,8 +15,9 @@ const (
 	WideNetworkBits = 48
 	UpgradeBurst    = 20
 	UpgradeRefill   = 20.0 / 60.0
-	LimiterIdle     = 10 * time.Minute
+	LimiterIdle     = 9 * time.Minute
 	BatchWindow     = 10 * time.Minute
+	PruneInterval   = 30 * time.Second
 	LimiterKeys     = 16384
 	RSNLength       = 12
 	StatsBurst      = 30

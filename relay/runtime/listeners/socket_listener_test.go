@@ -20,6 +20,7 @@ import (
 	"relay/runtime/counters"
 	"relay/runtime/registries"
 	"relay/runtime/signals"
+	"relay/runtime/throttling"
 )
 
 func readPluginWire(t *testing.T) types.Wire {
@@ -235,6 +236,30 @@ func TestSilentSocketClosesOnIdentityTimeout(t *testing.T) {
 	if _, _, err := conn.Read(ctx); websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
 		t.Fatalf("a socket that never identified was not closed: %v", err)
 	}
+}
+
+func TestPruningReachesTheMarksAndTheLimiterOfNewSockets(t *testing.T) {
+	const address = "192.0.2.1"
+	cfg := testConfig()
+	cfg.UpgradeLimiter = throttling.NewAddressLimiter(1, 0, time.Second)
+	l := NewSocketListener(cfg, registries.NewSessions(), &recordingSink{}, noopCounters{}, noopCounters{}, Consents{})
+	now := time.Now()
+	l.batches.Fresh("account", "run", 1, now)
+	if !cfg.UpgradeLimiter.Allow(address, now) || cfg.UpgradeLimiter.Allow(address, now) {
+		t.Fatal("the limiter did not hold the address at its burst of 1")
+	}
+
+	later := now.Add(constants.BatchWindow + time.Second)
+	l.Prune(later)
+	if held := l.batches.Count(); held != 0 {
+		t.Errorf("%d delivery marks outlived the pruning", held)
+	}
+	if !cfg.UpgradeLimiter.Allow(address, later) {
+		t.Error("the spent bucket of an idle address outlived the pruning")
+	}
+
+	cfg.UpgradeLimiter = nil
+	NewSocketListener(cfg, registries.NewSessions(), &recordingSink{}, noopCounters{}, noopCounters{}, Consents{}).Prune(later)
 }
 
 func TestDeliveredFramesAreFlat(t *testing.T) {

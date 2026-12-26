@@ -83,9 +83,11 @@ func (l *KeyedLimiter) entry(key string, now time.Time) *keyed {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	l.pruneLocked(now)
 	e, ok := l.entries[held]
 	if !ok {
+		if len(l.entries) >= l.most {
+			l.pruneLocked(now)
+		}
 		if len(l.entries) >= l.most {
 			return nil
 		}
@@ -94,6 +96,28 @@ func (l *KeyedLimiter) entry(key string, now time.Time) *keyed {
 	}
 	e.lastSeen = now
 	return e
+}
+
+func (l *KeyedLimiter) Count() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.entries)
+}
+
+func (l *KeyedLimiter) Prune(now time.Time) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.pruneLocked(now)
+}
+
+func (p *PromptLimiter) Prune(now time.Time) {
+	p.callers.Prune(now)
+	p.targets.Prune(now)
+}
+
+func (a *AddressLimiter) Prune(now time.Time) {
+	a.near.Prune(now)
+	a.wide.Prune(now)
 }
 
 func (l *KeyedLimiter) pruneLocked(now time.Time) {

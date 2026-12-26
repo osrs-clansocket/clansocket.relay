@@ -117,6 +117,13 @@ func (l *SocketListener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	l.run(r.Context(), conn)
 }
 
+func (l *SocketListener) Prune(now time.Time) {
+	l.batches.Prune(now)
+	if l.cfg.UpgradeLimiter != nil {
+		l.cfg.UpgradeLimiter.Prune(now)
+	}
+}
+
 func (l *SocketListener) run(parent context.Context, conn *websocket.Conn) {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()

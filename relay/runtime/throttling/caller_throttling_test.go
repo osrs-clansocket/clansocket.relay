@@ -45,7 +45,7 @@ func TestKeyedLimiterEvictsIdleKeys(t *testing.T) {
 	limiter := NewKeyedLimiter(1, 1, time.Second)
 
 	limiter.Allow("clan-a", now)
-	limiter.Allow("clan-b", now.Add(2*time.Second))
+	limiter.Prune(now.Add(2 * time.Second))
 
 	limiter.mu.Lock()
 	_, present := limiter.entries[sha256.Sum256([]byte("clan-a"))]
