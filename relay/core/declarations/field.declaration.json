@@ -284,7 +284,7 @@
             }
         },
         "container_delta": {
-            "summary": "What changed in a container, sent beside the new container snapshot.",
+            "summary": "What changed in a container. Sent with the Inventory switch, beside the new container snapshot.",
             "fields": {
                 "containerLabel": { "type": "string", "meaning": "INVENTORY, EQUIPMENT or SEED_VAULT." },
                 "cause": {

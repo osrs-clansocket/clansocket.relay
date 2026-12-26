@@ -166,6 +166,30 @@ func TestEachRefusedConditionNamesItsResend(t *testing.T) {
 	}
 }
 
+func TestARefusalToResendThatFindsNoRoomEndsTheSocket(t *testing.T) {
+	now := time.Now()
+	for name, given := range map[string]struct {
+		room   int
+		events int
+		ended  bool
+	}{
+		"a pause with no room":   {0, 2, true},
+		"a pause with room":      {1, 2, false},
+		"for good, with no room": {0, 101, false},
+	} {
+		ended := false
+		sess := identifiedSession(now)
+		sess.Bucket = throttling.NewBucket(1, 0, now)
+		sess.Out = make(chan types.Frame, given.room)
+		sess.End = func() { ended = true }
+
+		limitedListener(&countingSink{}, 100).consume(nil, sess, batchOf(given.events, 1, 1))
+		if ended != given.ended {
+			t.Errorf("%s: the socket ended is %v, want %v", name, ended, given.ended)
+		}
+	}
+}
+
 func TestAThrottledSocketWithNoIdentityIsToldOfTheRateAlone(t *testing.T) {
 	now := time.Now()
 	sess := &state.Session{Bucket: throttling.NewBucket(0, 0, now), Out: make(chan types.Frame, 4)}

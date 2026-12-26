@@ -343,7 +343,7 @@ curl -sS -X POST https://api.clansocket.com/v1/clans/iron%20foundry/commands \
   ]
 }</code></pre>
 </details>
-<details class="ref" id="event-container_delta" data-search><summary><code>container_delta</code> <span class="ref__note">What changed in a container, sent beside the new container snapshot.</span></summary>
+<details class="ref" id="event-container_delta" data-search><summary><code>container_delta</code> <span class="ref__note">What changed in a container. Sent with the Inventory switch, beside the new container snapshot.</span></summary>
 <table><caption class="skip">container_delta fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>cause</code></td><td data-label="Type">ItemCause or null</td><td data-label="Meaning">The menu option the player chose just before the change, when there was one.</td></tr><tr><td data-label="Field"><code>changes</code></td><td data-label="Type">ItemChange[]</td><td data-label="Meaning">What changed, one entry per item.</td></tr><tr><td data-label="Field"><code>containerLabel</code></td><td data-label="Type">string</td><td data-label="Meaning">INVENTORY, EQUIPMENT or SEED_VAULT.</td></tr></tbody></table>
 <pre class="code__single" data-lang="json"><code>{
   &#34;type&#34;: &#34;container_delta&#34;,

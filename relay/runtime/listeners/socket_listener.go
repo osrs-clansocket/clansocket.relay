@@ -198,9 +198,11 @@ func (l *SocketListener) closeSession(sess *state.Session) {
 	l.sockets.Closed(sess.Closing.Or(constants.CauseConnectionLost), time.Since(sess.OpenedAt))
 }
 
-func (l *SocketListener) send(sess *state.Session, f types.Frame) {
+func (l *SocketListener) send(sess *state.Session, f types.Frame) bool {
 	select {
 	case sess.Out <- f:
+		return true
 	default:
+		return false
 	}
 }

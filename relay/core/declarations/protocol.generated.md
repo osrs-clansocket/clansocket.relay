@@ -239,7 +239,7 @@ The full contents of the inventory, the worn equipment or the seed vault. Sent w
 
 ### container_delta
 
-What changed in a container, sent beside the new container snapshot.
+What changed in a container. Sent with the Inventory switch, beside the new container snapshot.
 
 | field | type | meaning |
 | --- | --- | --- |

@@ -91,6 +91,28 @@ func TestEveryPluginEventIsDocumented(t *testing.T) {
 	}
 }
 
+func TestEveryEventNamesItsSwitchOrIsAlwaysSent(t *testing.T) {
+	wire, docs := testWire(t), testDocs(t)
+	if len(wire.Switches) == 0 {
+		t.Fatal("the plugin wire declaration names no switch")
+	}
+	named := make(map[string]string)
+	for _, s := range wire.Switches {
+		for _, event := range s.Events {
+			named[event] = "Sent with the " + s.Name + " switch"
+		}
+	}
+	for _, m := range wire.Events {
+		want, gated := named[m.Type]
+		if !gated {
+			want = "Always sent"
+		}
+		if !strings.Contains(docs.Events[m.Type].Summary, want) {
+			t.Errorf("the summary of event %q does not hold %q", m.Type, want)
+		}
+	}
+}
+
 func TestEveryStatsFieldIsDescribed(t *testing.T) {
 	for _, f := range StatsFields(reflect.TypeOf(types.Stats{}), "") {
 		if f.Note == "" {

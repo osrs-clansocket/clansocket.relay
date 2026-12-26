@@ -42,8 +42,11 @@ func refusalOf(reason predicates.Reason) *refusal {
 }
 
 func (l *SocketListener) refuse(sess *state.Session, seq int64, given refusal) {
-	if seq > 0 {
-		l.send(sess, factories.Refused(seq, given.reason, given.resend))
+	if seq <= 0 || l.send(sess, factories.Refused(seq, given.reason, given.resend)) {
+		return
+	}
+	if given.resend != constants.ResendNever {
+		sess.End()
 	}
 }
 
