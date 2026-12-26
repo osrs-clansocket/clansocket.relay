@@ -1,4 +1,4 @@
-import { HEIGHT, PAD, type Point, WIDTH, segments } from "../../core/converters/chart.converter.ts";
+import { HEIGHT, MARK, PAD, type Point, WIDTH, across, segments } from "../../core/converters/chart.converter.ts";
 import { dateTime, shortTime } from "../../core/formatters/figure.formatter.ts";
 import { field, listOf, numberOf } from "../../core/readers/json.reader.ts";
 import { cell } from "../builders/element.builder.ts";
@@ -46,10 +46,7 @@ const pointValue = function pointValue(spec: ChartSpec, point: Point): string {
 
 const pointRow = function pointRow(spec: ChartSpec, point: Point): HTMLTableRowElement {
     const row = document.createElement("tr");
-    row.append(
-        cell("td", dateTime.format(new Date(point.t))),
-        cell("td", pointValue(spec, point), "num"),
-    );
+    row.append(cell("td", dateTime.format(new Date(point.t))), cell("td", pointValue(spec, point), "num"));
     return row;
 };
 
@@ -76,7 +73,7 @@ const chartCaption = function chartCaption(spec: ChartSpec, last: number | null)
         caption.append(cell("span", `Peak ${spec.format(spec.peak)}`, "chart__peak"));
     }
     if (spec.partial.size > 0) {
-        caption.append(cell("span", `Down in part of ${String(spec.partial.size)} steps`, "chart__peak"));
+        caption.append(cell("span", `Steps down in part: ${String(spec.partial.size)}`, "chart__peak"));
     }
     return caption;
 };
@@ -93,6 +90,12 @@ const chartPlot = function chartPlot(spec: ChartSpec, max: number): Element {
     );
     for (const run of segments(spec.points, spec.from, spec.to, max)) {
         svg.append(svgElement("polyline", { class: "chart__line", points: run.join(" ") }));
+    }
+    for (const step of spec.partial) {
+        const x = across(step, spec.from, spec.to).toFixed(1);
+        svg.append(
+            svgElement("line", { class: "chart__down", x1: x, x2: x, y1: HEIGHT - PAD, y2: HEIGHT - PAD - MARK }),
+        );
     }
     return svg;
 };
