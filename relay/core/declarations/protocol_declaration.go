@@ -21,10 +21,6 @@ func Hash() string {
 	return hex.EncodeToString(sum[:])
 }
 
-func Contract() []byte {
-	return wireContract
-}
-
 func Wire() []byte {
 	return pluginWire
 }

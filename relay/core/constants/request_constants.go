@@ -8,15 +8,10 @@ const (
 )
 
 const (
-	FieldRequester     = "requester"
-	FieldSwitches      = "switches"
-	FieldSwitch        = "switch"
-	FieldMode          = "mode"
-	FieldSeconds       = "seconds"
-	FieldItems         = "items"
-	FieldSent          = "sent"
-	FieldMissing       = "missing"
-	FieldPluginVersion = "pluginVersion"
+	FieldRequester = "requester"
+	FieldSwitches  = "switches"
+	FieldMode      = "mode"
+	FieldSeconds   = "seconds"
 )
 
 const (

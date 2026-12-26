@@ -1,6 +1,8 @@
 package writers
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"strings"
 	"testing"
 
@@ -27,7 +29,8 @@ func sources(t *testing.T) (types.Wire, types.EventDocs) {
 
 func TestGeneratedContractIsNotStale(t *testing.T) {
 	wire, docs := sources(t)
-	if string(declarations.Contract()) != ProtocolMarkdown(wire, docs) {
+	sum := sha256.Sum256([]byte(ProtocolMarkdown(wire, docs)))
+	if declarations.Hash() != hex.EncodeToString(sum[:]) {
 		t.Fatalf("the protocol declaration is stale; %s", regenerate)
 	}
 }
