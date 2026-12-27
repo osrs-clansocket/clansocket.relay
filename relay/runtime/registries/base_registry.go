@@ -26,12 +26,13 @@ func (p *Pending[T]) Cancel(id int64) {
 	delete(p.entries, id)
 }
 
-func (p *Pending[T]) Take(id int64) (T, bool) {
+func (p *Pending[T]) Take(id int64, admits func(T) bool) (T, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	entry, ok := p.entries[id]
-	if ok {
-		delete(p.entries, id)
+	if !ok || !admits(entry) {
+		return entry, false
 	}
-	return entry, ok
+	delete(p.entries, id)
+	return entry, true
 }

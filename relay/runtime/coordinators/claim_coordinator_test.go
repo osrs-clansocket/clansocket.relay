@@ -85,6 +85,24 @@ func TestNotaryRefusesAClaimOfNoClan(t *testing.T) {
 	}
 }
 
+func TestNotaryKeepsAClaimARefusedAnswerNamed(t *testing.T) {
+	notary, _ := testNotary(t)
+	id, result := notary.Open("varietyz", consumerKey(t))
+
+	if notary.Complete(id, "other-clan", confirmedBy("Owner"), time.Now()) {
+		t.Fatal("a consent from another clan minted a grant")
+	}
+	if notary.Complete(id, "varietyz", confirmedBy("Member"), time.Now()) {
+		t.Fatal("a member rank minted a grant")
+	}
+	if !notary.Complete(id, "varietyz", confirmedBy("Owner"), time.Now()) {
+		t.Fatal("a refused answer ended a claim that waited for its owner")
+	}
+	if claimed := <-result; claimed.Confirmer.ClanRank != "Owner" {
+		t.Fatalf("the claim was answered by %+v, want the owner", claimed.Confirmer)
+	}
+}
+
 func TestNotaryRefusesAnUnknownRequest(t *testing.T) {
 	notary, _ := testNotary(t)
 	if notary.Complete(999, "varietyz", confirmedBy("Owner"), time.Now()) {

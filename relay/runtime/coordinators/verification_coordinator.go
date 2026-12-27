@@ -43,8 +43,10 @@ func (v *Verifier) Cancel(id int64) {
 }
 
 func (v *Verifier) Complete(id int64, respondingClan, rsn, accountHash string) bool {
-	c, ok := v.pending.Take(id)
-	if !ok || (!c.anyClan && c.clanName != respondingClan) || rules.FoldRSN(rsn) != c.requestedRSN {
+	c, ok := v.pending.Take(id, func(waiting verification) bool {
+		return (waiting.anyClan || waiting.clanName == respondingClan) && rules.FoldRSN(rsn) == waiting.requestedRSN
+	})
+	if !ok {
 		return false
 	}
 

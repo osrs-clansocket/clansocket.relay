@@ -51,6 +51,24 @@ func TestClanlessVerificationResolvesFromAnyClan(t *testing.T) {
 	}
 }
 
+func TestVerifierKeepsARequestARefusedAnswerNamed(t *testing.T) {
+	verifier := NewVerifier()
+	id, result := verifier.Open("varietyz", "Zezima")
+
+	if verifier.Complete(id, "other-clan", "Zezima", "hash-7") {
+		t.Fatal("a response from another clan resolved the request")
+	}
+	if verifier.Complete(id, "varietyz", "Impostor", "hash-8") {
+		t.Fatal("a different rsn resolved the request")
+	}
+	if !verifier.Complete(id, "varietyz", "Zezima", "hash-9") {
+		t.Fatal("a refused answer ended a request that waited for its player")
+	}
+	if res := <-result; res.AccountHash != "hash-9" {
+		t.Fatalf("the verification resolved to %+v, want hash-9", res)
+	}
+}
+
 func TestVerifierRefusesAnUnknownRequest(t *testing.T) {
 	verifier := NewVerifier()
 	if verifier.Complete(999, "varietyz", "Zezima", "hash-4") {
