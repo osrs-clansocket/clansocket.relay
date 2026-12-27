@@ -74,7 +74,12 @@ func TestKeyedLimiterHoldsNoMoreKeysThanItsCount(t *testing.T) {
 	if held != 3 {
 		t.Fatalf("the limiter holds %d keys past its count of 3", held)
 	}
-	if !limiter.Allow("after-the-idle", now.Add(2*time.Second)) {
+	later := now.Add(2 * time.Second)
+	if limiter.Allow("before-the-timer", later) || limiter.Count() != 3 {
+		t.Fatal("a new key cleared the full store in place of the timer")
+	}
+	limiter.Prune(later)
+	if !limiter.Allow("after-the-timer", later) {
 		t.Fatal("a new key was refused after the idle keys left")
 	}
 }

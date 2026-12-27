@@ -1,6 +1,8 @@
 package state
 
 import (
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -20,6 +22,27 @@ func TestAResentBatchOfTheSameRunIsHeldOnce(t *testing.T) {
 	}
 	if !batches.Fresh("other", "run-a", 1, now) {
 		t.Fatal("one account's origin refused another account's batch")
+	}
+}
+
+func TestABatchResentOnManySocketsAtOnceIsFreshOnce(t *testing.T) {
+	const sockets, origins = 8, 100
+	batches := NewBatches(time.Minute)
+	now := time.Now()
+	for origin := int64(1); origin <= origins; origin++ {
+		var fresh atomic.Int64
+		var group sync.WaitGroup
+		for range sockets {
+			group.Go(func() {
+				if batches.Fresh("acct", "run-a", origin, now) {
+					fresh.Add(1)
+				}
+			})
+		}
+		group.Wait()
+		if fresh.Load() != 1 {
+			t.Fatalf("origin %d passed %d times, want 1", origin, fresh.Load())
+		}
 	}
 }
 

@@ -105,6 +105,12 @@ func (f *fakeDataSink) counts() (int, int, int) {
 	return len(f.responses), len(f.items), len(f.gone)
 }
 
+func firstOf[T any](mu *sync.Mutex, held *[]T) T {
+	mu.Lock()
+	defer mu.Unlock()
+	return (*held)[0]
+}
+
 func TestEveryPluginSendIsHandled(t *testing.T) {
 	checks := map[string]func(ctx context.Context, t *testing.T, h *harness, conn *websocket.Conn){
 		constants.TypeHello: func(context.Context, *testing.T, *harness, *websocket.Conn) {},
@@ -112,7 +118,7 @@ func TestEveryPluginSendIsHandled(t *testing.T) {
 		constants.TypeClaimResponse: func(ctx context.Context, t *testing.T, h *harness, conn *websocket.Conn) {
 			send(ctx, t, conn, map[string]any{"type": "claim_consent_response", "requestId": 7, "action": "confirm", "clanProof": map[string]any{"roster": []string{"Bane"}}})
 			waitFor(t, func() bool { return h.claims.count() == 1 })
-			call := h.claims.calls[0]
+			call := firstOf(&h.claims.mu, &h.claims.calls)
 			if call.id != 7 || call.clan != "varietyz" || call.confirmer.RSN != "Bane" || call.confirmer.ClanRank != "Owner" || string(call.confirmer.ClanProof) != `{"roster":["Bane"]}` {
 				t.Fatalf("the claim response reached the notary as %+v", call)
 			}
@@ -120,7 +126,7 @@ func TestEveryPluginSendIsHandled(t *testing.T) {
 		constants.TypeRSNVerifyResponse: func(ctx context.Context, t *testing.T, h *harness, conn *websocket.Conn) {
 			send(ctx, t, conn, map[string]any{"type": "rsn_verify_response", "requestId": 11, "action": "confirm", "clanProof": nil})
 			waitFor(t, func() bool { return h.verifies.count() == 1 })
-			if call := h.verifies.calls[0]; call.id != 11 || call.rsn != "Bane" || call.accountHash != "h-1" {
+			if call := firstOf(&h.verifies.mu, &h.verifies.calls); call.id != 11 || call.rsn != "Bane" || call.accountHash != "h-1" {
 				t.Fatalf("the verify response reached the verifier as %+v", call)
 			}
 		},
@@ -131,14 +137,14 @@ func TestEveryPluginSendIsHandled(t *testing.T) {
 		constants.TypeDataRequestResponse: func(ctx context.Context, t *testing.T, h *harness, conn *websocket.Conn) {
 			send(ctx, t, conn, map[string]any{"type": "data_request_response", "requestId": 5, "action": "confirm"})
 			waitFor(t, func() bool { n, _, _ := h.data.counts(); return n == 1 })
-			if call := h.data.responses[0]; call.id != 5 || call.clan != "varietyz" || call.accountHash != "h-1" || call.action != "confirm" {
+			if call := firstOf(&h.data.mu, &h.data.responses); call.id != 5 || call.clan != "varietyz" || call.accountHash != "h-1" || call.action != "confirm" {
 				t.Fatalf("the data request response reached the registry as %+v", call)
 			}
 		},
 		constants.TypeDataRequestItems: func(ctx context.Context, t *testing.T, h *harness, conn *websocket.Conn) {
 			send(ctx, t, conn, map[string]any{"type": "data_request_items", "requestId": 5, "items": []map[string]any{{"switch": "streamBank", "event": map[string]any{"type": "bank_open", "items": []int{}}}}})
 			waitFor(t, func() bool { _, n, _ := h.data.counts(); return n == 1 })
-			if call := h.data.items[0]; call.id != 5 || call.accountHash != "h-1" || call.switchName != "streamBank" || !strings.Contains(call.event, `"bank_open"`) {
+			if call := firstOf(&h.data.mu, &h.data.items); call.id != 5 || call.accountHash != "h-1" || call.switchName != "streamBank" || !strings.Contains(call.event, `"bank_open"`) {
 				t.Fatalf("the data request item reached the registry as %+v", call)
 			}
 			if h.sink.types()["bank_open"] != 0 {
@@ -173,7 +179,7 @@ func TestLogoutEndsTheMembersDataRequest(t *testing.T) {
 
 	send(ctx, t, conn, batch(2, map[string]any{"type": "login_state", "state": constants.StateLoginScreen}))
 	waitFor(t, func() bool { _, _, n := h.data.counts(); return n == 1 })
-	if h.data.gone[0] != "h-1" {
-		t.Fatalf("the logout ended the data request of %q, want h-1", h.data.gone[0])
+	if gone := firstOf(&h.data.mu, &h.data.gone); gone != "h-1" {
+		t.Fatalf("the logout ended the data request of %q, want h-1", gone)
 	}
 }

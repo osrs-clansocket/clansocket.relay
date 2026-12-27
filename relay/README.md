@@ -44,7 +44,7 @@ The design is fixed by the four positions in `documents/contexts/conduit.context
 ```sh EXAMPLE: Run the relay's own gate
 ```
 
-`relay-verify` compiles the page through `relay-web`, builds, vets and tests the module, and checks the plugin wire contract. The steps also run alone: `relay-web`, `relay-build`, `relay-vet`, `relay-test`, `relay-wire`, `relay-wire-check` to compare and write nothing, `relay-contract` and `relay-brand`.
+`relay-verify` compiles the page through `relay-web`, builds, vets and tests the module, and checks the plugin wire contract. Its tests run under Go's race detector, which needs a C compiler. The steps also run alone: `relay-web`, `relay-build`, `relay-vet`, `relay-test`, `relay-wire`, `relay-wire-check` to compare and write nothing, `relay-contract` and `relay-brand`.
 
 To see events pass on one machine, start the relay in one terminal of this folder, once `relay-web` has compiled the page. The seed below is new at each start and is never printed. A server keeps one seed, as each grant is signed with it.
 

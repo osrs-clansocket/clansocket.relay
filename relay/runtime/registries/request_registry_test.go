@@ -2,6 +2,7 @@ package registries
 
 import (
 	"encoding/json"
+	"sync/atomic"
 	"testing"
 
 	"relay/core/constants"
@@ -34,6 +35,51 @@ func TestByteCapEndsTheRequest(t *testing.T) {
 	}
 	if answer := d.Close(id); len(answer.Items) != 1 || answer.Missing[0] != "streamLoot" {
 		t.Fatalf("the capped request answered %+v, want the item under the cap", answer)
+	}
+}
+
+func TestAMemberHasOneOpenRequestAmongManyCallers(t *testing.T) {
+	const callers, rounds = 16, 50
+	d := NewDataRequests(1 << 10)
+	for range rounds {
+		var opened, held atomic.Int64
+		sideBySide(callers, func(int) {
+			id, _, _, ok := d.Open(DataRequestOpening{ClanID: "clan-1", AccountHash: "h-1"})
+			if ok {
+				opened.Add(1)
+				held.Store(id)
+			}
+		})
+		if opened.Load() != 1 {
+			t.Fatalf("%d callers opened a request for one member, want 1", opened.Load())
+		}
+		d.Close(held.Load())
+	}
+}
+
+func TestTheByteCapHoldsWhileItemsAndEndingsArriveTogether(t *testing.T) {
+	const kept, senders = 5, 16
+	item := json.RawMessage(`{"type":"bank_open"}`)
+	d := NewDataRequests(kept*len(item) + 1)
+	id, _, done := openWindow(t, d)
+	d.Respond(id, "clan-1", "h-1", constants.ActionConfirm)
+
+	sideBySide(senders, func(int) { d.Collect(id, "clan-1", "h-1", "streamBank", item) })
+	sideBySide(senders, func(worker int) {
+		if worker%2 == 0 {
+			d.Gone("h-1")
+			return
+		}
+		d.Respond(id, "clan-1", "h-1", constants.ActionStop)
+	})
+
+	select {
+	case <-done:
+	default:
+		t.Fatal("the request stands open after its endings")
+	}
+	if answer := d.Close(id); len(answer.Items) != kept {
+		t.Fatalf("the request kept %d items under a cap of %d", len(answer.Items), kept)
 	}
 }
 

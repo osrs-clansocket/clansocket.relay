@@ -35,6 +35,20 @@ func TestGeneratedContractIsNotStale(t *testing.T) {
 	}
 }
 
+func TestTheThreeTextsAreTheSameOnEachRun(t *testing.T) {
+	const runs = 20
+	wire, docs := sources(t)
+	texts := func() [3]string {
+		return [3]string{ProtocolMarkdown(wire, docs), ProtocolHTML(wire, docs), ProtocolJSON(wire, docs)}
+	}
+	first := texts()
+	for run := range runs {
+		if texts() != first {
+			t.Fatalf("run %d wrote another text from the same declarations", run)
+		}
+	}
+}
+
 func TestEachTableRowHasTheCellsOfItsHeader(t *testing.T) {
 	wire, docs := sources(t)
 	columns, rows := 0, 0

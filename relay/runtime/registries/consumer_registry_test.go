@@ -75,6 +75,34 @@ func TestFullSubscriberDropsRatherThanBlocks(t *testing.T) {
 	}
 }
 
+func TestEachEventIsDeliveredOrCountedWhileStreamsComeAndGo(t *testing.T) {
+	const workers, rounds, room = 8, 50, 100
+	subs := NewSubscribers()
+	stays := state.NewSubscription("stays", "clan-1", nil, room)
+	subs.Subscribe(stays)
+
+	sideBySide(workers, func(worker int) {
+		for round := range rounds {
+			passing := state.NewSubscription(fmt.Sprintf("%d-%d", worker, round), "clan-2", nil, workers*rounds)
+			passing.GrantID = passing.ID
+			subs.Subscribe(passing)
+			subs.Forward(tagged("clan-1", "loot"))
+			subs.Forward(tagged("clan-2", "loot"))
+			passing.Subscribe([]string{"xp"})
+			subs.Census()
+			subs.EndGrant("clan-2", passing.GrantID)
+			subs.Unsubscribe("clan-2", passing.ID)
+		}
+	})
+
+	if len(stays.Out) != room || subs.Dropped() != workers*rounds-room {
+		t.Fatalf("%d delivered and %d dropped, want %d and %d", len(stays.Out), subs.Dropped(), room, workers*rounds-room)
+	}
+	if subs.Count() != 1 {
+		t.Fatalf("%d streams stand after each passing one left, want 1", subs.Count())
+	}
+}
+
 func TestOneSlowSubscriberDoesNotStarveAnother(t *testing.T) {
 	subs := NewSubscribers()
 	slow := state.NewSubscription("slow", "clan-1", nil, 0)

@@ -86,9 +86,6 @@ func (l *KeyedLimiter) entry(key string, now time.Time) *keyed {
 	e, ok := l.entries[held]
 	if !ok {
 		if len(l.entries) >= l.most {
-			l.pruneLocked(now)
-		}
-		if len(l.entries) >= l.most {
 			return nil
 		}
 		e = &keyed{bucket: NewBucket(l.capacity, l.refill, now)}
@@ -105,9 +102,16 @@ func (l *KeyedLimiter) Count() int {
 }
 
 func (l *KeyedLimiter) Prune(now time.Time) {
+	if l.idle <= 0 {
+		return
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.pruneLocked(now)
+	for k, e := range l.entries {
+		if now.Sub(e.lastSeen) > l.idle {
+			delete(l.entries, k)
+		}
+	}
 }
 
 func (p *PromptLimiter) Prune(now time.Time) {
@@ -118,15 +122,4 @@ func (p *PromptLimiter) Prune(now time.Time) {
 func (a *AddressLimiter) Prune(now time.Time) {
 	a.near.Prune(now)
 	a.wide.Prune(now)
-}
-
-func (l *KeyedLimiter) pruneLocked(now time.Time) {
-	if l.idle <= 0 {
-		return
-	}
-	for k, e := range l.entries {
-		if now.Sub(e.lastSeen) > l.idle {
-			delete(l.entries, k)
-		}
-	}
 }
