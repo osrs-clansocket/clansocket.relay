@@ -60,7 +60,10 @@
                         </tr>
                         <tr>
                             <th scope="row">Errors</th>
-                            <td>An HTTP status code with an empty body. Each step lists the codes it can return.</td>
+                            <td>
+                                An HTTP status code. The body is empty, except that a data request names its reason with
+                                <code>403</code> and <code>409</code>. Each step lists the codes it can return.
+                            </td>
                         </tr>
                         <tr>
                             <th scope="row">Grant lifetime</th>
@@ -906,15 +909,142 @@ if (res.status === 200) {
                     ><code>{ "data": { "rsn": "Zezima", "accountHash": "4519273648123" } }</code></pre>
                 </div>
                 <p>
-                    The outcomes match the claim: <code>409</code> when nobody with that name is online,
+                    The outcomes match the claim: <code>400</code> for an empty name or one over 12 characters,
+                    <code>409</code> when nobody with that name is online,
                     <code>429</code> after too many prompts, and <code>504</code> when the player does not confirm in
                     time. Store <code>accountHash</code> with your user: it stays the same when the player changes their
                     name, and it is the <code>accountHash</code> on every stream event.
                 </p>
             </article>
 
+            <article class="guide__step" data-step="request" data-title="Ask a member for data">
+                <h3>9. Ask a member for data</h3>
+                <p>
+                    To read one member's data once, send a signed
+                    <code>POST /v1/clans/{clanId}/data-requests</code> with the same headers as a command. The member sees
+                    a prompt that names your service, the streams and the time. On their confirmation the plugin sends
+                    those streams, also one the member turned off, and the relay returns them in its answer. None of it
+                    reaches your event stream.
+                </p>
+                <table class="facts">
+                    <thead>
+                        <tr>
+                            <th>Body field</th>
+                            <th>Meaning</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>accountHash</code></td>
+                            <td>The member's account, from step 8 or a stream event.</td>
+                        </tr>
+                        <tr>
+                            <td><code>requestingName</code></td>
+                            <td>Your service's name as the member sees it.</td>
+                        </tr>
+                        <tr>
+                            <td><code>requester</code></td>
+                            <td>The person who asks through your service. The prompt shows it beside your name.</td>
+                        </tr>
+                        <tr>
+                            <td><code>switches</code></td>
+                            <td>The streams you ask for, each once, such as <code>streamBank</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><code>mode</code></td>
+                            <td>
+                                <code>snapshot</code> for one event of each stream, or <code>window</code> for every
+                                event until the time ends.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>seconds</code></td>
+                            <td>
+                                How long the relay collects after the confirmation, from 1 to 300. It stops earlier once
+                                every stream of a snapshot has arrived, when the member presses Stop or logs out, or at 4 MiB.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="code" data-code>
+                    <pre data-lang="node"><code>const res = await signedPost(clan, "data-requests", grant, {
+    accountHash: "<span class="fill">4519273648123</span>",
+    requestingName: "<span class="fill">My Clan Site</span>",
+    requester: "<span class="fill">Clan owner Zezima</span>",
+    switches: ["streamSkillsSnapshot", "streamBank"],
+    mode: "snapshot",
+    seconds: 60,
+});
+if (res.status === 200) {
+    const { data } = await res.json(); // data.items, data.sent, data.missing
+}</code></pre>
+                    <pre data-lang="json"><code>{
+  "data": {
+    "items": [{ "switch": "streamSkillsSnapshot", "event": "stats", "data": { "type": "stats", "hash": "…" } }],
+    "sent": ["streamSkillsSnapshot"],
+    "missing": ["streamBank"]
+  }
+}</code></pre>
+                </div>
+                <p>
+                    The request stays open while the member decides, up to
+                    <span data-k="relay.limits.consentWaitSeconds" data-f="words">60 seconds</span>, and then for up to
+                    <code>seconds</code>. Set your client's timeout above the sum of both.
+                </p>
+                <table class="facts">
+                    <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th>What happened</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>200</code></td>
+                            <td>
+                                The member confirmed. <code>missing</code> names the streams that sent nothing. The bank
+                                is one until the member has opened it in this session.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>400</code></td>
+                            <td>
+                                There is no <code>accountHash</code> or no switch, a switch is unknown or repeated, or
+                                <code>mode</code> or <code>seconds</code> is outside its values.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>401</code></td>
+                            <td>The grant, the timestamp or the signature was refused, as for a command.</td>
+                        </tr>
+                        <tr>
+                            <td><code>403</code></td>
+                            <td>
+                                <code>{"reason":"declined"}</code>: the member rejected the prompt or did not answer in
+                                time.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>409</code></td>
+                            <td>
+                                <code>{"reason":"not_connected"}</code>: the member is not online with the plugin, or
+                                logged out before anything arrived.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><code>426</code></td>
+                            <td>The member's plugin is older than version 1.1.0.</td>
+                        </tr>
+                        <tr>
+                            <td><code>429</code></td>
+                            <td>Too many prompts for this clan or member, or the member has an open request.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </article>
+
             <article class="guide__step" data-step="revoke" data-title="Revoke and your duties">
-                <h3>9. Revoke, and what your service owns</h3>
+                <h3>10. Revoke, and what your service owns</h3>
                 <p>
                     To end access to a clan, send a signed <code>POST /v1/clans/{clanId}/revoke</code> with the body
                     <code>{}</code>, using the same headers as a command. The relay closes your open streams for that

@@ -85,6 +85,24 @@
             </table>
         </div>
         <div class="card">
+            <h3>Data requests</h3>
+            <table>
+                <caption class="skip">
+                    Data requests by outcome
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Outcome</th>
+                        <th scope="col">Count</th>
+                    </tr>
+                </thead>
+                <tbody
+                    data-map="totals.dataRequests"
+                    data-empty="No data requests yet. Outcomes appear here: completed, declined, no plugin online, plugin outdated, rate-limited, unauthorized, bad request."
+                ></tbody>
+            </table>
+        </div>
+        <div class="card">
             <h3>Commands by type</h3>
             <table>
                 <caption class="skip">

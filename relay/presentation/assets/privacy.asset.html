@@ -29,6 +29,11 @@
                 writes it to the streams that clan has allowed. The event exists in memory only while it is being
                 delivered.
             </p>
+            <p>
+                The answer to a data request you confirmed is the exception. The relay collects it in memory for up to
+                <span data-k="relay.limits.dataRequestSecondsMax" data-f="words">5 minutes</span>, hands it to the
+                service that asked and drops it.
+            </p>
             <p>The relay writes no event to disk. It keeps no log of events, no retry queue and no copy for later.</p>
         </div>
         <div class="card">
@@ -51,7 +56,7 @@
 
 <section aria-labelledby="policy-h">
     <h2 id="policy-h">Privacy policy</h2>
-    <p class="meta">Last updated 26 December 2026. A change to this policy appears here with a new date.</p>
+    <p class="meta">Last updated 27 December 2026. A change to this policy appears here with a new date.</p>
     <div class="grid grid--wide">
         <div class="card">
             <h3>Who runs the relay</h3>
@@ -81,11 +86,16 @@
                 you leave on. The full list is on the <a href="#plugin">Plugin</a> tab.
             </p>
             <p>
+                Your clan's roster and its rank titles are sent as well. The roster holds each member's name, rank and
+                join date. Both leave when you log in and when they change, and no stream switch covers them. Disabling
+                the plugin stops them.
+            </p>
+            <p>
                 The legal basis is your consent under Article 6(1)(a) of the GDPR. You give it by installing the plugin
                 and leaving a stream on, and you withdraw it by turning the stream off or disabling the plugin. Messages
-                and names of other clan members in clan chat, and the clan roster sent with an approval, are processed
-                on the basis of legitimate interest under Article 6(1)(f): delivering a clan's own chat and membership
-                to the services that clan approved.
+                and names of other clan members in clan chat, and the clan roster, are processed on the basis of
+                legitimate interest under Article 6(1)(f): delivering a clan's own chat and membership to the services
+                that clan approved.
             </p>
             <p>
                 Clan chat carries other people's words. With the Clan chat stream on, the plugin sends each clan chat
@@ -109,6 +119,39 @@
                     <td>Events from the plugin</td>
                     <td>Relay memory</td>
                     <td>While being delivered, then discarded</td>
+                </tr>
+                <tr>
+                    <td>The answer to a data request you confirmed</td>
+                    <td>Relay memory</td>
+                    <td>
+                        Until the request ends, at most
+                        <span data-k="relay.limits.dataRequestSecondsMax" data-f="words">5 minutes</span> after you
+                        confirm
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        Who is connected: your RuneScape name, account hash, clan, rank, plugin version and whether you
+                        are logged in
+                    </td>
+                    <td>Relay memory</td>
+                    <td>While your plugin is connected</td>
+                </tr>
+                <tr>
+                    <td>An open prompt: the clan it concerns, and the name or account it asks about</td>
+                    <td>Relay memory</td>
+                    <td>
+                        Until it is answered, at most
+                        <span data-k="relay.limits.consentWaitSeconds" data-f="words">60 seconds</span>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        Prompt limits: a one-way digest of the clan, the account or the name a prompt went to, so nobody
+                        is flooded with prompts
+                    </td>
+                    <td>Relay memory</td>
+                    <td>Dropped after 10 minutes without a prompt</td>
                 </tr>
                 <tr>
                     <td>Your network address</td>
@@ -177,7 +220,13 @@
             </p>
             <p>
                 To stop sending, turn off the streams you do not want in the plugin's side panel, or disable the plugin.
-                A stream you turn off stops at once.
+                A stream you turn off stops at once. Plugin version 1.0.0 has two exceptions, for Location and Inventory,
+                which the <a href="#plugin">Plugin</a> tab states.
+            </p>
+            <p>
+                From plugin version 1.1.0 on, a service your clan approved can ask you for data, also of a stream you
+                turned off. The game client shows you the request with the streams and the time it covers. It sends that
+                data only after you confirm, and Stop in the panel ends it.
             </p>
             <p>
                 A service keeps its access to your clan until its grant expires or it revokes the grant. Ask your clan's

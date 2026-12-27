@@ -2,13 +2,19 @@ package assets
 
 import (
 	"encoding/json"
+	"io/fs"
+	"net/http"
 	"os"
+	"path"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"relay/core/constants"
 	"relay/core/declarations"
+	"relay/core/generators"
 	"relay/core/parsers"
 	"relay/core/types"
 )
@@ -148,6 +154,81 @@ func TestConsumerDirectoryHasItsShape(t *testing.T) {
 	}
 	if directory.Consumers[0].URL != "https://osrsclans.cc" {
 		t.Errorf("the first consumer is %q, want osrsclans.cc", directory.Consumers[0].URL)
+	}
+}
+
+func TestTheGuideNamesEachRouteAServiceCalls(t *testing.T) {
+	guide, err := Files.ReadFile("consumer.asset.html")
+	if err != nil {
+		t.Fatalf("the guide is not embedded: %v", err)
+	}
+	called := 0
+	for _, endpoint := range generators.Endpoints() {
+		if endpoint.Method != http.MethodPost {
+			continue
+		}
+		called++
+		if name := path.Base(endpoint.Path); !strings.Contains(string(guide), "/"+name) {
+			t.Errorf("the guide does not name the route %q", endpoint.Path)
+		}
+	}
+	if called == 0 {
+		t.Error("the contract lists no route a service calls")
+	}
+}
+
+func TestEachCountByNameHasItsTable(t *testing.T) {
+	pages, err := fs.Glob(Files, "*.asset.html")
+	if err != nil {
+		t.Fatalf("the pages are not listed: %v", err)
+	}
+	var shown strings.Builder
+	for _, page := range pages {
+		text, err := Files.ReadFile(page)
+		if err != nil {
+			t.Fatalf("the page %q is not embedded: %v", page, err)
+		}
+		shown.Write(text)
+	}
+	tables := 0
+	for group, figures := range map[string]reflect.Type{
+		"totals": reflect.TypeFor[types.Totals](),
+		"health": reflect.TypeFor[types.Health](),
+	} {
+		for field := range figures.NumField() {
+			figure := figures.Field(field)
+			if figure.Type.Kind() != reflect.Map {
+				continue
+			}
+			tables++
+			if name := group + "." + figure.Tag.Get("json"); !strings.Contains(shown.String(), `data-map="`+name+`"`) {
+				t.Errorf("no page shows the counts of %q", name)
+			}
+		}
+	}
+	if tables == 0 {
+		t.Error("the figures hold no count by name")
+	}
+}
+
+func TestThePrivacyPagePromisesNoShorterTimeThanTheRelayKeeps(t *testing.T) {
+	page, err := Files.ReadFile("privacy.asset.html")
+	if err != nil {
+		t.Fatalf("the privacy page is not embedded: %v", err)
+	}
+	text := strings.Join(strings.Fields(string(page)), " ")
+	idle := constants.LimiterIdle + constants.PruneInterval
+	for promise, held := range map[string]struct{ stated, kept time.Duration }{
+		"dropped after 10 minutes without a request":   {10 * time.Minute, idle},
+		"Dropped after 10 minutes without a prompt":    {10 * time.Minute, idle},
+		"Dropped within 20 minutes of your last batch": {20 * time.Minute, constants.BatchWindow + constants.PruneInterval},
+	} {
+		if !strings.Contains(text, promise) {
+			t.Errorf("the page no longer says %q", promise)
+		}
+		if held.kept > held.stated {
+			t.Errorf("the page says %q, and the relay keeps the mark for %v", promise, held.kept)
+		}
 	}
 }
 
