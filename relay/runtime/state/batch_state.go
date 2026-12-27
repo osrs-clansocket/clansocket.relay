@@ -6,51 +6,51 @@ import (
 )
 
 type batchMark struct {
-	run    string
-	origin int64
-	seenAt int64
+	judging sync.Mutex
+	run     string
+	origin  int64
+	seenAt  int64
 }
 
 type Batches struct {
 	mu       sync.Mutex
 	window   time.Duration
 	prunedAt int64
-	marks    map[string]batchMark
+	marks    map[string]*batchMark
 }
 
 func NewBatches(window time.Duration) *Batches {
-	return &Batches{window: window, marks: make(map[string]batchMark)}
+	return &Batches{window: window, marks: make(map[string]*batchMark)}
 }
 
-func (b *Batches) Fresh(account, run string, origin int64, now time.Time) bool {
+func (b *Batches) Judge(account, run string, origin int64, now time.Time, accepts func() bool) bool {
 	if account == "" || run == "" || origin <= 0 {
+		accepts()
 		return true
 	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.pruneDue(now)
-	held, ok := b.marks[account]
-	if ok && held.run == run && origin <= held.origin {
-		held.seenAt = now.UnixMilli()
-		b.marks[account] = held
+	mark := b.seen(account, now)
+	mark.judging.Lock()
+	defer mark.judging.Unlock()
+	if mark.run == run && origin <= mark.origin {
 		return false
 	}
-	b.marks[account] = batchMark{run: run, origin: origin, seenAt: now.UnixMilli()}
+	if accepts() {
+		mark.run, mark.origin = run, origin
+	}
 	return true
 }
 
-func (b *Batches) Release(account, run string, origin int64) {
-	if account == "" || run == "" || origin <= 0 {
-		return
-	}
+func (b *Batches) seen(account string, now time.Time) *batchMark {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	held, ok := b.marks[account]
-	if !ok || held.run != run || held.origin != origin {
-		return
+	b.pruneDue(now)
+	mark, ok := b.marks[account]
+	if !ok {
+		mark = &batchMark{}
+		b.marks[account] = mark
 	}
-	held.origin = origin - 1
-	b.marks[account] = held
+	mark.seenAt = now.UnixMilli()
+	return mark
 }
 
 func (b *Batches) Count() int {

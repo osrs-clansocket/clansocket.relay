@@ -180,9 +180,9 @@ type countingSink struct{ forwarded int }
 
 func (s *countingSink) Forward(types.Tagged) { s.forwarded++ }
 
-func markedFrame(seq int64, run string, origin int64) []byte {
+func markedFrame(seq int64, run string, origin int64, controls ...map[string]any) []byte {
 	xp := map[string]any{"type": "xp_gained", "skill": "Attack", "xp": 10, "delta": 10}
-	data, err := json.Marshal(map[string]any{"type": "batch", "seq": seq, "tick": 1, "run": run, "origin": origin, "events": []any{xp}})
+	data, err := json.Marshal(map[string]any{"type": "batch", "seq": seq, "tick": 1, "run": run, "origin": origin, "events": append(controls, xp)})
 	if err != nil {
 		panic(fmt.Sprintf("marked frame: %v", err))
 	}
@@ -218,6 +218,30 @@ func TestABatchRefusedForAStaleIdentityIsNotAcknowledgedAndItsResendIsForwardedO
 	l.consume(nil, sess, markedFrame(3, "run-1", 2))
 	if seqs := acknowledged(sess.Out); len(seqs) != 1 || seqs[0] != "3" || sink.forwarded != 1 {
 		t.Fatalf("the resend was acknowledged %v and forwarded %d times, want the ack of batch 3 and one event", seqs, sink.forwarded)
+	}
+}
+
+func TestALoginStateLeavesOnceWithItsBatchAndALogoutLeavesOneRefusedForGood(t *testing.T) {
+	now := time.Now()
+	sink := &countingSink{}
+	l := NewSocketListener(SocketConfig{Freshness: time.Minute}, registries.NewSessions(), sink, noopCounters{}, noopCounters{}, Consents{})
+	sess := identifiedSession(now.Add(-time.Hour))
+	login := map[string]any{"type": constants.TypeLoginState, "state": constants.StateLoggedIn}
+
+	l.consume(nil, sess, markedFrame(2, "run-1", 2, login))
+	if sink.forwarded != 0 {
+		t.Fatalf("a batch that is sent again forwarded %d events at its refusal, want none", sink.forwarded)
+	}
+	sess.Identity.ObservedAt = now.UnixMilli()
+	l.consume(nil, sess, markedFrame(3, "run-1", 2, login))
+	if sink.forwarded != 2 {
+		t.Fatalf("the resend brought the clan to %d events, want the login state and the experience once each", sink.forwarded)
+	}
+
+	logout := map[string]any{"type": constants.TypeLoginState, "state": constants.StateLoginScreen}
+	l.consume(nil, sess, markedFrame(4, "run-1", 3, logout))
+	if sink.forwarded != 3 {
+		t.Fatalf("a logout in a batch refused for good brought the clan to %d events, want 3", sink.forwarded)
 	}
 }
 

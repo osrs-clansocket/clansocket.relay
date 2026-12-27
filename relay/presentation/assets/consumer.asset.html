@@ -910,10 +910,10 @@ if (res.status === 200) {
                 </div>
                 <p>
                     The outcomes match the claim: <code>400</code> for an empty name or one over 12 characters,
-                    <code>409</code> when nobody with that name is online,
-                    <code>429</code> after too many prompts, and <code>504</code> when the player does not confirm in
-                    time. Store <code>accountHash</code> with your user: it stays the same when the player changes their
-                    name, and it is the <code>accountHash</code> on every stream event.
+                    <code>409</code> when nobody with that name is online, <code>429</code> after too many prompts, and
+                    <code>504</code> when the player does not confirm in time. Store <code>accountHash</code> with your
+                    user: it stays the same when the player changes their name, and it is the
+                    <code>accountHash</code> on every stream event.
                 </p>
             </article>
 
@@ -921,10 +921,10 @@ if (res.status === 200) {
                 <h3>9. Ask a member for data</h3>
                 <p>
                     To read one member's data once, send a signed
-                    <code>POST /v1/clans/{clanId}/data-requests</code> with the same headers as a command. The member sees
-                    a prompt that names your service, the streams and the time. On their confirmation the plugin sends
-                    those streams, also one the member turned off, and the relay returns them in its answer. None of it
-                    reaches your event stream.
+                    <code>POST /v1/clans/{clanId}/data-requests</code> with the same headers as a command. The member
+                    sees a prompt that names your service, the streams and the time. On their confirmation the plugin
+                    sends those streams, also one the member turned off, and the relay returns them in its answer. None
+                    of it reaches your event stream.
                 </p>
                 <table class="facts">
                     <thead>
@@ -961,7 +961,8 @@ if (res.status === 200) {
                             <td><code>seconds</code></td>
                             <td>
                                 How long the relay collects after the confirmation, from 1 to 300. It stops earlier once
-                                every stream of a snapshot has arrived, when the member presses Stop or logs out, or at 4 MiB.
+                                every stream of a snapshot has arrived, when the member presses Stop or logs out, or at
+                                4 MiB.
                             </td>
                         </tr>
                     </tbody>

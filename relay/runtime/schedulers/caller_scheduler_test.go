@@ -25,7 +25,7 @@ func TestIdleMarksLeaveWithNoFurtherRequest(t *testing.T) {
 		go Pruning{Interval: constants.PruneInterval, Held: []Pruned{callers, batches}}.Run(ctx)
 
 		callers.Allow("192.0.2.1", time.Now())
-		batches.Fresh("account", "run", 1, time.Now())
+		batches.Judge("account", "run", 1, time.Now(), func() bool { return true })
 		if callers.Count() != 1 || batches.Count() != 1 {
 			t.Fatal("a caller or a batch left no mark to clear")
 		}

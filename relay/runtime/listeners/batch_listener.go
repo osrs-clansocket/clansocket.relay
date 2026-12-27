@@ -74,19 +74,19 @@ func (l *SocketListener) handleBatch(conn *websocket.Conn, sess *state.Session, 
 		return
 	}
 	account, _ := sess.Account()
-	if !l.batches.Fresh(account, env.Run, env.Origin, now) {
-		l.counters.Duplicate()
-		l.acknowledge(sess, env.Seq)
-		return
-	}
-	refused := l.priced(sess, len(env.Events), now)
-	if refused == nil {
-		refused = l.handled(conn, sess, env, now)
-	}
+	var refused *refusal
+	fresh := l.batches.Judge(account, env.Run, env.Origin, now, func() bool {
+		if refused = l.priced(sess, len(env.Events), now); refused == nil {
+			refused = l.handled(conn, sess, env, now)
+		}
+		return refused == nil
+	})
 	if refused != nil {
-		l.batches.Release(account, env.Run, env.Origin)
 		l.refuse(sess, env.Seq, *refused)
 		return
+	}
+	if !fresh {
+		l.counters.Duplicate()
 	}
 	l.acknowledge(sess, env.Seq)
 }
@@ -106,24 +106,29 @@ func (l *SocketListener) priced(sess *state.Session, events int, now time.Time) 
 func (l *SocketListener) handled(conn *websocket.Conn, sess *state.Session, env types.Envelope, now time.Time) *refusal {
 	events := rules.IdentityFirst(env.Events)
 	telemetry := make([]types.Event, 0, len(events))
+	var controls []types.Event
 	for _, ev := range events {
 		switch ev.Type {
 		case constants.TypeIdentity:
 			if refused := l.handleIdentity(conn, sess, ev, env.Run, now); refused != nil {
 				return refused
 			}
-			l.forwardControl(sess, ev, now)
+			controls = append(controls, ev)
 		case constants.TypeLoginState:
 			l.handleLoginState(sess, ev)
-			l.forwardControl(sess, ev, now)
+			controls = append(controls, ev)
 		default:
 			telemetry = append(telemetry, ev)
 		}
 	}
-	if len(telemetry) > 0 {
-		return l.forwardTelemetry(conn, sess, telemetry, now)
+	refused := l.admitted(conn, sess, len(telemetry), now)
+	if refused == nil || refused.resend == constants.ResendNever {
+		l.forwardControls(sess, controls, now)
 	}
-	return nil
+	if refused == nil {
+		l.forwardTelemetry(sess, telemetry, now)
+	}
+	return refused
 }
 
 func (l *SocketListener) acknowledge(sess *state.Session, seq int64) {
@@ -143,15 +148,20 @@ func acceptSequence(sess *state.Session, seq int64) bool {
 	return true
 }
 
-func (l *SocketListener) forwardControl(sess *state.Session, ev types.Event, now time.Time) {
+func (l *SocketListener) forwardControls(sess *state.Session, controls []types.Event, now time.Time) {
 	clanID, verified := sess.Clan()
 	if !sess.Authenticated() || !verified {
 		return
 	}
-	l.forward(sess, clanID, ev, now)
+	for _, ev := range controls {
+		l.forward(sess, clanID, ev, now)
+	}
 }
 
-func (l *SocketListener) forwardTelemetry(conn *websocket.Conn, sess *state.Session, telemetry []types.Event, now time.Time) *refusal {
+func (l *SocketListener) admitted(conn *websocket.Conn, sess *state.Session, telemetry int, now time.Time) *refusal {
+	if telemetry == 0 {
+		return nil
+	}
 	clanID, clanVerified := sess.Clan()
 	admitted, reason := l.guard.Admit(predicates.Session{
 		Authenticated: sess.Authenticated(),
@@ -164,6 +174,11 @@ func (l *SocketListener) forwardTelemetry(conn *websocket.Conn, sess *state.Sess
 		l.answerRefusal(conn, sess, reason)
 		return refusalOf(reason)
 	}
+	return nil
+}
+
+func (l *SocketListener) forwardTelemetry(sess *state.Session, telemetry []types.Event, now time.Time) {
+	clanID, _ := sess.Clan()
 	for _, ev := range telemetry {
 		if !sess.Snapshots.Changed(ev.SnapshotKey(), ev.Hash) {
 			l.counters.Duplicate()
@@ -171,7 +186,6 @@ func (l *SocketListener) forwardTelemetry(conn *websocket.Conn, sess *state.Sess
 		}
 		l.forward(sess, clanID, ev, now)
 	}
-	return nil
 }
 
 func (l *SocketListener) handleConfigRequest(sess *state.Session, data []byte, now time.Time) {

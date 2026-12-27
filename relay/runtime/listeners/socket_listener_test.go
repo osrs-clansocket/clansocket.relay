@@ -203,7 +203,7 @@ func TestPruningReachesTheMarksAndTheLimiterOfNewSockets(t *testing.T) {
 	cfg.UpgradeLimiter = throttling.NewAddressLimiter(1, 0, time.Second)
 	l := NewSocketListener(cfg, registries.NewSessions(), &recordingSink{}, noopCounters{}, noopCounters{}, Consents{})
 	now := time.Now()
-	l.batches.Fresh("account", "run", 1, now)
+	l.batches.Judge("account", "run", 1, now, func() bool { return true })
 	if !cfg.UpgradeLimiter.Allow(address, now) || cfg.UpgradeLimiter.Allow(address, now) {
 		t.Fatal("the limiter did not hold the address at its burst of 1")
 	}
