@@ -2,6 +2,7 @@ package reporters
 
 import (
 	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -96,6 +97,58 @@ func TestSnapshotKeysMatchTheDeclaredSchema(t *testing.T) {
 	}
 	if string(top["schema"]) != "1" {
 		t.Errorf("the snapshot schema is %s, want 1", top["schema"])
+	}
+}
+
+func repeat(times int, act func()) {
+	for range times {
+		act()
+	}
+}
+
+func pinged(low, middle, high time.Duration, ping func(time.Duration)) {
+	repeat(90, func() { ping(low) })
+	repeat(7, func() { ping(middle) })
+	repeat(3, func() { ping(high) })
+}
+
+func TestSnapshotCarriesEachReadingUnderItsOwnName(t *testing.T) {
+	f := newFixture()
+	now := time.Now()
+	repeat(13, f.sockets.Opened)
+	repeat(12, f.sockets.Authenticated)
+	f.sockets.Received(500, now)
+	f.sockets.Sent(70, now)
+	repeat(10, func() { f.sockets.Closed(constants.CauseIdentityTimeout, 30*time.Second) })
+	repeat(11, func() { f.sockets.Closed(constants.CauseProtocolMismatch, 30*time.Second) })
+	pinged(500*time.Microsecond, 15*time.Millisecond, 150*time.Millisecond, f.sockets.Pinged)
+	repeat(5, f.streams.Opened)
+	repeat(4, f.streams.Authenticated)
+	f.streams.Received(9, now)
+	f.streams.Sent(800, now)
+	repeat(6, func() { f.streams.Delivered(now) })
+	f.streams.Closed(constants.CauseIdentityTimeout, 2000*time.Second)
+	pinged(4*time.Millisecond, 40*time.Millisecond, 400*time.Millisecond, f.streams.Pinged)
+	repeat(3, func() { f.batches.Accepted("xp_gained", now) })
+	f.batches.Duplicate()
+	repeat(7, f.batches.Throttled)
+
+	snap := f.reporter.Snapshot(now)
+	counts := []uint64{
+		snap.Totals.PluginConnections, snap.Totals.PluginAuthentications, snap.Totals.StreamConnections, snap.Totals.StreamAuthentications,
+		snap.Totals.EventsAccepted, snap.Totals.EventsDelivered, snap.Totals.BytesIn, snap.Totals.BytesOut,
+		snap.Health.Duplicates, snap.Health.Throttled, snap.Health.ProtocolRefusals, snap.Health.IdentityTimeouts,
+	}
+	if want := []uint64{13, 12, 5, 4, 3, 6, 509, 870, 1, 7, 11, 10}; !slices.Equal(counts, want) {
+		t.Errorf("the counts read %v, want %v", counts, want)
+	}
+	l, h := snap.Latency, snap.Health
+	read := []float64{
+		*l.PluginPingP50Ms, *l.PluginPingP95Ms, *l.PluginPingP99Ms, *l.StreamPingP50Ms, *l.StreamPingP95Ms, *l.StreamPingP99Ms,
+		*l.PluginSessionP50Second, *l.StreamSessionP50Second, *h.DedupRatio, *h.DeliveryRatio, *h.FanOutRatio,
+	}
+	if want := []float64{1, 20, 200, 5, 50, 500, 60, 3600, 0.25, 1, 2}; !slices.Equal(read, want) {
+		t.Errorf("the latencies and ratios read %v, want %v", read, want)
 	}
 }
 
