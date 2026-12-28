@@ -169,6 +169,7 @@ func main() {
 		history := stats.History(watchdog)
 		mux.Handle("GET /v1/history", history)
 		mux.Handle("GET /v1/incidents", history)
+		mux.Handle("GET /v1/totals", history)
 		uptime = readers.WatchdogUptime(watchdog)
 	}
 	mux.Handle("GET /v1/status.svg", stats.Badge(uptime))

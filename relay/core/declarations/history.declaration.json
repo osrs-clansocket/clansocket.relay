@@ -1,6 +1,35 @@
 {
     "answers": [
         {
+            "path": "/v1/totals",
+            "fields": [
+                { "field": "schema", "type": "int", "meaning": "answer schema version" },
+                { "field": "sinceMs", "type": "int", "meaning": "start of the first counted run" },
+                { "field": "startedAtMs", "type": "int", "meaning": "start of the present run" },
+                { "field": "earlier", "type": "object", "meaning": "counts of every ended run, summed" },
+                { "field": "earlier.totals", "type": "object", "meaning": "counts under the names of the stats' totals" },
+                { "field": "earlier.health", "type": "object", "meaning": "counts under the names of the stats' health" },
+                { "field": "earlier.mix", "type": "object", "meaning": "accepted events per event type" },
+                { "field": "current", "type": "object", "meaning": "counts of the present run at the last probe" },
+                { "field": "current.totals", "type": "object", "meaning": "counts under the names of the stats' totals" },
+                { "field": "current.health", "type": "object", "meaning": "counts under the names of the stats' health" },
+                { "field": "current.mix", "type": "object", "meaning": "accepted events per event type" },
+                { "field": "watchdog", "type": "object", "meaning": "the watchdog that answers" },
+                { "field": "watchdog.version", "type": "string", "meaning": "release version" },
+                { "field": "watchdog.startedAtMs", "type": "int", "meaning": "start of the watchdog" },
+                {
+                    "field": "watchdog.lastProbeMs",
+                    "type": "int or null",
+                    "meaning": "time of the last probe, null ahead of the first"
+                },
+                {
+                    "field": "watchdog.lastProbeOk",
+                    "type": "bool or null",
+                    "meaning": "outcome of the last probe, null ahead of the first"
+                }
+            ]
+        },
+        {
             "path": "/v1/history",
             "fields": [
                 { "field": "schema", "type": "int", "meaning": "answer schema version" },

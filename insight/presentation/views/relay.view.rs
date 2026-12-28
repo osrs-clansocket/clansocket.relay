@@ -67,9 +67,19 @@ pub fn repaint(root: &Element, panel: &Panel) {
     paint(root, &panel.latest.borrow(), &panel.figures.borrow());
 }
 
+pub fn retell(root: &Element, panel: &Panel) {
+    let read = panel.read.borrow().clone();
+    if read != Json::Nothing {
+        *panel.latest.borrow_mut() = panel.tally.borrow_mut().take(&read);
+        repaint(root, panel);
+        hint_map_rows(root, panel);
+    }
+}
+
 fn receive(root: &Element, panel: &Panel, stats: Json) {
     flow(root, panel, &stats);
-    *panel.latest.borrow_mut() = stats;
+    *panel.latest.borrow_mut() = panel.tally.borrow_mut().take(&stats);
+    *panel.read.borrow_mut() = stats;
     panel.latest_ms.set(now_ms());
     if let Some(body) = one::<Element>(root, "body") {
         set_class(&body, "loading", false);

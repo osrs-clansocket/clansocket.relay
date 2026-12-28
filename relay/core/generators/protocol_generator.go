@@ -79,6 +79,7 @@ func Endpoints() []types.Endpoint {
 		{Method: "SSE", Path: "GET /v1/stats/stream", Auth: "none, rate-limited per address, capped readers (503)", Request: "none", Response: "`event: stats` frames carrying the `Stats` snapshot, sent on change and at most once per second"},
 		{Method: "GET", Path: "GET /v1/history?range=24h|7d|30d|90d", Auth: "none, rate-limited per address", Request: "none", Response: "uptime share, peaks, at most 288 merged samples and one row per day for the range, from the watchdog beside the relay"},
 		{Method: "GET", Path: "GET /v1/incidents", Auth: "none, rate-limited per address", Request: "none", Response: "every unreachable, slow and restart incident of the last 90 days, newest first, with the uptime share of each range and of each day, from the watchdog"},
+		{Method: "GET", Path: "GET /v1/totals", Auth: "none, rate-limited per address", Request: "none", Response: "the counts of the relay's earlier runs and of the present one, from the watchdog. Their sum outlives a restart"},
 		{Method: "GET", Path: "GET /v1/status.svg", Auth: "none, rate-limited per address", Request: "none", Response: "an SVG badge with the relay state, the plugins online and the 24-hour uptime from the watchdog; other sites may embed it"},
 		{Method: "GET", Path: "GET /", Auth: "none", Request: "none", Response: "the relay insight page; its assets under `/assets/`, self-hosted, under a self-only content security policy and cross-origin isolation"},
 		{Method: "GET", Path: "GET /.well-known/security.txt", Auth: "none", Request: "none", Response: "the security contact"},
@@ -176,7 +177,7 @@ func StatusRows() []types.StatusRow {
 		types.StatusRow{Route: "GET /v1/clans/{clanId}/stream", Code: "400", Meaning: "an empty clan id, before the upgrade"},
 		types.StatusRow{Route: "public GET routes", Code: "429", Meaning: "too many requests from one address"},
 		types.StatusRow{Route: "GET /v1/stats/stream", Code: "503", Meaning: "the reader cap is reached"},
-		types.StatusRow{Route: "GET /v1/history, /v1/incidents", Code: "502", Meaning: "the watchdog is unreachable"},
+		types.StatusRow{Route: "GET /v1/history, /v1/incidents, /v1/totals", Code: "502", Meaning: "the watchdog is unreachable"},
 	)
 	return rows
 }

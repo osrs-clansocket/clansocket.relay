@@ -57,7 +57,7 @@ Every error is a status code with an empty body.
 | `GET /v1/clans/{clanId}/stream` | `400` | an empty clan id, before the upgrade |
 | `public GET routes` | `429` | too many requests from one address |
 | `GET /v1/stats/stream` | `503` | the reader cap is reached |
-| `GET /v1/history, /v1/incidents` | `502` | the watchdog is unreachable |
+| `GET /v1/history, /v1/incidents, /v1/totals` | `502` | the watchdog is unreachable |
 
 ## stream close codes
 
@@ -583,6 +583,7 @@ The player gained experience. Sent with the XP gains switch.
 | SSE | `GET /v1/stats/stream` | none, rate-limited per address, capped readers (503) | none | `event: stats` frames carrying the `Stats` snapshot, sent on change and at most once per second |
 | GET | `GET /v1/history?range=24h\|7d\|30d\|90d` | none, rate-limited per address | none | uptime share, peaks, at most 288 merged samples and one row per day for the range, from the watchdog beside the relay |
 | GET | `GET /v1/incidents` | none, rate-limited per address | none | every unreachable, slow and restart incident of the last 90 days, newest first, with the uptime share of each range and of each day, from the watchdog |
+| GET | `GET /v1/totals` | none, rate-limited per address | none | the counts of the relay's earlier runs and of the present one, from the watchdog. Their sum outlives a restart |
 | GET | `GET /v1/status.svg` | none, rate-limited per address | none | an SVG badge with the relay state, the plugins online and the 24-hour uptime from the watchdog; other sites may embed it |
 | GET | `GET /` | none | none | the relay insight page; its assets under `/assets/`, self-hosted, under a self-only content security policy and cross-origin isolation |
 | GET | `GET /.well-known/security.txt` | none | none | the security contact |

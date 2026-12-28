@@ -21,6 +21,8 @@ mod figure_adapter;
 mod figure_fixture;
 #[path = "../../core/formatters/figure.formatter.rs"]
 mod figure_formatter;
+#[path = "../../core/rules/figure.rule.rs"]
+mod figure_rule;
 #[path = "../../core/types/figure.types.rs"]
 mod figure_types;
 #[path = "../views/figure.view.rs"]
@@ -75,7 +77,7 @@ use js_sys::futures::spawn_local;
 use element_adapter::whole;
 use flow_view::watch_flow;
 use panel_state::Panel;
-use relay_view::{repaint, watch};
+use relay_view::{repaint, retell, watch};
 use tab_view::start;
 
 fn main() {
@@ -83,6 +85,14 @@ fn main() {
     start(&panel);
     watch_flow();
     watch(&panel);
+    let counting = Rc::clone(&panel);
+    spawn_local(async move {
+        if counting.earlier().await
+            && let Some(root) = whole()
+        {
+            retell(&root, &counting);
+        }
+    });
     spawn_local(async move {
         let protocol = panel.protocol().await;
         panel.figures.borrow_mut().learn(protocol.at("words"));

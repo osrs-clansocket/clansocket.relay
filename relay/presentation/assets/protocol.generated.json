@@ -94,6 +94,13 @@
     },
     {
       "method": "GET",
+      "path": "GET /v1/totals",
+      "auth": "none, rate-limited per address",
+      "request": "none",
+      "response": "the counts of the relay's earlier runs and of the present one, from the watchdog. Their sum outlives a restart"
+    },
+    {
+      "method": "GET",
       "path": "GET /v1/status.svg",
       "auth": "none, rate-limited per address",
       "request": "none",
@@ -271,7 +278,7 @@
       "meaning": "the reader cap is reached"
     },
     {
-      "route": "GET /v1/history, /v1/incidents",
+      "route": "GET /v1/history, /v1/incidents, /v1/totals",
       "status": "502",
       "meaning": "the watchdog is unreachable"
     }
