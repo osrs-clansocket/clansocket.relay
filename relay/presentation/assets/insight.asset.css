@@ -178,6 +178,38 @@ main:focus {
     outline: none;
 }
 
+:root body [hidden] {
+    display: none;
+}
+
+main[data-live] .panel:not([data-shown]) {
+    display: none;
+}
+
+@media (scripting: enabled) {
+    .panel {
+        scroll-margin-top: var(--viewport-height);
+    }
+
+    main:not([data-live]) .panel:not(:target):not(:has(:target)) {
+        display: none;
+    }
+
+    main:not([data-live]):not(:has(.panel:target, .panel :target)) .panel:first-child {
+        display: block;
+    }
+}
+
+@media (scripting: none) {
+    [data-streams-filter],
+    [data-api-search],
+    .filter,
+    .api__nav,
+    .top__state {
+        display: none;
+    }
+}
+
 .pill {
     align-items: center;
     border: var(--border-subtle);

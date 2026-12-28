@@ -1,68 +1,8 @@
-import { button, cell, emptyRow } from "../builders/element.builder.ts";
-import { field, listOf, stringOf } from "../../core/readers/json.reader.ts";
-import { getJSON } from "../../runtime/adapters/http.adapter.ts";
-
-interface Stream {
-    readonly group: string;
-    readonly name: string;
-    readonly sends: string;
-    readonly events: readonly string[];
-}
+import { button, emptyRow } from "../builders/element.builder.ts";
 
 const ALL = "All";
 const STREAM_COLUMNS = 4;
-const ALWAYS_COLUMNS = 3;
-
-const streamOf = function streamOf(value: unknown): Stream {
-    return {
-        events: listOf(field(value, "events")).map(stringOf),
-        group: stringOf(field(value, "group")),
-        name: stringOf(field(value, "name")),
-        sends: stringOf(field(value, "sends")),
-    };
-};
-
-const eventsCell = function eventsCell(events: readonly string[]): HTMLTableCellElement {
-    const data = document.createElement("td");
-    for (const [i, event] of events.entries()) {
-        if (i > 0) {
-            data.append(", ");
-        }
-        const link = document.createElement("a");
-        link.href = `#api?event=${encodeURIComponent(event)}`;
-        link.append(cell("code", event));
-        data.append(link);
-    }
-    return data;
-};
-
-const row = function row(stream: Stream, withGroup: boolean): HTMLTableRowElement {
-    const tr = document.createElement("tr");
-    tr.append(cell("td", stream.name));
-    if (withGroup) {
-        tr.append(cell("td", stream.group));
-    }
-    tr.append(cell("td", stream.sends), eventsCell(stream.events));
-    return tr;
-};
-
-const matches = function matches(stream: Stream, text: string, group: string): boolean {
-    if (group !== ALL && stream.group !== group) {
-        return false;
-    }
-    const needle = text.trim().toLowerCase();
-    return (
-        needle === "" ||
-        [stream.name, stream.group, stream.sends, ...stream.events].some((part) => part.toLowerCase().includes(needle))
-    );
-};
-
-const chip = function chip(label: string, onPick: () => void): HTMLButtonElement {
-    const control = button(label, "filter__chip");
-    control.dataset["group"] = label;
-    control.addEventListener("click", onPick);
-    return control;
-};
+const EVENT_LINK = "/assets/protocol.generated.html#event-";
 
 interface FilterHosts {
     readonly body: HTMLElement;
@@ -82,56 +22,71 @@ const filterHostsOf = function filterHostsOf(root: HTMLElement): FilterHosts | n
     return { body, chips, count, input };
 };
 
-const pressChips = function pressChips(chips: HTMLElement, group: string): void {
-    for (const control of chips.querySelectorAll<HTMLButtonElement>(".filter__chip")) {
-        control.setAttribute("aria-pressed", String(control.dataset["group"] === group));
+const openEventsHere = function openEventsHere(root: HTMLElement): void {
+    for (const link of root.querySelectorAll<HTMLAnchorElement>(`a[href^="${EVENT_LINK}"]`)) {
+        const event = link.getAttribute("href")?.slice(EVENT_LINK.length) ?? "";
+        link.setAttribute("href", `#api?event=${encodeURIComponent(event)}`);
     }
 };
 
-const renderStreams = function renderStreams(hosts: FilterHosts, streams: readonly Stream[], group: string): void {
-    const shown = streams.filter((stream) => matches(stream, hosts.input.value, group));
-    const rows =
-        shown.length > 0 ? shown.map((stream) => row(stream, true)) : [emptyRow("No stream matches.", STREAM_COLUMNS)];
-    hosts.body.replaceChildren(...rows);
-    pressChips(hosts.chips, group);
-    if (hosts.count !== null) {
-        hosts.count.textContent = `${String(shown.length)} of ${String(streams.length)} streams`;
+const matches = function matches(row: HTMLElement, text: string, group: string): boolean {
+    if (group !== ALL && row.dataset["group"] !== group) {
+        return false;
+    }
+    return (row.textContent ?? "").toLowerCase().includes(text.trim().toLowerCase());
+};
+
+const chipOf = function chipOf(name: string, onPick: () => void): HTMLButtonElement {
+    const chip = button(name, "filter__chip");
+    chip.dataset["group"] = name;
+    chip.addEventListener("click", onPick);
+    return chip;
+};
+
+interface Table {
+    readonly rows: readonly HTMLElement[];
+    readonly none: HTMLElement;
+}
+
+const showMatches = function showMatches({ chips, count, input }: FilterHosts, table: Table, group: string): void {
+    const hits = table.rows.filter((row) => matches(row, input.value, group));
+    for (const row of table.rows) {
+        row.hidden = !hits.includes(row);
+    }
+    table.none.hidden = hits.length > 0;
+    for (const chip of chips.querySelectorAll<HTMLElement>(".filter__chip")) {
+        chip.setAttribute("aria-pressed", String(chip.dataset["group"] === group));
+    }
+    if (count !== null) {
+        count.textContent = `${String(hits.length)} of ${String(table.rows.length)} streams`;
     }
 };
 
-const mountFilter = function mountFilter(root: HTMLElement, streams: readonly Stream[]): void {
-    const hosts = filterHostsOf(root);
-    if (hosts === null) {
-        return;
-    }
+const mountFilter = function mountFilter(hosts: FilterHosts): void {
+    const rows = [...hosts.body.querySelectorAll<HTMLElement>("tr")];
+    const none = emptyRow("No stream matches.", STREAM_COLUMNS);
+    hosts.body.append(none);
     let group = ALL;
     const render = (): void => {
-        renderStreams(hosts, streams, group);
+        showMatches(hosts, { none, rows }, group);
     };
-    const { chips, input } = hosts;
-    const groups = [ALL, ...new Set(streams.map((stream) => stream.group))];
-    chips.replaceChildren(
+    const groups = [ALL, ...new Set(rows.map((row) => row.dataset["group"] ?? ""))];
+    hosts.chips.replaceChildren(
         ...groups.map((name) =>
-            chip(name, () => {
+            chipOf(name, () => {
                 group = name;
                 render();
             }),
         ),
     );
-    input.addEventListener("input", render);
+    hosts.input.addEventListener("input", render);
     render();
 };
 
-export const mountStreams = async function mountStreams(root: HTMLElement): Promise<void> {
-    const always = root.querySelector<HTMLElement>('[data-streams="always"]');
-    if (always === null) {
-        return;
-    }
-    try {
-        const data = await getJSON("/assets/switch.asset.json");
-        always.replaceChildren(...listOf(field(data, "always")).map((value) => row(streamOf(value), false)));
-        mountFilter(root, listOf(field(data, "streams")).map(streamOf));
-    } catch {
-        always.replaceChildren(emptyRow("The stream list is unavailable right now.", ALWAYS_COLUMNS));
+export const mountStreams = function mountStreams(root: HTMLElement): void {
+    openEventsHere(root);
+    const hosts = filterHostsOf(root);
+    if (hosts !== null) {
+        mountFilter(hosts);
     }
 };

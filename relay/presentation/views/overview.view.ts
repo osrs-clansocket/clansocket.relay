@@ -33,7 +33,7 @@ const renderRecent = function renderRecent(card: HTMLElement, list: readonly unk
     card.hidden = false;
 };
 
-const loadHistory = async function loadHistory(root: HTMLElement): Promise<void> {
+export const mountOverview = async function mountOverview(root: HTMLElement): Promise<void> {
     try {
         const [history, incidents] = await Promise.all([getJSON("/v1/history?range=24h"), getJSON("/v1/incidents")]);
         const uptimeText = format(numberOf(field(history, "uptime")), "ratio");
@@ -53,18 +53,8 @@ const loadHistory = async function loadHistory(root: HTMLElement): Promise<void>
         setAll(root, "[data-home-uptime]", "History unavailable");
         setAll(root, "[data-home-uptime-short]", "-");
         setAll(root, "[data-home-incidents]", "-");
+        for (const card of root.querySelectorAll<HTMLElement>("[data-home-trends], [data-home-recent]")) {
+            card.hidden = true;
+        }
     }
-};
-
-const loadConsumers = async function loadConsumers(root: HTMLElement): Promise<void> {
-    try {
-        const directory = await getJSON("/assets/consumer.asset.json");
-        setAll(root, "[data-home-consumers]", number.format(listOf(field(directory, "consumers")).length));
-    } catch {
-        setAll(root, "[data-home-consumers]", "-");
-    }
-};
-
-export const mountOverview = async function mountOverview(root: HTMLElement): Promise<void> {
-    await Promise.all([loadHistory(root), loadConsumers(root)]);
 };

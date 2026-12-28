@@ -58,7 +58,7 @@ const keepsLayout = function keepsLayout(host: HTMLElement, entries: readonly (r
     return kept;
 };
 
-const setText = function setText(element: Element | null, text: string): void {
+const setText = function setText(element: Node | null, text: string): void {
     if (element !== null && element.textContent !== text) {
         element.textContent = text;
     }
@@ -68,10 +68,14 @@ const mapValue = function mapValue(plain: boolean, key: string, value: number): 
     return plain ? plainValue(key, value) : number.format(value);
 };
 
+const mapName = function mapName(plain: boolean, key: string): string {
+    return plain ? plainLabel(key) : label(key);
+};
+
 const mapRow = function mapRow(plain: boolean, key: string, value: number): HTMLTableRowElement {
     const row = document.createElement("tr");
     row.dataset["key"] = key;
-    const name = cell(plain ? "th" : "td", plain ? plainLabel(key) : label(key));
+    const name = cell(plain ? "th" : "td", mapName(plain, key));
     if (plain) {
         name.scope = "row";
     }
@@ -87,7 +91,9 @@ const renderMap = function renderMap(body: HTMLElement, map: unknown): void {
     }
     if (keepsLayout(body, entries)) {
         entries.forEach(([key, value], index) => {
-            setText(body.children[index]?.lastElementChild ?? null, mapValue(plain, key, value));
+            const row = body.children[index];
+            setText(row?.firstElementChild?.firstChild ?? null, mapName(plain, key));
+            setText(row?.lastElementChild ?? null, mapValue(plain, key, value));
         });
         return;
     }
@@ -111,7 +117,8 @@ const shareOf = function shareOf(value: number, scale: MixScale): string {
     return share.format(scale.total > 0 ? value / scale.total : 0);
 };
 
-const updateMixItem = function updateMixItem(item: Element, value: number, scale: MixScale): void {
+const updateMixItem = function updateMixItem(item: Element, key: string, value: number, scale: MixScale): void {
+    setText(item.querySelector(".mix__name"), label(key));
     setText(item.querySelector(".mix__count"), number.format(value));
     setText(item.querySelector(".mix__share"), shareOf(value, scale));
     const bar = item.querySelector<HTMLElement>(".mix__bar");
@@ -140,10 +147,10 @@ const renderMix = function renderMix(list: HTMLElement, map: unknown): void {
     const top = entries[0]?.[1] ?? 0;
     const scale: MixScale = { max: top > 0 ? top : 1, total: entries.reduce((sum, [, value]) => sum + value, 0) };
     if (keepsLayout(list, entries)) {
-        entries.forEach(([, value], index) => {
+        entries.forEach(([key, value], index) => {
             const item = list.children[index];
             if (item !== undefined) {
-                updateMixItem(item, value, scale);
+                updateMixItem(item, key, value, scale);
             }
         });
         return;

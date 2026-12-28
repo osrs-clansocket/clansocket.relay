@@ -51,7 +51,9 @@ export const received = function received(figures: unknown): void {
     latestAt = Date.now();
     document.body.classList.remove("loading", "stale");
     showLast(false);
-    paint(document, latest);
+    for (const part of document.querySelectorAll<HTMLElement>("header, [data-shown]")) {
+        paint(part, latest);
+    }
     document.dispatchEvent(new CustomEvent(STATS_EVENT, { detail: figures }));
     tickUptime();
     setStatus("good", "Online");

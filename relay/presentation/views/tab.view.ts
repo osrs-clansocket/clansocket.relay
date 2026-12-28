@@ -1,33 +1,42 @@
 import { markCurrent } from "../builders/element.builder.ts";
-import { panel } from "../../runtime/caches/panel.cache.ts";
-import { mountsFor } from "../../runtime/registries/tab.registry.ts";
-import { current, panelOf, tabs } from "../../runtime/resolvers/tab.resolver.ts";
+import { firstsFor, mountsFor } from "../../runtime/registries/tab.registry.ts";
+import { asked, shown, tabs, views } from "../../runtime/resolvers/tab.resolver.ts";
 
-const show = async function show(): Promise<void> {
-    const name = current();
-    const host = document.getElementById("panel");
-    if (host === null) {
-        return;
+const opened = new Set<string>();
+
+const reveal = function reveal(name: string, view: HTMLElement): void {
+    if (shown() !== null && shown() !== view) {
+        window.scrollTo({ behavior: "instant", top: 0 });
     }
     markCurrent(tabs(), (tab) => tab instanceof HTMLElement && tab.dataset["tab"] === name, "page");
-    try {
-        host.replaceChildren(...(await panel(`${panelOf(name)}.asset.html`)));
-    } catch {
-        const note = document.createElement("p");
-        note.className = "notice";
-        note.textContent = "This section is unavailable right now.";
-        host.replaceChildren(note);
-        return;
+    for (const section of views()) {
+        section.toggleAttribute("data-shown", section === view);
     }
-    host.dataset["tab"] = name;
+    document.getElementById("panel")?.setAttribute("data-live", "");
+};
+
+const run = function run(name: string, view: HTMLElement): void {
+    if (!opened.has(name)) {
+        opened.add(name);
+        for (const mount of firstsFor(name)) {
+            void mount(view);
+        }
+    }
     for (const mount of mountsFor(name)) {
-        void mount(host);
+        void mount(view);
     }
 };
 
-export const start = async function start(): Promise<void> {
-    window.addEventListener("hashchange", () => {
-        void show();
-    });
-    return show();
+const show = function show(): void {
+    const name = asked() ?? shown()?.dataset["view"] ?? "";
+    const view = views().find((section) => section.dataset["view"] === name);
+    if (view !== undefined) {
+        reveal(name, view);
+        run(name, view);
+    }
+};
+
+export const start = function start(): void {
+    window.addEventListener("hashchange", show);
+    show();
 };

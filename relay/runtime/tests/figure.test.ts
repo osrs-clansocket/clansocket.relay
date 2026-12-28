@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 process.env["TZ"] = "America/Los_Angeles";
 
-const { label, learnWords, utcDay } =await import("../../core/formatters/figure.formatter.ts");
+const { label, learnWords, utcDay } = await import("../../core/formatters/figure.formatter.ts");
 
 const DAY_START = Date.parse("2026-12-24T00:00:00Z");
 const UTC_DAY = 24;

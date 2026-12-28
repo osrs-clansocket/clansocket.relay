@@ -13,7 +13,7 @@ let testKey: CryptoKey | null = null;
 let testPublic = "";
 let testSeed = "";
 
-const showTestKey = function showTestKey(root: ParentNode): void {
+export const showTestKey = function showTestKey(root: ParentNode): void {
     if (testPublic === "") {
         return;
     }
@@ -45,11 +45,17 @@ const row = function row(list: HTMLElement, term: string, value: string, classNa
     list.append(dt, dd);
 };
 
-const note = function note(element: HTMLElement | null, text: string): void {
+const note = function note(element: HTMLElement | null, text: string, mark = ""): void {
     if (element !== null) {
         element.textContent = text;
         element.hidden = false;
+        element.classList.toggle("good", mark === "good");
+        element.classList.toggle("bad", mark === "bad");
     }
+};
+
+const isUnable = function isUnable(error: unknown): boolean {
+    return error instanceof DOMException && error.name === "NotSupportedError";
 };
 
 const makeKey = async function makeKey(root: HTMLElement): Promise<void> {
@@ -102,12 +108,18 @@ const checkGrant = async function checkGrant(
     payloadPart: string,
     signaturePart: string,
 ): Promise<void> {
+    const stats = await getJSON("/v1/stats").catch(() => null);
+    if (stats === null) {
+        row(out, "Signature", "Not checked: the relay gave no answer. Try again.", "bad");
+        return;
+    }
     try {
-        const relayKey = stringOf(pick(await getJSON("/v1/stats"), "relay.signingKey"));
+        const relayKey = stringOf(pick(stats, "relay.signingKey"));
         const valid = await verifyWith(relayKey, decode(payloadPart), signaturePart);
         row(out, "Signature", valid ? "Signed by this relay" : "Not signed by this relay", valid ? "good" : "bad");
-    } catch {
-        row(out, "Signature", "Could not be checked in this browser.", "bad");
+    } catch (error) {
+        const reason = isUnable(error) ? "This browser cannot check it" : "Not valid base64url Ed25519 data";
+        row(out, "Signature", reason, "bad");
     }
 };
 
@@ -140,12 +152,13 @@ const checkProof = async function checkProof(root: HTMLElement): Promise<void> {
             valid
                 ? "The signature is valid for this key and nonce."
                 : "The signature does not match this key and nonce.",
+            valid ? "good" : "bad",
         );
-        result?.classList.toggle("good", valid);
-        result?.classList.toggle("bad", !valid);
-    } catch {
-        note(result, "The key or the signature is not valid base64url Ed25519 data.");
-        result?.classList.add("bad");
+    } catch (error) {
+        const reason = isUnable(error)
+            ? "This browser cannot check Ed25519 signatures."
+            : "The key or the signature is not valid base64url Ed25519 data.";
+        note(result, reason, "bad");
     }
 };
 
@@ -172,7 +185,6 @@ const signProof = async function signProof(root: HTMLElement): Promise<void> {
 };
 
 export const mountTools = function mountTools(root: HTMLElement): void {
-    showTestKey(root);
     root.querySelector("[data-keygen]")?.addEventListener("click", () => {
         void makeKey(root);
     });

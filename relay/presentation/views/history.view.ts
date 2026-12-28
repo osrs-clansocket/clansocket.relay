@@ -126,28 +126,59 @@ const hostsOf = function hostsOf(root: HTMLElement): HistoryHosts | null {
     return { charts, incidentRows, incidents, ranges, state, strip, uptime };
 };
 
+const shownWith = function shownWith(hosts: HistoryHosts, state: string): void {
+    const { charts, incidents, ranges, strip, uptime } = hosts;
+    hosts.state.textContent = state;
+    hosts.state.hidden = state === "";
+    for (const host of [charts, incidents, ranges, strip, uptime]) {
+        host.hidden = state !== "";
+    }
+};
+
+interface Loaded {
+    readonly histories: ReadonlyMap<string, unknown>;
+    readonly incidents: readonly unknown[];
+}
+
+const load = async function load(): Promise<Loaded> {
+    const loaded = await Promise.all(RANGES.map(async (range) => getJSON(`/v1/history?range=${range}`)));
+    const list = await getJSON("/v1/incidents");
+    return {
+        histories: new Map(RANGES.map((range, index) => [range, loaded[index]])),
+        incidents: listOf(field(list, "incidents")),
+    };
+};
+
+const draw = function draw(hosts: HistoryHosts, { histories, incidents }: Loaded, selected: string): void {
+    renderUptime(hosts.uptime, histories);
+    renderStrip(hosts.strip, listOf(field(histories.get(STRIP_RANGE), "days")));
+    hosts.charts.replaceChildren(...SERIES.map((series) => seriesChart(histories.get(selected), series)));
+    markRange(hosts.ranges, selected);
+    renderIncidents(hosts.incidentRows, incidents);
+    shownWith(hosts, "");
+    hosts.strip.hidden = hosts.strip.childElementCount === 0;
+};
+
+let requests = 0;
+
 export const mountHistory = async function mountHistory(root: HTMLElement): Promise<void> {
     const hosts = hostsOf(root);
     if (hosts === null) {
         return;
     }
+    requests += 1;
+    const own = requests;
     const selected = selectedRange();
-    try {
-        const loaded = await Promise.all(RANGES.map(async (range) => getJSON(`/v1/history?range=${range}`)));
-        const histories = new Map(RANGES.map((range, index) => [range, loaded[index]]));
-        const list = await getJSON("/v1/incidents");
-        renderUptime(hosts.uptime, histories);
-        renderStrip(hosts.strip, listOf(field(histories.get(STRIP_RANGE), "days")));
-        hosts.charts.replaceChildren(...SERIES.map((series) => seriesChart(histories.get(selected), series)));
-        markRange(hosts.ranges, selected);
-        renderIncidents(hosts.incidentRows, listOf(field(list, "incidents")));
-        hosts.state.hidden = true;
-        hosts.uptime.hidden = false;
-        hosts.strip.hidden = hosts.strip.childElementCount === 0;
-        hosts.ranges.hidden = false;
-        hosts.charts.hidden = false;
-        hosts.incidents.hidden = false;
-    } catch {
-        hosts.state.textContent = "The history is unavailable right now. The live figures still update.";
+    if (!hosts.state.hidden) {
+        shownWith(hosts, "Loading the history.");
     }
+    const loaded = await load().catch(() => null);
+    if (own !== requests) {
+        return;
+    }
+    if (loaded === null) {
+        shownWith(hosts, "The history is unavailable right now. The live figures still update.");
+        return;
+    }
+    draw(hosts, loaded, selected);
 };

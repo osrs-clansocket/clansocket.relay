@@ -168,9 +168,18 @@ func main() {
 		uptime = readers.WatchdogUptime(watchdog)
 	}
 	mux.Handle("GET /v1/status.svg", stats.Badge(uptime))
-	mux.Handle("GET /{$}", endpoints.Page())
-	mux.Handle("GET /assets/contract.generated.json", endpoints.Protocol())
-	mux.Handle("GET /assets/", endpoints.Assets())
+	page, err := endpoints.Page()
+	if err != nil {
+		log.Error("boot failed", "err", err)
+		os.Exit(1)
+	}
+	assets, err := endpoints.Assets()
+	if err != nil {
+		log.Error("boot failed", "err", err)
+		os.Exit(1)
+	}
+	mux.Handle("GET /{$}", page)
+	mux.Handle("GET /assets/", assets)
 	mux.Handle("GET /.well-known/security.txt", endpoints.SecurityTxt())
 
 	srv := &http.Server{

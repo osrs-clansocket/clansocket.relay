@@ -50,9 +50,9 @@ const (
 
 	HeaderReadWait = 10 * time.Second
 
-	DevFlag         = "-dev"
-	DevHost         = "127.0.0.1"
-	DevPort         = "18787"
-	DevPortLeast    = 1024
-	DevSeedBytes    = 32
+	DevFlag      = "-dev"
+	DevHost      = "127.0.0.1"
+	DevPort      = "18787"
+	DevPortLeast = 1024
+	DevSeedBytes = 32
 )

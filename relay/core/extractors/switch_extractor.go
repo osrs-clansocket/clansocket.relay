@@ -12,14 +12,13 @@ import (
 )
 
 const (
-	switchCall   = "new SwitchRegistry("
-	switchClass  = "SwitchRegistry."
-	entryCall    = "Map.entry("
-	hiddenSet    = "HIDDEN = Set.of("
-	compactSet   = "COMPACT = Set.of("
-	assignment   = "="
-	keyArgument  = 2
-	entryPairing = 2
+	switchCall    = "new SwitchRegistry("
+	switchClass   = "SwitchRegistry."
+	hiddenSet     = "HIDDEN = Set.of("
+	compactSet    = "COMPACT = Set.of("
+	assignment    = "="
+	keyArgument   = 2
+	eventArgument = 4
 )
 
 var errNoSwitch = errors.New("the source registers no stream switch")
@@ -43,8 +42,17 @@ func (s *scan) switches() ([]types.WireSwitch, error) {
 		if len(words) == 0 {
 			return fmt.Errorf("the switch %q is bound to no name", key)
 		}
+		events := []string{}
+		for at := eventArgument; at < len(args); at++ {
+			event, err := s.resolve(args[at])
+			if err != nil {
+				return err
+			}
+			events = append(events, event)
+		}
+		slices.Sort(events)
 		places[words[len(words)-1]] = len(found)
-		found = append(found, types.WireSwitch{Name: name, Key: key, Events: []string{}})
+		found = append(found, types.WireSwitch{Name: name, Key: key, Events: events})
 		return nil
 	})
 	if err != nil {
@@ -60,24 +68,6 @@ func (s *scan) switches() ([]types.WireSwitch, error) {
 			return 0, fmt.Errorf("%q names no registered switch", arg)
 		}
 		return place, nil
-	}
-	err = s.calls(entryCall, func(_ string, args []string) error {
-		if len(args) != entryPairing || !strings.HasPrefix(strings.TrimSpace(args[1]), switchClass) {
-			return nil
-		}
-		event, err := s.resolve(args[0])
-		if err != nil {
-			return err
-		}
-		place, err := at(args[1])
-		if err != nil {
-			return err
-		}
-		found[place].Events = append(found[place].Events, event)
-		return nil
-	})
-	if err != nil {
-		return nil, err
 	}
 	for call, mark := range map[string]func(*types.WireSwitch){
 		hiddenSet:  func(held *types.WireSwitch) { held.Hidden = true },
@@ -96,9 +86,6 @@ func (s *scan) switches() ([]types.WireSwitch, error) {
 		if err != nil {
 			return nil, err
 		}
-	}
-	for _, held := range found {
-		slices.Sort(held.Events)
 	}
 	return found, nil
 }

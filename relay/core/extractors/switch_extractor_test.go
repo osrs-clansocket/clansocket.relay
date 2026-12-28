@@ -9,10 +9,9 @@ import (
 )
 
 const registered = `public static final SwitchRegistry LOOT = new SwitchRegistry("Loot",
-        SocketConfig::streamLoot, "streamLoot", SpriteID.Icon._0);
-public static final SwitchRegistry BANK = new SwitchRegistry("Bank", SocketConfig::streamBank, "streamBank", 1);
-Map.entry("loot", SwitchRegistry.LOOT), Map.entry("bank_open", SwitchRegistry.BANK),
-Map.entry("bank_close", SwitchRegistry.BANK), Map.entry("other", Other.LOOT));
+        SocketConfig::streamLoot, "streamLoot", SpriteID.Icon._0, "loot");
+public static final SwitchRegistry BANK = new SwitchRegistry("Bank", SocketConfig::streamBank, "streamBank", 1,
+        "bank_open", "bank_close");
 Set<SwitchRegistry> COMPACT = Set.of(SwitchRegistry.LOOT,
         SwitchRegistry.BANK);
 Set<SwitchRegistry> HIDDEN = Set.of(SwitchRegistry.BANK);
@@ -40,7 +39,7 @@ func TestEachSwitchCarriesItsEventsAndItsPlaceInThePanel(t *testing.T) {
 func TestASourceWhoseSwitchesDoNotAgreeIsRefused(t *testing.T) {
 	for name, source := range map[string]string{
 		"no switch":          "class Registry {}",
-		"an unknown event":   strings.Replace(registered, "SwitchRegistry.LOOT)", "SwitchRegistry.GONE)", 1),
+		"an unread event":    strings.Replace(registered, "\"loot\"", "loot()", 1),
 		"an unknown card":    strings.Replace(registered, "Set.of(SwitchRegistry.BANK)", "Set.of(SwitchRegistry.GONE)", 1),
 		"a missing argument": `X = new SwitchRegistry("Loot", getter)`,
 	} {

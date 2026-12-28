@@ -30,7 +30,7 @@
             <ol class="guide__index" data-guide-index></ol>
         </nav>
         <div class="guide__body">
-            <article class="guide__step" data-step="overview" data-title="How it fits together">
+            <article class="guide__step" id="step-overview" data-step="overview" data-title="How it fits together">
                 <h3>1. How it fits together</h3>
                 <p>
                     The plugin in each player's RuneLite client sends game events to the relay. Your server holds one
@@ -80,7 +80,7 @@
                 </p>
             </article>
 
-            <article class="guide__step" data-step="key" data-title="Make your key pair">
+            <article class="guide__step" id="step-key" data-step="key" data-title="Make your key pair">
                 <h3>2. Make your key pair</h3>
                 <p>
                     Your key pair identifies your service to every clan. The public key goes into each claim. The
@@ -140,7 +140,7 @@ _ = privateKey // keep on your server</code></pre>
                 </div>
             </article>
 
-            <article class="guide__step" data-step="claim" data-title="Claim a clan">
+            <article class="guide__step" id="step-claim" data-step="claim" data-title="Claim a clan">
                 <h3>3. Claim a clan</h3>
                 <p>
                     The claim asks the clan to approve your service. The relay shows a prompt in the plugin of every
@@ -345,7 +345,7 @@ err = json.NewDecoder(res.Body).Decode(&amp;answer)</code></pre>
                 </p>
             </article>
 
-            <article class="guide__step" data-step="grant" data-title="Keep the grant">
+            <article class="guide__step" id="step-grant" data-step="grant" data-title="Keep the grant">
                 <h3>4. Keep the grant</h3>
                 <p>
                     The grant is your authority for one clan. The relay keeps no copy, so store it with the clan in your
@@ -412,7 +412,7 @@ fields := strings.Split(string(payload), "\n") // clan, consumer key, issued at,
                 </div>
             </article>
 
-            <article class="guide__step" data-step="stream" data-title="Open the stream">
+            <article class="guide__step" id="step-stream" data-step="stream" data-title="Open the stream">
                 <h3>5. Open the stream</h3>
                 <p>
                     Open one WebSocket per clan. You have
@@ -656,7 +656,7 @@ for {
                 </div>
             </article>
 
-            <article class="guide__step" data-step="events" data-title="Handle events">
+            <article class="guide__step" id="step-events" data-step="events" data-title="Handle events">
                 <h3>6. Handle events</h3>
                 <p>
                     Each game event arrives as one frame. <code>event</code> names the type,
@@ -707,7 +707,7 @@ for {
                 </ul>
             </article>
 
-            <article class="guide__step" data-step="commands" data-title="Send commands">
+            <article class="guide__step" id="step-commands" data-step="commands" data-title="Send commands">
                 <h3>7. Send commands</h3>
                 <p>
                     A command reaches the plugins of the clan's online members, or the sockets of one account when you
@@ -866,7 +866,7 @@ res = signed_post(clan, "commands", grant, {"type": "broadcast", "payload": {"me
                 </table>
             </article>
 
-            <article class="guide__step" data-step="verify" data-title="Verify a member's name">
+            <article class="guide__step" id="step-verify" data-step="verify" data-title="Verify a member's name">
                 <h3>8. Verify a member's name</h3>
                 <p>
                     Your users sign in to your service your own way. To link a user to a RuneScape account, ask the
@@ -917,7 +917,7 @@ if (res.status === 200) {
                 </p>
             </article>
 
-            <article class="guide__step" data-step="request" data-title="Ask a member for data">
+            <article class="guide__step" id="step-request" data-step="request" data-title="Ask a member for data">
                 <h3>9. Ask a member for data</h3>
                 <p>
                     To read one member's data once, send a signed
@@ -954,7 +954,9 @@ if (res.status === 200) {
                             <td><code>mode</code></td>
                             <td>
                                 <code>snapshot</code> for one event of each stream, or <code>window</code> for every
-                                event until the time ends.
+                                event until the time ends. With <code>streamInventory</code> a snapshot is one
+                                container, and a window brings the inventory and the worn items whole on the next game
+                                tick.
                             </td>
                         </tr>
                         <tr>
@@ -1044,7 +1046,7 @@ if (res.status === 200) {
                 </table>
             </article>
 
-            <article class="guide__step" data-step="revoke" data-title="Revoke and your duties">
+            <article class="guide__step" id="step-revoke" data-step="revoke" data-title="Revoke and your duties">
                 <h3>10. Revoke, and what your service owns</h3>
                 <p>
                     To end access to a clan, send a signed <code>POST /v1/clans/{clanId}/revoke</code> with the body

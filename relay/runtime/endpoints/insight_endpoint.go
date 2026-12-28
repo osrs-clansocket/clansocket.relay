@@ -1,56 +1,82 @@
 package endpoints
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"io/fs"
 	"net/http"
 	"strings"
+	"time"
 
 	"relay/presentation/assets"
+	"relay/presentation/writers"
 )
 
 const (
 	contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	assetsRoute           = "/assets/"
-	scriptsRoute          = assetsRoute + "js/"
-	assetsCache           = "no-cache"
+	scriptsPrefix         = "js/"
+	contractName          = "contract.generated.json"
 )
 
-func scriptsFS() fs.FS {
-	sub, err := fs.Sub(assets.Files, assets.ScriptsDir)
+type asset struct {
+	file string
+	tag  string
+}
+
+func tagOf(data []byte) string {
+	sum := sha256.Sum256(data)
+	return `"` + hex.EncodeToString(sum[:]) + `"`
+}
+
+func Page() (http.Handler, error) {
+	page, err := writers.InsightHTML(assets.Files, assets.PageFile)
 	if err != nil {
-		panic(err)
+		return nil, err
 	}
-	return sub
+	tag := tagOf(page)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pageHeaders(w, tag)
+		http.ServeContent(w, r, assets.PageFile, time.Time{}, bytes.NewReader(page))
+	}), nil
 }
 
-func Page() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		pageHeaders(w)
-		w.Header().Set("Cache-Control", "no-cache")
-		http.ServeFileFS(w, r, assets.Files, assets.PageFile)
+func embedded() (map[string]asset, error) {
+	held := map[string]asset{}
+	err := fs.WalkDir(assets.Files, ".", func(file string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		data, err := assets.Files.ReadFile(file)
+		if err != nil {
+			return err
+		}
+		name := file
+		if script, ok := strings.CutPrefix(file, assets.ScriptsDir+"/"); ok {
+			name = scriptsPrefix + script
+		}
+		held[name] = asset{file: file, tag: tagOf(data)}
+		return nil
 	})
+	held[contractName] = held[assets.ProtocolFile]
+	return held, err
 }
 
-func Assets() http.Handler {
-	files := http.StripPrefix(assetsRoute, http.FileServerFS(assets.Files))
-	scripts := http.StripPrefix(scriptsRoute, http.FileServerFS(scriptsFS()))
+func Assets() (http.Handler, error) {
+	held, err := embedded()
+	if err != nil {
+		return nil, err
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		pageHeaders(w)
-		w.Header().Set("Cache-Control", assetsCache)
-		if strings.HasPrefix(r.URL.Path, scriptsRoute) {
-			scripts.ServeHTTP(w, r)
+		found, ok := held[strings.TrimPrefix(r.URL.Path, assetsRoute)]
+		if !ok {
+			http.NotFound(w, r)
 			return
 		}
-		files.ServeHTTP(w, r)
-	})
-}
-
-func Protocol() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		pageHeaders(w)
-		w.Header().Set("Cache-Control", assetsCache)
-		http.ServeFileFS(w, r, assets.Files, assets.ProtocolFile)
-	})
+		pageHeaders(w, found.tag)
+		http.ServeFileFS(w, r, assets.Files, found.file)
+	}), nil
 }
 
 func SecurityTxt() http.Handler {
@@ -60,8 +86,10 @@ func SecurityTxt() http.Handler {
 	})
 }
 
-func pageHeaders(w http.ResponseWriter) {
+func pageHeaders(w http.ResponseWriter, tag string) {
 	h := w.Header()
+	h.Set("Cache-Control", "no-cache")
+	h.Set("ETag", tag)
 	h.Set("Content-Security-Policy", contentSecurityPolicy)
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")

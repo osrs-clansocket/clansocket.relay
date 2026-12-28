@@ -1,6 +1,7 @@
 import { getJSON, getText } from "../adapters/http.adapter.ts";
 
-const cache = new Map<string, string>();
+const REFERENCE = "/assets/protocol.generated.html";
+
 let spec: Promise<unknown> | null = null;
 
 export const protocol = async function protocol(): Promise<unknown> {
@@ -8,11 +9,7 @@ export const protocol = async function protocol(): Promise<unknown> {
     return spec;
 };
 
-export const panel = async function panel(file: string): Promise<NodeListOf<ChildNode>> {
-    let html = cache.get(file);
-    if (html === undefined) {
-        html = await getText(`/assets/${file}`);
-        cache.set(file, html);
-    }
-    return new DOMParser().parseFromString(html, "text/html").body.childNodes;
+export const reference = async function reference(): Promise<Element[]> {
+    const page = new DOMParser().parseFromString(await getText(REFERENCE), "text/html");
+    return [...page.querySelectorAll("main > :not(h1, .lead)")];
 };

@@ -1,16 +1,16 @@
 import { button, cell, markCurrent } from "../builders/element.builder.ts";
-import { hashParam } from "../../runtime/resolvers/tab.resolver.ts";
+import { hashParam, hashTail } from "../../runtime/resolvers/tab.resolver.ts";
 import { play } from "./sequence.view.ts";
 
 const STEP_PARAM = "step";
+const STEP_PLACE = "step-";
 
 const stepsOf = function stepsOf(guide: HTMLElement): HTMLElement[] {
     return [...guide.querySelectorAll<HTMLElement>("[data-step]")];
 };
 
 const remember = function remember(name: string): void {
-    const [tab = ""] = location.hash.slice(1).split("?");
-    history.replaceState(null, "", `#${tab}?${STEP_PARAM}=${encodeURIComponent(name)}`);
+    history.replaceState(null, "", `#${STEP_PLACE}${name}`);
 };
 
 const markSteps = function markSteps(guide: HTMLElement, steps: readonly HTMLElement[], at: number): void {
@@ -100,7 +100,7 @@ export const mountGuide = function mountGuide(root: HTMLElement): void {
         }
         index(guide);
         pager(guide);
-        const wanted = hashParam(STEP_PARAM);
+        const wanted = hashTail(STEP_PLACE) ?? hashParam(STEP_PARAM);
         const start = stepsOf(guide).findIndex((step) => step.dataset["step"] === wanted);
         guide.classList.add("guide--live");
         show(guide, Math.max(start, 0), false);

@@ -14,10 +14,29 @@ import (
 	"relay/core/types"
 )
 
+const (
+	referenceOpening = documentType + `<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ClanSocket API reference</title>
+<link rel="icon" type="image/x-icon" href="/assets/icon.asset.ico" />
+<link rel="stylesheet" href="/assets/theme.asset.css" />
+<link rel="stylesheet" href="/assets/insight.asset.css" />
+<link rel="stylesheet" href="/assets/guide.asset.css" />
+</head>
+<body>
+<main class="contract">
+<h1>ClanSocket API reference</h1>
+<p class="lead">The page of the relay is <a href="/">clansocket.com</a>.</p>
+`
+	referenceClosing = "</main>\n</body>\n</html>\n"
+)
+
 func ProtocolHTML(wire types.Wire, docs types.EventDocs) string {
 	var b strings.Builder
 
-	b.WriteString("<!doctype html>\n")
+	b.WriteString(referenceOpening)
 	accessHTML(&b)
 	endpointsHTML(&b)
 
@@ -36,6 +55,7 @@ func ProtocolHTML(wire types.Wire, docs types.EventDocs) string {
 		rows = append(rows, []string{f.JSON, f.Type, f.Note})
 	}
 	htmlTable(&b, "Stats payload", []string{"Field", "Type", "Meaning"}, rows)
+	b.WriteString(referenceClosing)
 
 	return b.String()
 }

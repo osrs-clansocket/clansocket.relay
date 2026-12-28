@@ -1,5 +1,5 @@
 import { button, cell } from "../builders/element.builder.ts";
-import { panel } from "../../runtime/caches/panel.cache.ts";
+import { reference } from "../../runtime/caches/panel.cache.ts";
 import { hashParam } from "../../runtime/resolvers/tab.resolver.ts";
 import { mountCode } from "./code.view.ts";
 
@@ -43,12 +43,12 @@ const search = function search(root: HTMLElement, host: HTMLElement): void {
     });
 };
 
-const reveal = function reveal(host: HTMLElement): void {
+export const revealEvent = function revealEvent(root: HTMLElement): void {
     const event = hashParam("event");
     if (event === null) {
         return;
     }
-    const target = host.querySelector<HTMLDetailsElement>(`#event-${CSS.escape(event)}`);
+    const target = root.querySelector<HTMLDetailsElement>(`#event-${CSS.escape(event)}`);
     if (target !== null) {
         target.open = true;
         window.requestAnimationFrame(() => {
@@ -63,7 +63,7 @@ export const mountReference = async function mountReference(root: HTMLElement): 
         return;
     }
     try {
-        host.replaceChildren(...(await panel("protocol.generated.html")));
+        host.replaceChildren(...(await reference()));
     } catch {
         host.replaceChildren(cell("p", "The API reference is unavailable right now.", "notice"));
         return;
@@ -71,5 +71,5 @@ export const mountReference = async function mountReference(root: HTMLElement): 
     mountCode(host);
     index(root, host);
     search(root, host);
-    reveal(host);
+    revealEvent(root);
 };
