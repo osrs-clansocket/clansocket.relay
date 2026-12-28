@@ -58,8 +58,8 @@ func NewConsumerListener(cfg ConsumerConfig, authority *policies.GrantAuthority,
 }
 
 func (l *ConsumerListener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	clan := rules.FoldClan(r.PathValue("clanId"))
-	if clan == "" {
+	key := readers.AudienceKey(r)
+	if key == "" {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
@@ -97,7 +97,7 @@ func (l *ConsumerListener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		release()
 		proved()
 	}
-	l.run(r.Context(), &stream{conn: conn, wire: wire, opened: time.Now(), client: client, proven: proven}, clan)
+	l.run(r.Context(), &stream{conn: conn, wire: wire, opened: time.Now(), client: client, proven: proven}, key)
 }
 
 func (l *ConsumerListener) Prune(now time.Time) {
@@ -121,20 +121,20 @@ func (l *ConsumerListener) failed(s *stream) {
 	}
 }
 
-func (l *ConsumerListener) run(parent context.Context, s *stream, clan string) {
+func (l *ConsumerListener) run(parent context.Context, s *stream, key string) {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 
 	l.counters.Opened()
 	defer l.closed(s)
 
-	grant, grantID, ok := l.authenticate(ctx, s, clan)
+	grant, grantID, ok := l.authenticate(ctx, s, key)
 	if !ok {
 		return
 	}
 	l.counters.Authenticated()
 
-	sub := state.NewSubscription(generators.NewID(time.Now()), clan, nil, l.cfg.Buffer)
+	sub := state.NewSubscription(generators.NewID(time.Now()), key, nil, l.cfg.Buffer)
 	sub.GrantID = grantID
 	sub.Consumer = base64.RawURLEncoding.EncodeToString(grant.ConsumerKey)
 	sub.OpenedAt = s.opened

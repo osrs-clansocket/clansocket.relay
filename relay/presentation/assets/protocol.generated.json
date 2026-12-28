@@ -12,7 +12,7 @@
       "method": "WS",
       "path": "/data",
       "auth": "game identity (accountHash, clanName, clanRank)",
-      "request": "hello, batch, claim_consent_response, rsn_verify_response, clan_config_request, data_request_response, data_request_items",
+      "request": "hello, batch, claim_consent_response, player_consent_response, player_grants, rsn_verify_response, clan_config_request, data_request_response, data_request_items",
       "response": "welcome, identity_ok, ack {seq} for each accepted batch, refused {seq, reason, resend: pause|identity|never} for a batch the relay took no event of, reidentify, error, and relay-to-plugin commands; a batch carries {seq, run, origin}, and one at or below its account's highest origin of the run is acknowledged and dropped"
     },
     {
@@ -63,6 +63,41 @@
       "auth": "grant + request signature, then the member's in-game consent",
       "request": "{accountHash, requestingName, requester, switches, mode: snapshot|window, seconds: 1..300}; one member, one prompt for every listed switch",
       "response": "{data:{items:[{switch, event, data}], sent, missing}} · 403 {reason:declined} · 409 {reason:not_connected} · 426 · 429; held open through the prompt and then `seconds`; nothing is stored and no item reaches a clan stream"
+    },
+    {
+      "method": "POST",
+      "path": "POST /v1/players/claim",
+      "auth": "in-game consent of the player with that name, any clan or none",
+      "request": "{consumerKey, requestingName, requestedRsn}",
+      "response": "{data:{grant, rsn, accountHash}} · 409 · 426 · 429 · 504"
+    },
+    {
+      "method": "WS",
+      "path": "GET /v1/players/{accountHash}/stream",
+      "auth": "the player's grant + possession proof, refused once revoked",
+      "request": "as on a clan's stream",
+      "response": "as on a clan's stream, with this player's events alone. Clan chat, the roster and the rank titles stay out, and the stream is silent once the player ends the approval"
+    },
+    {
+      "method": "POST",
+      "path": "POST /v1/players/{accountHash}/commands",
+      "auth": "the player's grant + request signature",
+      "request": "{type: broadcast, payload}",
+      "response": "{data:{delivered}}"
+    },
+    {
+      "method": "POST",
+      "path": "POST /v1/players/{accountHash}/revoke",
+      "auth": "the player's grant + request signature",
+      "request": "{}",
+      "response": "{data:{revoked, closed}}"
+    },
+    {
+      "method": "POST",
+      "path": "POST /v1/players/{accountHash}/data-requests",
+      "auth": "the player's grant + request signature, then the player's in-game consent",
+      "request": "as for a clan, with the `accountHash` of the path",
+      "response": "as for a clan"
     },
     {
       "method": "GET",
@@ -261,6 +296,61 @@
       "route": "POST /v1/clans/{clanId}/data-requests",
       "status": "429",
       "meaning": "too many prompts for this clan or this member, or the member already has an open request"
+    },
+    {
+      "route": "POST /v1/players/claim",
+      "status": "200",
+      "meaning": "the player confirmed in game"
+    },
+    {
+      "route": "POST /v1/players/claim",
+      "status": "400",
+      "meaning": "a body that is not JSON, or a missing or malformed field"
+    },
+    {
+      "route": "POST /v1/players/claim",
+      "status": "409",
+      "meaning": "no player with that name is online with the plugin"
+    },
+    {
+      "route": "POST /v1/players/claim",
+      "status": "426",
+      "meaning": "the player's plugin is older than 1.2.0"
+    },
+    {
+      "route": "POST /v1/players/claim",
+      "status": "429",
+      "meaning": "too many prompts for this name in a short time"
+    },
+    {
+      "route": "POST /v1/players/claim",
+      "status": "504",
+      "meaning": "the player did not confirm in time; a rejected prompt also ends here"
+    },
+    {
+      "route": "GET /v1/players/{accountHash}/stream",
+      "status": "400",
+      "meaning": "an empty account hash, before the upgrade"
+    },
+    {
+      "route": "POST /v1/players/{accountHash}/commands, /revoke",
+      "status": "200",
+      "meaning": "accepted; `delivered` is 0 once the player ended the approval"
+    },
+    {
+      "route": "POST /v1/players/{accountHash}/commands, /revoke",
+      "status": "400",
+      "meaning": "a body the route does not accept, or a command only a clan's grant may send"
+    },
+    {
+      "route": "POST /v1/players/{accountHash}/commands, /revoke",
+      "status": "401",
+      "meaning": "the grant is invalid, expired, revoked or for another player; the timestamp is out of range; or the signature does not verify"
+    },
+    {
+      "route": "POST /v1/players/{accountHash}/data-requests",
+      "status": "409",
+      "meaning": "`{reason: not_connected}`: the player is offline or ended the approval. The other answers are those of a clan's data request"
     },
     {
       "route": "GET /v1/clans/{clanId}/stream",
@@ -2095,12 +2185,12 @@
     {
       "field": "live.pluginsOnline",
       "type": "int",
-      "meaning": "open plugin sockets"
+      "meaning": "plugins connected at this moment, with and without an identity"
     },
     {
       "field": "live.pluginsAuthenticated",
       "type": "int",
-      "meaning": "plugin sockets whose game client reported an identity"
+      "meaning": "connected plugins whose game client reported a player"
     },
     {
       "field": "live.streamsOpen",
@@ -2121,6 +2211,11 @@
       "field": "live.clansStreamed",
       "type": "int",
       "meaning": "clans with at least one open stream, as a count"
+    },
+    {
+      "field": "live.playersStreamed",
+      "type": "int",
+      "meaning": "players with at least one open stream of their own, as a count"
     },
     {
       "field": "live.revocationsHeld",
@@ -2155,22 +2250,22 @@
     {
       "field": "totals.pluginConnections",
       "type": "uint64",
-      "meaning": "plugin sockets opened"
+      "meaning": "connections plugins opened; a client that connects again counts again"
     },
     {
       "field": "totals.pluginAuthentications",
       "type": "uint64",
-      "meaning": "plugin sockets that identified"
+      "meaning": "plugin connections that reported a player"
     },
     {
       "field": "totals.streamConnections",
       "type": "uint64",
-      "meaning": "consumer streams opened"
+      "meaning": "streams services opened; a service that connects again counts again"
     },
     {
       "field": "totals.streamAuthentications",
       "type": "uint64",
-      "meaning": "consumer streams that proved their grant"
+      "meaning": "streams that proved their grant"
     },
     {
       "field": "totals.eventsAccepted",
@@ -2196,6 +2291,11 @@
       "field": "totals.claims",
       "type": "map[string]uint64",
       "meaning": "clan claims by outcome"
+    },
+    {
+      "field": "totals.playerClaims",
+      "type": "map[string]uint64",
+      "meaning": "requests for one player's own data by outcome"
     },
     {
       "field": "totals.verifies",
@@ -2325,7 +2425,7 @@
     {
       "field": "health.identityTimeouts",
       "type": "uint64",
-      "meaning": "plugins closed for not identifying in time"
+      "meaning": "plugin connections closed with no player reported in time, as at the login screen or with no clan"
     },
     {
       "field": "health.dedupRatio",

@@ -15,10 +15,10 @@ Generated from the Go wire types, `core/declarations/wire.generated.json` and `c
 
 | scheme | where | how |
 | --- | --- | --- |
-| Grant | `X-ClanSocket-Grant` header, or the `grant` of the stream's `auth` frame | Two base64url parts joined by a dot: the payload `clan name \n consumer key \n issued at ms \n expires at ms`, and the relay's Ed25519 signature over it. The relay checks the signature, the expiry, the clan in the path and its revocation list. |
+| Grant | `X-ClanSocket-Grant` header, or the `grant` of the stream's `auth` frame | Two base64url parts joined by a dot: the payload `clan name \n consumer key \n issued at ms \n expires at ms`, and the relay's Ed25519 signature over it. A player's grant holds a key of the account in place of the clan name. The relay checks the signature, the expiry, the clan or the account in the path and its revocation list. |
 | Possession proof | the stream's `proof` frame | Your Ed25519 signature over the UTF-8 bytes of the `nonce` string from the `challenge` frame, base64url, checked against the consumer key inside the grant. |
 | Request signature | `X-ClanSocket-Timestamp` and `X-ClanSocket-Signature` headers | Your Ed25519 signature over `timestamp \n body`, base64url. The timestamp is unix milliseconds within 30 seconds of the relay's clock, and the body is at most 64 KiB. |
-| In-game consent | claim, verify and data requests | The relay asks the plugin and waits for a player to confirm. A claim needs an Owner or Deputy Owner, and a verify needs the player with the requested name. Neither takes a credential. A data request also needs the grant and a request signature, and the member it names confirms one prompt for every listed switch. |
+| In-game consent | claim, verify and data requests | The relay asks the plugin and waits for a player to confirm. A clan's claim needs an Owner or Deputy Owner. A player's claim and a verify need the player with the requested name. None of them takes a credential. A data request also needs the grant and a request signature, and the member it names confirms one prompt for every listed switch. |
 
 ## status codes
 
@@ -54,6 +54,17 @@ Every error is a status code with an empty body.
 | `POST /v1/clans/{clanId}/data-requests` | `409` | `{reason: not_connected}`: the member has no plugin socket in this clan, or logged out before any item arrived |
 | `POST /v1/clans/{clanId}/data-requests` | `426` | the member's plugin is older than the version that answers a data request |
 | `POST /v1/clans/{clanId}/data-requests` | `429` | too many prompts for this clan or this member, or the member already has an open request |
+| `POST /v1/players/claim` | `200` | the player confirmed in game |
+| `POST /v1/players/claim` | `400` | a body that is not JSON, or a missing or malformed field |
+| `POST /v1/players/claim` | `409` | no player with that name is online with the plugin |
+| `POST /v1/players/claim` | `426` | the player's plugin is older than 1.2.0 |
+| `POST /v1/players/claim` | `429` | too many prompts for this name in a short time |
+| `POST /v1/players/claim` | `504` | the player did not confirm in time; a rejected prompt also ends here |
+| `GET /v1/players/{accountHash}/stream` | `400` | an empty account hash, before the upgrade |
+| `POST /v1/players/{accountHash}/commands, /revoke` | `200` | accepted; `delivered` is 0 once the player ended the approval |
+| `POST /v1/players/{accountHash}/commands, /revoke` | `400` | a body the route does not accept, or a command only a clan's grant may send |
+| `POST /v1/players/{accountHash}/commands, /revoke` | `401` | the grant is invalid, expired, revoked or for another player; the timestamp is out of range; or the signature does not verify |
+| `POST /v1/players/{accountHash}/data-requests` | `409` | `{reason: not_connected}`: the player is offline or ended the approval. The other answers are those of a clan's data request |
 | `GET /v1/clans/{clanId}/stream` | `400` | an empty clan id, before the upgrade |
 | `public GET routes` | `429` | too many requests from one address |
 | `GET /v1/stats/stream` | `503` | the reader cap is reached |
@@ -571,7 +582,7 @@ The player gained experience. Sent with the XP gains switch.
 
 | method | path | auth | request | response |
 | --- | --- | --- | --- | --- |
-| WS | `/data` | game identity (accountHash, clanName, clanRank) | hello, batch, claim_consent_response, rsn_verify_response, clan_config_request, data_request_response, data_request_items | welcome, identity_ok, ack {seq} for each accepted batch, refused {seq, reason, resend: pause\|identity\|never} for a batch the relay took no event of, reidentify, error, and relay-to-plugin commands; a batch carries {seq, run, origin}, and one at or below its account's highest origin of the run is acknowledged and dropped |
+| WS | `/data` | game identity (accountHash, clanName, clanRank) | hello, batch, claim_consent_response, player_consent_response, player_grants, rsn_verify_response, clan_config_request, data_request_response, data_request_items | welcome, identity_ok, ack {seq} for each accepted batch, refused {seq, reason, resend: pause\|identity\|never} for a batch the relay took no event of, reidentify, error, and relay-to-plugin commands; a batch carries {seq, run, origin}, and one at or below its account's highest origin of the run is acknowledged and dropped |
 | WS | `GET /v1/clans/{clanId}/stream` | grant + possession proof, refused once revoked | auth, proof, subscribe, unsubscribe; pong control frames | challenge, auth_ok, auth_fail, event {event, id, accountHash, data}; ping control frames; closed on revoke |
 | POST | `POST /v1/clans/{clanId}/commands` | grant + request signature | {type, payload, accountHash?}; accountHash addresses one member's sockets | {data:{delivered}} |
 | POST | `POST /v1/clans/{clanId}/revoke` | grant + request signature | {} | {data:{revoked, closed}}; the grant is refused until its expiry, held in memory |
@@ -579,6 +590,11 @@ The player gained experience. Sent with the XP gains switch.
 | POST | `POST /v1/clans/{clanId}/verify` | in-game rsn holder consent | {requestedRsn, requestingName} | {data:{rsn, accountHash}} · 409 · 429 · 504 |
 | POST | `POST /v1/verify` | in-game rsn holder consent, any clan or none | {requestedRsn, requestingName} | {data:{rsn, accountHash}} · 409 · 429 · 504 |
 | POST | `POST /v1/clans/{clanId}/data-requests` | grant + request signature, then the member's in-game consent | {accountHash, requestingName, requester, switches, mode: snapshot\|window, seconds: 1..300}; one member, one prompt for every listed switch | {data:{items:[{switch, event, data}], sent, missing}} · 403 {reason:declined} · 409 {reason:not_connected} · 426 · 429; held open through the prompt and then `seconds`; nothing is stored and no item reaches a clan stream |
+| POST | `POST /v1/players/claim` | in-game consent of the player with that name, any clan or none | {consumerKey, requestingName, requestedRsn} | {data:{grant, rsn, accountHash}} · 409 · 426 · 429 · 504 |
+| WS | `GET /v1/players/{accountHash}/stream` | the player's grant + possession proof, refused once revoked | as on a clan's stream | as on a clan's stream, with this player's events alone. Clan chat, the roster and the rank titles stay out, and the stream is silent once the player ends the approval |
+| POST | `POST /v1/players/{accountHash}/commands` | the player's grant + request signature | {type: broadcast, payload} | {data:{delivered}} |
+| POST | `POST /v1/players/{accountHash}/revoke` | the player's grant + request signature | {} | {data:{revoked, closed}} |
+| POST | `POST /v1/players/{accountHash}/data-requests` | the player's grant + request signature, then the player's in-game consent | as for a clan, with the `accountHash` of the path | as for a clan |
 | GET | `GET /v1/stats` | none, rate-limited per address | none | the relay-wide `Stats` snapshot as JSON; no clan, member or payload data |
 | SSE | `GET /v1/stats/stream` | none, rate-limited per address, capped readers (503) | none | `event: stats` frames carrying the `Stats` snapshot, sent on change and at most once per second |
 | GET | `GET /v1/history?range=24h\|7d\|30d\|90d` | none, rate-limited per address | none | uptime share, peaks, at most 288 merged samples and one row per day for the range, from the watchdog beside the relay |
@@ -600,6 +616,8 @@ The frozen plugin's frames, read from `dir:../plugin`, protocol version 1. Every
 | `data_request_items` | `items`, `requestId` |
 | `data_request_response` | `action`, `clanProof`, `requestId` |
 | `hello` | `protocolVersion`, `token` |
+| `player_consent_response` | `action`, `clanProof`, `requestId` |
+| `player_grants` | `grantIds` |
 | `rsn_verify_response` | `action`, `clanProof`, `requestId` |
 
 ### batch events
@@ -667,6 +685,9 @@ Every frame the relay writes to a plugin socket, flat, with the fields the plugi
 | `rsn_verify_cancelled` | `requestId` |
 | `claim_consent_request` | `expiresAt`, `requestId`, `requestedClanName`, `requestedRsn`, `requestingDisplayName` |
 | `claim_consent_cancelled` | `requestId` |
+| `player_consent_request` | `expiresAt`, `requestId`, `requestedRsn`, `requestingDisplayName` |
+| `player_consent_cancelled` | `requestId` |
+| `player_grant` | `expiresAt`, `grantId`, `requestingDisplayName` |
 | `data_request` | `expiresAt`, `mode`, `requestId`, `requester`, `requestingDisplayName`, `seconds`, `switches` |
 | `data_request_cancelled` | `requestId` |
 
@@ -783,27 +804,29 @@ The body of `GET /v1/stats` and of each `event: stats` frame on `GET /v1/stats/s
 | `relay.limits.dataRequestSecondsMax` | `int64` | longest wait for a snapshot, or longest window, of one data request |
 | `relay.limits.dataRequestBytesMax` | `int64` | event bytes one data request collects before it answers |
 | `live` | `object` | the relay at this moment |
-| `live.pluginsOnline` | `int` | open plugin sockets |
-| `live.pluginsAuthenticated` | `int` | plugin sockets whose game client reported an identity |
+| `live.pluginsOnline` | `int` | plugins connected at this moment, with and without an identity |
+| `live.pluginsAuthenticated` | `int` | connected plugins whose game client reported a player |
 | `live.streamsOpen` | `int` | open consumer streams |
 | `live.consumersOnline` | `int` | distinct consumer keys holding a stream |
 | `live.clansLive` | `int` | clans with at least one identified plugin, as a count |
 | `live.clansStreamed` | `int` | clans with at least one open stream, as a count |
+| `live.playersStreamed` | `int` | players with at least one open stream of their own, as a count |
 | `live.revocationsHeld` | `int` | revoked grants held until their expiry |
 | `live.eventsInPerSecond` | `float64` | events accepted per second, 10 s window |
 | `live.eventsOutPerSecond` | `float64` | events delivered per second, 10 s window |
 | `live.bytesInPerSecond` | `float64` | bytes received per second, 10 s window |
 | `live.bytesOutPerSecond` | `float64` | bytes sent per second, 10 s window |
 | `totals` | `object` | counts since the relay started |
-| `totals.pluginConnections` | `uint64` | plugin sockets opened |
-| `totals.pluginAuthentications` | `uint64` | plugin sockets that identified |
-| `totals.streamConnections` | `uint64` | consumer streams opened |
-| `totals.streamAuthentications` | `uint64` | consumer streams that proved their grant |
+| `totals.pluginConnections` | `uint64` | connections plugins opened; a client that connects again counts again |
+| `totals.pluginAuthentications` | `uint64` | plugin connections that reported a player |
+| `totals.streamConnections` | `uint64` | streams services opened; a service that connects again counts again |
+| `totals.streamAuthentications` | `uint64` | streams that proved their grant |
 | `totals.eventsAccepted` | `uint64` | plugin events accepted |
 | `totals.eventsDelivered` | `uint64` | event frames written to consumer streams |
 | `totals.bytesIn` | `uint64` | bytes received from plugins and consumers |
 | `totals.bytesOut` | `uint64` | bytes sent to plugins and consumers |
 | `totals.claims` | `map[string]uint64` | clan claims by outcome |
+| `totals.playerClaims` | `map[string]uint64` | requests for one player's own data by outcome |
 | `totals.verifies` | `map[string]uint64` | name verifications by outcome |
 | `totals.dataRequests` | `map[string]uint64` | one-time member data requests by outcome |
 | `totals.commandRequests` | `map[string]uint64` | command requests by outcome |
@@ -829,7 +852,7 @@ The body of `GET /v1/stats` and of each `event: stats` frame on `GET /v1/stats/s
 | `health.throttled` | `uint64` | frames refused by a rate limit |
 | `health.slowConsumerDrops` | `uint64` | events dropped for a full stream buffer |
 | `health.protocolRefusals` | `uint64` | plugins refused for another protocol version |
-| `health.identityTimeouts` | `uint64` | plugins closed for not identifying in time |
+| `health.identityTimeouts` | `uint64` | plugin connections closed with no player reported in time, as at the login screen or with no clan |
 | `health.dedupRatio` | `float64 or null` | duplicates over accepted plus duplicates; null before the first event |
 | `health.deliveryRatio` | `float64 or null` | delivered over delivered plus dropped; null before the first delivery |
 | `health.fanOutRatio` | `float64 or null` | events delivered per event accepted; null before the first event |

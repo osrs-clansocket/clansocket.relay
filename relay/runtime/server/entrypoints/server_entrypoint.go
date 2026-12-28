@@ -117,6 +117,7 @@ func main() {
 	commands := endpoints.NewCommands(authority, revocations, sessions, commandTally)
 	revoke := endpoints.NewRevokes(authority, revocations, subscribers, commandTally)
 	claim := endpoints.NewClaimRequests(claimConfig, notary, sessions, promptLimiter)
+	playerClaim := endpoints.NewPlayerClaims(claimConfig, notary, sessions, promptLimiter)
 	verify := endpoints.NewVerifyRequests(verifyConfig, verifier, sessions, promptLimiter)
 	verifyClanless := endpoints.NewClanlessVerifyRequests(verifyConfig, verifier, sessions, promptLimiter)
 	data := endpoints.NewDataRequests(endpoints.DataRequestConfig{Wait: constants.ConsentWait}, authority, revocations, sessions, dataRequests, dataLimiter)
@@ -150,13 +151,16 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.Handle("/data", ingest)
-	mux.Handle("GET /v1/clans/{clanId}/stream", subscribe)
-	mux.Handle("POST /v1/clans/{clanId}/commands", decorators.Held(decorators.Counted(commands, commandTally.Request), connections.Ask))
-	mux.Handle("POST /v1/clans/{clanId}/revoke", decorators.Held(decorators.Counted(revoke, commandTally.Revoke), connections.Ask))
+	for _, audience := range []string{"/v1/clans/{clanId}", "/v1/players/{accountHash}"} {
+		mux.Handle("GET "+audience+"/stream", subscribe)
+		mux.Handle("POST "+audience+"/commands", decorators.Held(decorators.Counted(commands, commandTally.Request), connections.Ask))
+		mux.Handle("POST "+audience+"/revoke", decorators.Held(decorators.Counted(revoke, commandTally.Revoke), connections.Ask))
+		mux.Handle("POST "+audience+"/data-requests", decorators.Held(decorators.Counted(data, consents.DataRequest), connections.Ask))
+	}
 	mux.Handle("POST /v1/clans/{clanId}/claim", decorators.Held(decorators.Counted(claim, consents.Claim), connections.Ask))
+	mux.Handle("POST /v1/players/claim", decorators.Held(decorators.Counted(playerClaim, consents.PlayerClaim), connections.Ask))
 	mux.Handle("POST /v1/clans/{clanId}/verify", decorators.Held(decorators.Counted(verify, consents.Verify), connections.Ask))
 	mux.Handle("POST /v1/verify", decorators.Held(decorators.Counted(verifyClanless, consents.Verify), connections.Ask))
-	mux.Handle("POST /v1/clans/{clanId}/data-requests", decorators.Held(decorators.Counted(data, consents.DataRequest), connections.Ask))
 	mux.Handle("GET /v1/stats", stats.Snapshot())
 	mux.Handle("GET /v1/stats/stream", stats.Stream())
 	var uptime readers.UptimeSource

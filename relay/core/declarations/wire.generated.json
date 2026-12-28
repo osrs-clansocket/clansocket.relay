@@ -44,6 +44,20 @@
       ]
     },
     {
+      "type": "player_consent_response",
+      "fields": [
+        "action",
+        "clanProof",
+        "requestId"
+      ]
+    },
+    {
+      "type": "player_grants",
+      "fields": [
+        "grantIds"
+      ]
+    },
+    {
       "type": "rsn_verify_response",
       "fields": [
         "action",
@@ -450,6 +464,9 @@
     "data_request",
     "data_request_cancelled",
     "identity_ok",
+    "player_consent_cancelled",
+    "player_consent_request",
+    "player_grant",
     "refused",
     "reidentify",
     "rsn_verify_cancelled",
@@ -462,6 +479,8 @@
     "event",
     "events",
     "expiresAt",
+    "grantId",
+    "grantIds",
     "items",
     "message",
     "mode",

@@ -101,6 +101,7 @@ type SessionState struct {
 	Run             string            `json:"run"`
 	Bucket          BucketState       `json:"bucket"`
 	Snapshots       map[string]string `json:"snapshots"`
+	Grants          []string          `json:"grants,omitempty"`
 }
 
 type SubscriberState struct {

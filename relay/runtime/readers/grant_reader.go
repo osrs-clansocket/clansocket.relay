@@ -14,29 +14,36 @@ import (
 )
 
 type SignedGrantRequest struct {
-	Clan    string
+	Key     string
 	GrantID string
 	Grant   policies.Grant
 	Body    []byte
 }
 
-func AdmitGrant(authority *policies.GrantAuthority, revocations *state.Revocations, token, clan string, now time.Time) (policies.Grant, string, bool) {
+func AudienceKey(r *http.Request) string {
+	if account := r.PathValue("accountHash"); account != "" {
+		return rules.PlayerKey(account)
+	}
+	return rules.FoldClan(r.PathValue("clanId"))
+}
+
+func AdmitGrant(authority *policies.GrantAuthority, revocations *state.Revocations, token, key string, now time.Time) (policies.Grant, string, bool) {
 	grantID := policies.GrantID(token)
 	grant, ok := authority.Verify(token, now)
-	if !ok || grant.ClanName != clan || revocations.Revoked(grantID, now) {
+	if !ok || grant.ClanName != key || revocations.Revoked(grantID, now) {
 		return policies.Grant{}, "", false
 	}
 	return grant, grantID, true
 }
 
 func ReadSignedGrantRequest(authority *policies.GrantAuthority, revocations *state.Revocations, r *http.Request) (SignedGrantRequest, int) {
-	clan := rules.FoldClan(r.PathValue("clanId"))
-	if clan == "" {
+	key := AudienceKey(r)
+	if key == "" {
 		return SignedGrantRequest{}, http.StatusBadRequest
 	}
 
 	now := time.Now()
-	grant, grantID, ok := AdmitGrant(authority, revocations, r.Header.Get(constants.HeaderGrant), clan, now)
+	grant, grantID, ok := AdmitGrant(authority, revocations, r.Header.Get(constants.HeaderGrant), key, now)
 	if !ok {
 		return SignedGrantRequest{}, http.StatusUnauthorized
 	}
@@ -55,5 +62,5 @@ func ReadSignedGrantRequest(authority *policies.GrantAuthority, revocations *sta
 	if err != nil || !policies.VerifyPossession(grant.ConsumerKey, policies.SignedRequest(timestamp, body), sig) {
 		return SignedGrantRequest{}, http.StatusUnauthorized
 	}
-	return SignedGrantRequest{Clan: clan, GrantID: grantID, Grant: grant, Body: body}, http.StatusOK
+	return SignedGrantRequest{Key: key, GrantID: grantID, Grant: grant, Body: body}, http.StatusOK
 }

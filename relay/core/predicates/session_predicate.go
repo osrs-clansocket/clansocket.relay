@@ -20,6 +20,7 @@ type Session struct {
 	Authenticated bool
 	ClanID        string
 	ClanVerified  bool
+	HasGrants     bool
 	Identity      types.Identity
 }
 
@@ -38,7 +39,7 @@ func (g *Guard) Admit(s Session, now time.Time) (bool, Reason) {
 	if !s.Authenticated {
 		return false, ReasonUnauthenticated
 	}
-	if s.ClanID == "" || !s.ClanVerified {
+	if !s.HasGrants && (s.ClanID == "" || !s.ClanVerified) {
 		return false, ReasonClanUnverified
 	}
 	if !g.fresh(s.Identity.ObservedAt, now) {

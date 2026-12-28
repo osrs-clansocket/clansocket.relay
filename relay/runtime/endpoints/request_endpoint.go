@@ -48,11 +48,12 @@ func (d *DataRequests) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now()
-	if !d.limiter.Allow(req.Clan, now) || !d.limiter.Allow(accountLimitPrefix+body.AccountHash, now) {
+	if !d.limiter.Allow(req.Key, now) || !d.limiter.Allow(accountLimitPrefix+body.AccountHash, now) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		return
 	}
-	versions := d.sessions.AccountVersions(req.Clan, body.AccountHash)
+	member := registries.Address{Key: req.Key, GrantID: req.GrantID, AccountHash: body.AccountHash}
+	versions := d.sessions.VersionsAt(member)
 	if len(versions) == 0 {
 		refuse(w, http.StatusConflict, constants.ReasonNotConnected)
 		return
@@ -63,7 +64,7 @@ func (d *DataRequests) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	id, decided, done, open := d.registry.Open(registries.DataRequestOpening{
-		ClanID:      req.Clan,
+		ClanID:      req.Key,
 		AccountHash: body.AccountHash,
 		Switches:    body.Switches,
 		Snapshot:    body.Mode == constants.ModeSnapshot,
@@ -80,13 +81,13 @@ func (d *DataRequests) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Seconds:        body.Seconds,
 		ExpiresAt:      now.Add(d.cfg.Wait).UnixMilli(),
 	}
-	if d.sessions.DeliverToAccount(req.Clan, body.AccountHash, factories.DataRequest(id, ask)) == 0 {
+	if d.sessions.DeliverTo(member, factories.DataRequest(id, ask)) == 0 {
 		d.registry.Close(id)
 		refuse(w, http.StatusConflict, constants.ReasonNotConnected)
 		return
 	}
 
-	if !d.awaitConsent(w, r, req.Clan, body.AccountHash, id, decided) {
+	if !d.awaitConsent(w, r, member, id, decided) {
 		return
 	}
 
@@ -96,11 +97,11 @@ func (d *DataRequests) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case <-done:
 	case <-window.C:
 	case <-r.Context().Done():
-		d.end(req.Clan, body.AccountHash, id)
+		d.end(member, id)
 		return
 	}
 
-	answer := d.end(req.Clan, body.AccountHash, id)
+	answer := d.end(member, id)
 	if answer.Gone && len(answer.Items) == 0 {
 		refuse(w, http.StatusConflict, constants.ReasonNotConnected)
 		return
@@ -109,8 +110,8 @@ func (d *DataRequests) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{constants.FieldData: answer})
 }
 
-func (d *DataRequests) awaitConsent(w http.ResponseWriter, r *http.Request, clan, accountHash string, id int64, decided <-chan registries.Decision) bool {
-	decision, outcome := coordinators.Await(r.Context(), decided, d.cfg.Wait, func() { d.end(clan, accountHash, id) })
+func (d *DataRequests) awaitConsent(w http.ResponseWriter, r *http.Request, member registries.Address, id int64, decided <-chan registries.Decision) bool {
+	decision, outcome := coordinators.Await(r.Context(), decided, d.cfg.Wait, func() { d.end(member, id) })
 	switch {
 	case outcome == coordinators.TimedOut:
 		refuse(w, http.StatusForbidden, constants.ReasonDeclined)
@@ -118,18 +119,18 @@ func (d *DataRequests) awaitConsent(w http.ResponseWriter, r *http.Request, clan
 	case decision == registries.DecisionConfirmed:
 		return true
 	case decision == registries.DecisionGone:
-		d.end(clan, accountHash, id)
+		d.end(member, id)
 		refuse(w, http.StatusConflict, constants.ReasonNotConnected)
 	default:
-		d.end(clan, accountHash, id)
+		d.end(member, id)
 		refuse(w, http.StatusForbidden, constants.ReasonDeclined)
 	}
 	return false
 }
 
-func (d *DataRequests) end(clan, accountHash string, id int64) registries.DataAnswer {
+func (d *DataRequests) end(member registries.Address, id int64) registries.DataAnswer {
 	answer := d.registry.Close(id)
-	d.sessions.DeliverToAccount(clan, accountHash, factories.DataRequestCancelled(id))
+	d.sessions.DeliverTo(member, factories.DataRequestCancelled(id))
 	return answer
 }
 

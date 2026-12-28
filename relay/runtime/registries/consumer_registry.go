@@ -4,6 +4,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"relay/core/rules"
 	"relay/core/types"
 	"relay/runtime/state"
 )
@@ -70,15 +71,21 @@ type SubscriberCensus struct {
 	Streams   int
 	Consumers int
 	Clans     int
+	Players   int
 }
 
 func (s *Subscribers) Census() SubscriberCensus {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	census := SubscriberCensus{Clans: len(s.byClan)}
+	var census SubscriberCensus
 	consumers := make(map[string]struct{})
-	for _, subs := range s.byClan {
+	for key, subs := range s.byClan {
+		if rules.IsPlayerKey(key) {
+			census.Players++
+		} else {
+			census.Clans++
+		}
 		census.Streams += len(subs)
 		for _, sub := range subs {
 			consumers[sub.Consumer] = struct{}{}
@@ -97,10 +104,11 @@ func (s *Subscribers) Dropped() uint64 {
 }
 
 func (s *Subscribers) Forward(t types.Tagged) {
+	ofPlayer := rules.IsPlayerKey(t.ClanID)
 	s.mu.RLock()
 	matched := make([]*state.Subscription, 0, len(s.byClan[t.ClanID]))
 	for _, sub := range s.byClan[t.ClanID] {
-		if sub.Accepts(t.EventType) {
+		if (!ofPlayer || t.Grants[sub.GrantID]) && sub.Accepts(t.EventType) {
 			matched = append(matched, sub)
 		}
 	}

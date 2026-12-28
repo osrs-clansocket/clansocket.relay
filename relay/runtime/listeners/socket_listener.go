@@ -46,6 +46,7 @@ type SocketCounters interface {
 
 type ClaimSink interface {
 	Complete(id int64, respondingClan string, confirmer types.Confirmer, now time.Time) bool
+	CompletePlayer(id int64, confirmer types.Confirmer, now time.Time) (types.PlayerGrant, bool)
 }
 
 type VerifySink interface {

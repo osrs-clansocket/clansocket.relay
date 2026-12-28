@@ -74,23 +74,51 @@ func (s *Sessions) Deliver(clanID string, f types.Frame) int {
 	})
 }
 
-func (s *Sessions) DeliverToAccount(clanID, accountHash string, f types.Frame) int {
-	return s.deliverWhere(f, func(sess *state.Session) bool {
-		id, _ := sess.Clan()
-		hash, _ := sess.Account()
-		return id == clanID && hash == accountHash
-	})
+type Address struct {
+	Key         string
+	GrantID     string
+	AccountHash string
 }
 
-func (s *Sessions) AccountVersions(clanID, accountHash string) []string {
+func (a Address) holds(sess *state.Session) bool {
+	hash, _ := sess.Account()
+	if a.AccountHash != "" && a.AccountHash != hash {
+		return false
+	}
+	if rules.IsPlayerKey(a.Key) {
+		return rules.PlayerKey(hash) == a.Key && sess.Allows(a.GrantID)
+	}
+	id, _ := sess.Clan()
+	return id == a.Key
+}
+
+func (s *Sessions) DeliverTo(to Address, f types.Frame) int {
+	return s.deliverWhere(f, to.holds)
+}
+
+func (s *Sessions) VersionsAt(at Address) []string {
+	return s.versionsWhere(at.holds)
+}
+
+func (s *Sessions) RSNVersions(rsn string) []string {
+	return s.versionsWhere(named(rsn))
+}
+
+func named(rsn string) func(*state.Session) bool {
+	folded := rules.FoldRSN(rsn)
+	return func(sess *state.Session) bool {
+		_, sessionRSN := sess.Account()
+		return folded != "" && sessionRSN == folded
+	}
+}
+
+func (s *Sessions) versionsWhere(matches func(*state.Session) bool) []string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	var out []string
 	for _, sess := range s.byID {
-		id, _ := sess.Clan()
-		hash, _ := sess.Account()
-		if sess.Out != nil && id == clanID && hash == accountHash {
+		if sess.Out != nil && matches(sess) {
 			out = append(out, sess.PluginVersion())
 		}
 	}
@@ -112,11 +140,8 @@ func (s *Sessions) HoldsClan(clanID string) bool {
 }
 
 func (s *Sessions) HoldsRSN(rsn string) bool {
-	folded := rules.FoldRSN(rsn)
-	return s.holds(func(sess *state.Session) bool {
-		_, sessionRSN := sess.Account()
-		return sess.Out != nil && folded != "" && sessionRSN == folded
-	})
+	bearing := named(rsn)
+	return s.holds(func(sess *state.Session) bool { return sess.Out != nil && bearing(sess) })
 }
 
 func (s *Sessions) holds(matches func(*state.Session) bool) bool {
@@ -144,11 +169,7 @@ func (s *Sessions) Yielded(accountHash, run string) (*state.Session, bool) {
 }
 
 func (s *Sessions) DeliverToRSN(rsn string, f types.Frame) int {
-	folded := rules.FoldRSN(rsn)
-	return s.deliverWhere(f, func(sess *state.Session) bool {
-		_, sessionRSN := sess.Account()
-		return folded != "" && sessionRSN == folded
-	})
+	return s.deliverWhere(f, named(rsn))
 }
 
 func (s *Sessions) deliverWhere(f types.Frame, matches func(*state.Session) bool) int {

@@ -35,7 +35,7 @@ func (v *Revokes) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	v.revocations.Revoke(req.GrantID, req.Grant.ExpiresAt, time.Now())
-	closed := v.subscribers.EndGrant(req.Clan, req.GrantID)
+	closed := v.subscribers.EndGrant(req.Key, req.GrantID)
 	v.counters.Closed(closed)
 
 	w.Header().Set("Content-Type", "application/json")

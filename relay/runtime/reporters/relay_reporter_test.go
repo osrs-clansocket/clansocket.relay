@@ -32,6 +32,7 @@ func filled() *fixture {
 	f.batches.Duplicate()
 	f.batches.Throttled()
 	f.consents.Claim("planted")
+	f.consents.PlayerClaim("planted")
 	f.consents.Verify("planted")
 	f.consents.DataRequest("planted")
 	f.commands.Request("planted")

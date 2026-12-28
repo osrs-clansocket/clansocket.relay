@@ -36,7 +36,7 @@ func NewClanlessVerifyRequests(cfg VerifyConfig, verifier *coordinators.Verifier
 	return &VerifyRequests{cfg: cfg, clanless: true, verifier: verifier, sessions: sessions, limiter: limiter}
 }
 
-const clanlessLimitPrefix = "rsn:"
+const rsnLimitPrefix = "rsn:"
 
 func (v *VerifyRequests) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var body struct {
@@ -57,7 +57,7 @@ func (v *VerifyRequests) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	isOnline := v.sessions.HoldsClan(clan)
 	if v.clanless {
 		clan = ""
-		limitKey = clanlessLimitPrefix + rules.FoldRSN(body.RequestedRSN)
+		limitKey = rsnLimitPrefix + rules.FoldRSN(body.RequestedRSN)
 		isOnline = v.sessions.HoldsRSN(body.RequestedRSN)
 	}
 	if !isOnline {

@@ -92,4 +92,5 @@ type Tagged struct {
 	EventType   string          `json:"eventType"`
 	ReceivedAt  int64           `json:"receivedAt"`
 	Body        json.RawMessage `json:"body"`
+	Grants      map[string]bool `json:"-"`
 }

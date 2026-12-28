@@ -174,10 +174,10 @@ func (d *DataRequests) Close(id int64) DataAnswer {
 
 func (d *DataRequests) addressed(id int64, clanID, accountHash string) (*dataRequest, bool) {
 	r, ok := d.open[id]
-	if !ok || r.opening.ClanID != clanID || r.opening.AccountHash != accountHash {
+	if !ok || r.opening.AccountHash != accountHash {
 		return nil, false
 	}
-	return r, true
+	return r, rules.IsPlayerKey(r.opening.ClanID) || r.opening.ClanID == clanID
 }
 
 func (r *dataRequest) decide(decision Decision) {

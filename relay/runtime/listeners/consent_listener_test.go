@@ -32,6 +32,13 @@ func (f *fakeClaimSink) Complete(id int64, respondingClan string, confirmer type
 	return true
 }
 
+func (f *fakeClaimSink) CompletePlayer(id int64, confirmer types.Confirmer, _ time.Time) (types.PlayerGrant, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, claimCall{id: id, confirmer: confirmer})
+	return types.PlayerGrant{ID: "grant-new", RequestingName: "A Site", ExpiresAt: 99}, true
+}
+
 func (f *fakeClaimSink) count() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -129,6 +136,18 @@ func TestEveryPluginSendIsHandled(t *testing.T) {
 			if call := firstOf(&h.verifies.mu, &h.verifies.calls); call.id != 11 || call.rsn != "Bane" || call.accountHash != "h-1" {
 				t.Fatalf("the verify response reached the verifier as %+v", call)
 			}
+		},
+		constants.TypePlayerConsentResponse: func(ctx context.Context, t *testing.T, h *harness, conn *websocket.Conn) {
+			send(ctx, t, conn, map[string]any{"type": "player_consent_response", "requestId": 9, "action": "confirm"})
+			waitFor(t, func() bool { return h.claims.count() == 1 })
+			if call := firstOf(&h.claims.mu, &h.claims.calls); call.id != 9 || call.confirmer.AccountHash != "h-1" {
+				t.Fatalf("the player's answer reached the notary as %+v", call)
+			}
+		},
+		constants.TypePlayerGrants: func(ctx context.Context, t *testing.T, h *harness, conn *websocket.Conn) {
+			send(ctx, t, conn, map[string]any{"type": "player_grants", "grantIds": []string{"g"}})
+			send(ctx, t, conn, batch(2, map[string]any{"type": "xp_gained"}))
+			waitFor(t, func() bool { return h.sink.types()["xp_gained"] == 2 })
 		},
 		constants.TypeClanConfigReq: func(ctx context.Context, t *testing.T, h *harness, conn *websocket.Conn) {
 			send(ctx, t, conn, map[string]any{"type": "clan_config_request"})

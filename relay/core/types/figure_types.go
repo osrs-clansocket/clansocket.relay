@@ -56,12 +56,13 @@ type Limits struct {
 }
 
 type LiveFigures struct {
-	PluginsOnline        int     `json:"pluginsOnline" desc:"open plugin sockets"`
-	PluginsAuthenticated int     `json:"pluginsAuthenticated" desc:"plugin sockets whose game client reported an identity"`
+	PluginsOnline        int     `json:"pluginsOnline" desc:"plugins connected at this moment, with and without an identity"`
+	PluginsAuthenticated int     `json:"pluginsAuthenticated" desc:"connected plugins whose game client reported a player"`
 	StreamsOpen          int     `json:"streamsOpen" desc:"open consumer streams"`
 	ConsumersOnline      int     `json:"consumersOnline" desc:"distinct consumer keys holding a stream"`
 	ClansLive            int     `json:"clansLive" desc:"clans with at least one identified plugin, as a count"`
 	ClansStreamed        int     `json:"clansStreamed" desc:"clans with at least one open stream, as a count"`
+	PlayersStreamed      int     `json:"playersStreamed" desc:"players with at least one open stream of their own, as a count"`
 	RevocationsHeld      int     `json:"revocationsHeld" desc:"revoked grants held until their expiry"`
 	EventsInPerSecond    float64 `json:"eventsInPerSecond" desc:"events accepted per second, 10 s window"`
 	EventsOutPerSecond   float64 `json:"eventsOutPerSecond" desc:"events delivered per second, 10 s window"`
@@ -70,15 +71,16 @@ type LiveFigures struct {
 }
 
 type Totals struct {
-	PluginConnections     uint64            `json:"pluginConnections" desc:"plugin sockets opened"`
-	PluginAuthentications uint64            `json:"pluginAuthentications" desc:"plugin sockets that identified"`
-	StreamConnections     uint64            `json:"streamConnections" desc:"consumer streams opened"`
-	StreamAuthentications uint64            `json:"streamAuthentications" desc:"consumer streams that proved their grant"`
+	PluginConnections     uint64            `json:"pluginConnections" desc:"connections plugins opened; a client that connects again counts again"`
+	PluginAuthentications uint64            `json:"pluginAuthentications" desc:"plugin connections that reported a player"`
+	StreamConnections     uint64            `json:"streamConnections" desc:"streams services opened; a service that connects again counts again"`
+	StreamAuthentications uint64            `json:"streamAuthentications" desc:"streams that proved their grant"`
 	EventsAccepted        uint64            `json:"eventsAccepted" desc:"plugin events accepted"`
 	EventsDelivered       uint64            `json:"eventsDelivered" desc:"event frames written to consumer streams"`
 	BytesIn               uint64            `json:"bytesIn" desc:"bytes received from plugins and consumers"`
 	BytesOut              uint64            `json:"bytesOut" desc:"bytes sent to plugins and consumers"`
 	Claims                map[string]uint64 `json:"claims" desc:"clan claims by outcome"`
+	PlayerClaims          map[string]uint64 `json:"playerClaims" desc:"requests for one player's own data by outcome"`
 	Verifies              map[string]uint64 `json:"verifies" desc:"name verifications by outcome"`
 	DataRequests          map[string]uint64 `json:"dataRequests" desc:"one-time member data requests by outcome"`
 	CommandRequests       map[string]uint64 `json:"commandRequests" desc:"command requests by outcome"`
@@ -108,7 +110,7 @@ type Health struct {
 	Throttled          uint64            `json:"throttled" desc:"frames refused by a rate limit"`
 	SlowConsumerDrops  uint64            `json:"slowConsumerDrops" desc:"events dropped for a full stream buffer"`
 	ProtocolRefusals   uint64            `json:"protocolRefusals" desc:"plugins refused for another protocol version"`
-	IdentityTimeouts   uint64            `json:"identityTimeouts" desc:"plugins closed for not identifying in time"`
+	IdentityTimeouts   uint64            `json:"identityTimeouts" desc:"plugin connections closed with no player reported in time, as at the login screen or with no clan"`
 	DedupRatio         *float64          `json:"dedupRatio" desc:"duplicates over accepted plus duplicates; null before the first event"`
 	DeliveryRatio      *float64          `json:"deliveryRatio" desc:"delivered over delivered plus dropped; null before the first delivery"`
 	FanOutRatio        *float64          `json:"fanOutRatio" desc:"events delivered per event accepted; null before the first event"`
@@ -146,6 +148,7 @@ type SubscriberReading struct {
 
 type ConsentReading struct {
 	Claims       map[string]uint64
+	PlayerClaims map[string]uint64
 	Verifies     map[string]uint64
 	DataRequests map[string]uint64
 }

@@ -1,6 +1,8 @@
 package state
 
 import (
+	"maps"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -31,6 +33,7 @@ type Session struct {
 	foldedRSN     string
 	pluginVersion string
 	run           string
+	grants        map[string]bool
 }
 
 func SessionOf(held types.SessionState, out chan types.Frame, end func()) (*Session, error) {
@@ -43,6 +46,7 @@ func SessionOf(held types.SessionState, out chan types.Frame, end func()) (*Sess
 		Bucket: throttling.BucketOf(held.Bucket), Snapshots: snapshots, Out: out, End: end,
 		clanID: held.ClanID, clanVerified: held.IsClanVerified, accountHash: held.AccountHash,
 		foldedRSN: held.FoldedRSN, pluginVersion: held.PluginVersion, run: held.Run,
+		grants: grantSet(held.Grants),
 	}
 	s.authenticated.Store(held.IsAuthenticated)
 	return s, nil
@@ -55,8 +59,53 @@ func (s *Session) State() types.SessionState {
 		ID: s.ID, Identity: s.Identity, OpenedAt: s.OpenedAt, LastSeq: s.LastSeq, Rejects: s.Rejects,
 		IsAuthenticated: s.Authenticated(), ClanID: s.clanID, IsClanVerified: s.clanVerified,
 		AccountHash: s.accountHash, FoldedRSN: s.foldedRSN, PluginVersion: s.pluginVersion, Run: s.run,
-		Bucket: s.Bucket.State(), Snapshots: s.Snapshots.State(),
+		Bucket: s.Bucket.State(), Snapshots: s.Snapshots.State(), Grants: slices.Sorted(maps.Keys(s.grants)),
 	}
+}
+
+func (s *Session) SetGrants(ids []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.allow(grantSet(ids))
+}
+
+func (s *Session) AllowGrant(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := maps.Clone(s.grants)
+	if next == nil {
+		next = make(map[string]bool, 1)
+	}
+	next[id] = true
+	s.allow(next)
+}
+
+func (s *Session) allow(next map[string]bool) {
+	for id := range next {
+		if !s.grants[id] {
+			s.Snapshots.Forget()
+			break
+		}
+	}
+	s.grants = next
+}
+
+func (s *Session) Grants() map[string]bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.grants
+}
+
+func (s *Session) Allows(grantID string) bool {
+	return s.Grants()[grantID]
+}
+
+func grantSet(ids []string) map[string]bool {
+	set := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		set[id] = true
+	}
+	return set
 }
 
 func (s *Session) MarkAuthenticated() bool {

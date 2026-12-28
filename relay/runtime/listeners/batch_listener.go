@@ -39,6 +39,10 @@ func (l *SocketListener) consume(conn *websocket.Conn, sess *state.Session, data
 		l.handleBatch(conn, sess, data, now)
 	case constants.TypeClaimResponse:
 		l.handleClaimResponse(sess, data, now)
+	case constants.TypePlayerConsentResponse:
+		l.handlePlayerResponse(sess, data, now)
+	case constants.TypePlayerGrants:
+		l.handlePlayerGrants(sess, data)
 	case constants.TypeRSNVerifyResponse:
 		l.handleVerifyResponse(sess, data)
 	case constants.TypeClanConfigReq:
@@ -149,12 +153,11 @@ func acceptSequence(sess *state.Session, seq int64) bool {
 }
 
 func (l *SocketListener) forwardControls(sess *state.Session, controls []types.Event, now time.Time) {
-	clanID, verified := sess.Clan()
-	if !sess.Authenticated() || !verified {
+	if _, verified := sess.Clan(); !sess.Authenticated() || !verified && len(sess.Grants()) == 0 {
 		return
 	}
 	for _, ev := range controls {
-		l.forward(sess, clanID, ev, now)
+		l.forward(sess, ev, now)
 	}
 }
 
@@ -167,6 +170,7 @@ func (l *SocketListener) admitted(conn *websocket.Conn, sess *state.Session, tel
 		Authenticated: sess.Authenticated(),
 		ClanID:        clanID,
 		ClanVerified:  clanVerified,
+		HasGrants:     len(sess.Grants()) > 0,
 		Identity:      sess.Identity,
 	}, now)
 	if !admitted {
@@ -178,13 +182,12 @@ func (l *SocketListener) admitted(conn *websocket.Conn, sess *state.Session, tel
 }
 
 func (l *SocketListener) forwardTelemetry(sess *state.Session, telemetry []types.Event, now time.Time) {
-	clanID, _ := sess.Clan()
 	for _, ev := range telemetry {
 		if !sess.Snapshots.Changed(ev.SnapshotKey(), ev.Hash) {
 			l.counters.Duplicate()
 			continue
 		}
-		l.forward(sess, clanID, ev, now)
+		l.forward(sess, ev, now)
 	}
 }
 
@@ -204,13 +207,21 @@ func (l *SocketListener) handleConfigRequest(sess *state.Session, data []byte, n
 	})
 }
 
-func (l *SocketListener) forward(sess *state.Session, clanID string, ev types.Event, now time.Time) {
+func (l *SocketListener) forward(sess *state.Session, ev types.Event, now time.Time) {
 	l.counters.Accepted(ev.Type, now)
-	l.sink.Forward(types.Tagged{
-		ClanID:      clanID,
+	tagged := types.Tagged{
 		AccountHash: sess.Identity.AccountHash,
 		EventType:   ev.Type,
 		ReceivedAt:  now.UnixMilli(),
 		Body:        ev.Fields,
-	})
+	}
+	if clanID, verified := sess.Clan(); verified {
+		tagged.ClanID = clanID
+		l.sink.Forward(tagged)
+	}
+	if grants := sess.Grants(); len(grants) > 0 && !constants.IsClanEvent(ev.Type) {
+		tagged.ClanID = rules.PlayerKey(sess.Identity.AccountHash)
+		tagged.Grants = grants
+		l.sink.Forward(tagged)
+	}
 }

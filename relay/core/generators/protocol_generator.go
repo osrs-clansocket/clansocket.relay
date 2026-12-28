@@ -66,8 +66,12 @@ func StructDocs() []types.StructDoc {
 }
 
 func Endpoints() []types.Endpoint {
+	return slices.Concat(clanEndpoints(), PlayerEndpoints(), publicEndpoints())
+}
+
+func clanEndpoints() []types.Endpoint {
 	return []types.Endpoint{
-		{Method: "WS", Path: "/data", Auth: "game identity (accountHash, clanName, clanRank)", Request: "hello, batch, claim_consent_response, rsn_verify_response, clan_config_request, data_request_response, data_request_items", Response: "welcome, identity_ok, ack {seq} for each accepted batch, refused {seq, reason, resend: pause|identity|never} for a batch the relay took no event of, reidentify, error, and relay-to-plugin commands; a batch carries {seq, run, origin}, and one at or below its account's highest origin of the run is acknowledged and dropped"},
+		{Method: "WS", Path: "/data", Auth: "game identity (accountHash, clanName, clanRank)", Request: "hello, batch, claim_consent_response, player_consent_response, player_grants, rsn_verify_response, clan_config_request, data_request_response, data_request_items", Response: "welcome, identity_ok, ack {seq} for each accepted batch, refused {seq, reason, resend: pause|identity|never} for a batch the relay took no event of, reidentify, error, and relay-to-plugin commands; a batch carries {seq, run, origin}, and one at or below its account's highest origin of the run is acknowledged and dropped"},
 		{Method: "WS", Path: "GET /v1/clans/{clanId}/stream", Auth: "grant + possession proof, refused once revoked", Request: "auth, proof, subscribe, unsubscribe; pong control frames", Response: "challenge, auth_ok, auth_fail, event {event, id, accountHash, data}; ping control frames; closed on revoke"},
 		{Method: "POST", Path: "POST /v1/clans/{clanId}/commands", Auth: "grant + request signature", Request: "{type, payload, accountHash?}; accountHash addresses one member's sockets", Response: "{data:{delivered}}"},
 		{Method: "POST", Path: "POST /v1/clans/{clanId}/revoke", Auth: "grant + request signature", Request: "{}", Response: "{data:{revoked, closed}}; the grant is refused until its expiry, held in memory"},
@@ -75,6 +79,11 @@ func Endpoints() []types.Endpoint {
 		{Method: "POST", Path: "POST /v1/clans/{clanId}/verify", Auth: "in-game rsn holder consent", Request: "{requestedRsn, requestingName}", Response: "{data:{rsn, accountHash}} · 409 · 429 · 504"},
 		{Method: "POST", Path: "POST /v1/verify", Auth: "in-game rsn holder consent, any clan or none", Request: "{requestedRsn, requestingName}", Response: "{data:{rsn, accountHash}} · 409 · 429 · 504"},
 		{Method: "POST", Path: "POST /v1/clans/{clanId}/data-requests", Auth: "grant + request signature, then the member's in-game consent", Request: "{accountHash, requestingName, requester, switches, mode: snapshot|window, seconds: 1..300}; one member, one prompt for every listed switch", Response: "{data:{items:[{switch, event, data}], sent, missing}} · 403 {reason:declined} · 409 {reason:not_connected} · 426 · 429; held open through the prompt and then `seconds`; nothing is stored and no item reaches a clan stream"},
+	}
+}
+
+func publicEndpoints() []types.Endpoint {
+	return []types.Endpoint{
 		{Method: "GET", Path: "GET /v1/stats", Auth: "none, rate-limited per address", Request: "none", Response: "the relay-wide `Stats` snapshot as JSON; no clan, member or payload data"},
 		{Method: "SSE", Path: "GET /v1/stats/stream", Auth: "none, rate-limited per address, capped readers (503)", Request: "none", Response: "`event: stats` frames carrying the `Stats` snapshot, sent on change and at most once per second"},
 		{Method: "GET", Path: "GET /v1/history?range=24h|7d|30d|90d", Auth: "none, rate-limited per address", Request: "none", Response: "uptime share, peaks, at most 288 merged samples and one row per day for the range, from the watchdog beside the relay"},
@@ -114,6 +123,9 @@ func PluginFrames() []types.Frame {
 		factories.RSNVerifyCancelled(sampleRequestID),
 		factories.ClaimConsentRequest(sampleRequestID, sampleText, sampleText, sampleText, sampleExpiresAt),
 		factories.ClaimConsentCancelled(sampleRequestID),
+		factories.PlayerConsentRequest(sampleRequestID, sampleText, sampleText, sampleExpiresAt),
+		factories.PlayerConsentCancelled(sampleRequestID),
+		factories.PlayerGrant(types.PlayerGrant{ID: sampleText, RequestingName: sampleText, ExpiresAt: sampleExpiresAt}),
 		factories.DataRequest(sampleRequestID, factories.DataRequestAsk{RequestingName: sampleText, Requester: sampleText, Switches: []string{sampleText}, Mode: sampleText, Seconds: sampleExpiresAt, ExpiresAt: sampleExpiresAt}),
 		factories.DataRequestCancelled(sampleRequestID),
 	}
@@ -134,10 +146,10 @@ func Hosts() []types.Host {
 
 func Schemes() []types.Scheme {
 	return []types.Scheme{
-		{Name: "Grant", Where: "`" + constants.HeaderGrant + "` header, or the `" + constants.FieldGrant + "` of the stream's `" + constants.TypeAuth + "` frame", How: "Two base64url parts joined by a dot: the payload `clan name \\n consumer key \\n issued at ms \\n expires at ms`, and the relay's Ed25519 signature over it. The relay checks the signature, the expiry, the clan in the path and its revocation list."},
+		{Name: "Grant", Where: "`" + constants.HeaderGrant + "` header, or the `" + constants.FieldGrant + "` of the stream's `" + constants.TypeAuth + "` frame", How: "Two base64url parts joined by a dot: the payload `clan name \\n consumer key \\n issued at ms \\n expires at ms`, and the relay's Ed25519 signature over it. A player's grant holds a key of the account in place of the clan name. The relay checks the signature, the expiry, the clan or the account in the path and its revocation list."},
 		{Name: "Possession proof", Where: "the stream's `" + constants.TypeProof + "` frame", How: "Your Ed25519 signature over the UTF-8 bytes of the `" + constants.FieldNonce + "` string from the `" + constants.TypeChallenge + "` frame, base64url, checked against the consumer key inside the grant."},
 		{Name: "Request signature", Where: "`" + constants.HeaderTimestamp + "` and `" + constants.HeaderSignature + "` headers", How: "Your Ed25519 signature over `timestamp \\n body`, base64url. The timestamp is unix milliseconds within " + strconv.Itoa(int(policies.CommandMaxSkew.Seconds())) + " seconds of the relay's clock, and the body is at most " + strconv.Itoa(policies.CommandBodyCap/1024) + " KiB."},
-		{Name: "In-game consent", Where: "claim, verify and data requests", How: "The relay asks the plugin and waits for a player to confirm. A claim needs an Owner or Deputy Owner, and a verify needs the player with the requested name. Neither takes a credential. A data request also needs the grant and a request signature, and the member it names confirms one prompt for every listed switch."},
+		{Name: "In-game consent", Where: "claim, verify and data requests", How: "The relay asks the plugin and waits for a player to confirm. A clan's claim needs an Owner or Deputy Owner. A player's claim and a verify need the player with the requested name. None of them takes a credential. A data request also needs the grant and a request signature, and the member it names confirms one prompt for every listed switch."},
 	}
 }
 
@@ -173,6 +185,7 @@ func StatusRows() []types.StatusRow {
 		types.StatusRow{Route: data, Code: "426", Meaning: "the member's plugin is older than the version that answers a data request"},
 		types.StatusRow{Route: data, Code: "429", Meaning: "too many prompts for this clan or this member, or the member already has an open request"},
 	)
+	rows = append(rows, PlayerStatusRows()...)
 	rows = append(rows,
 		types.StatusRow{Route: "GET /v1/clans/{clanId}/stream", Code: "400", Meaning: "an empty clan id, before the upgrade"},
 		types.StatusRow{Route: "public GET routes", Code: "429", Meaning: "too many requests from one address"},

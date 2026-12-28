@@ -40,6 +40,12 @@ func (s *Snapshots) Changed(key, hash string) bool {
 	return true
 }
 
+func (s *Snapshots) Forget() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	clear(s.last)
+}
+
 func (s *Snapshots) State() map[string]string {
 	s.mu.Lock()
 	defer s.mu.Unlock()

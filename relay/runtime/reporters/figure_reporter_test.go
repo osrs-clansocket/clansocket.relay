@@ -20,8 +20,8 @@ import (
 var declaredKeys = map[string][]string{
 	"":        {"health", "latency", "live", "mix", "process", "relay", "schema", "totals"},
 	"relay":   {"builtAt", "commit", "contractSha256", "goVersion", "grantLifetimeSeconds", "limits", "protocolVersion", "serverTimeMs", "signingKey", "signingKeyFingerprint", "startedAtMs", "version"},
-	"live":    {"bytesInPerSecond", "bytesOutPerSecond", "clansLive", "clansStreamed", "consumersOnline", "eventsInPerSecond", "eventsOutPerSecond", "pluginsAuthenticated", "pluginsOnline", "revocationsHeld", "streamsOpen"},
-	"totals":  {"bytesIn", "bytesOut", "claims", "commandFramesSent", "commandRequests", "commands", "dataRequests", "eventsAccepted", "eventsDelivered", "pluginAuthentications", "pluginConnections", "revokes", "streamAuthentications", "streamConnections", "streamsRevoked", "verifies"},
+	"live":    {"bytesInPerSecond", "bytesOutPerSecond", "clansLive", "clansStreamed", "consumersOnline", "eventsInPerSecond", "eventsOutPerSecond", "playersStreamed", "pluginsAuthenticated", "pluginsOnline", "revocationsHeld", "streamsOpen"},
+	"totals":  {"bytesIn", "bytesOut", "claims", "commandFramesSent", "commandRequests", "commands", "dataRequests", "eventsAccepted", "eventsDelivered", "playerClaims", "pluginAuthentications", "pluginConnections", "revokes", "streamAuthentications", "streamConnections", "streamsRevoked", "verifies"},
 	"latency": {"pluginPingP50Ms", "pluginPingP95Ms", "pluginPingP99Ms", "pluginSessionP50Seconds", "streamPingP50Ms", "streamPingP95Ms", "streamPingP99Ms", "streamSessionP50Seconds"},
 	"health":  {"dedupRatio", "deliveryRatio", "duplicates", "fanOutRatio", "identityTimeouts", "pluginDisconnects", "protocolRefusals", "refusals", "slowConsumerDrops", "streamAuthFailures", "streamDisconnects", "throttled"},
 	"process": {"gcCycles", "gcPauseMs", "goroutines", "heapBytes", "memoryBytes", "openFiles"},

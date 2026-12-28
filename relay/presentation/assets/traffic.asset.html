@@ -2,24 +2,35 @@
 <section aria-labelledby="traffic-h">
     <h2 id="traffic-h">Traffic</h2>
     <p class="lead">
-        Counts since <span data-k="sinceMs" data-f="time">-</span>, kept across restarts of the relay. A plugin
-        connection is one RuneLite client. A stream is one service's connection for one clan.
+        The first two figures are the plugins connected at this moment. All others are sums since
+        <span data-k="sinceMs" data-f="time">-</span>, kept across restarts of the relay. A client or a service that
+        connects again adds one more to its sum. None of the sums counts players or installs.
     </p>
     <div class="grid">
         <div class="card">
-            <span class="card__label">Plugin connections</span
+            <span class="card__label">Plugins online now</span
+            ><span class="card__value" data-k="live.pluginsOnline" data-f="count">-</span>
+        </div>
+        <div class="card">
+            <span class="card__label">Players identified now</span
+            ><span class="card__value" data-k="live.pluginsAuthenticated" data-f="count">-</span>
+        </div>
+    </div>
+    <div class="grid">
+        <div class="card">
+            <span class="card__label">Plugin connections opened</span
             ><span class="card__value" data-k="totals.pluginConnections" data-f="count">-</span>
         </div>
         <div class="card">
-            <span class="card__label">Plugins identified</span
+            <span class="card__label">Plugin connections identified</span
             ><span class="card__value" data-k="totals.pluginAuthentications" data-f="count">-</span>
         </div>
         <div class="card">
-            <span class="card__label">Stream connections</span
+            <span class="card__label">Stream connections opened</span
             ><span class="card__value" data-k="totals.streamConnections" data-f="count">-</span>
         </div>
         <div class="card">
-            <span class="card__label">Streams authorized</span
+            <span class="card__label">Stream connections authorized</span
             ><span class="card__value" data-k="totals.streamAuthentications" data-f="count">-</span>
         </div>
         <div class="card">
@@ -63,6 +74,24 @@
                 <tbody
                     data-map="totals.claims"
                     data-empty="No claims yet. Outcomes appear here: completed, no plugin online, timed out, withdrawn, rate-limited, bad request."
+                ></tbody>
+            </table>
+        </div>
+        <div class="card">
+            <h3>Player claims</h3>
+            <table>
+                <caption class="skip">
+                    Player claims by outcome
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Outcome</th>
+                        <th scope="col">Count</th>
+                    </tr>
+                </thead>
+                <tbody
+                    data-map="totals.playerClaims"
+                    data-empty="No service has asked a single player yet. Outcomes appear here with the same names as claims."
                 ></tbody>
             </table>
         </div>

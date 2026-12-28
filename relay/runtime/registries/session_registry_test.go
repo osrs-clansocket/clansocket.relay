@@ -61,7 +61,7 @@ func TestDeliverLosesNothingWhileSessionsComeAndGo(t *testing.T) {
 			passing.MarkAuthenticated()
 			s.Deliver("clan-1", types.Frame{Type: "broadcast"})
 			s.Census()
-			s.AccountVersions("clan-1", passing.ID)
+			s.VersionsAt(Address{Key: "clan-1", AccountHash: passing.ID})
 			passing.Leave()
 			s.Close(passing.ID)
 		}
