@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -125,8 +126,19 @@ func TestEachUnitThatSendsANoticeMayOpenTheLocalSocket(t *testing.T) {
 	}
 }
 
-func readTimeout(t *testing.T, site, location string) time.Duration {
+func locationOf(site, address string) string {
+	for _, rest := range strings.Split(site, "\n    location ~ ")[1:] {
+		pattern, _, _ := strings.Cut(rest, " {\n")
+		if regexp.MustCompile(pattern).MatchString(address) {
+			return "~ " + pattern
+		}
+	}
+	return "/"
+}
+
+func readTimeout(t *testing.T, site, address string) time.Duration {
 	t.Helper()
+	location := locationOf(site, address)
 	_, rest, found := strings.Cut(site, "    location "+location+" {\n")
 	block, _, closed := strings.Cut(rest, "\n    }\n")
 	if !found || !closed {
@@ -161,12 +173,17 @@ func TestTheWebServerOutwaitsEachAnswerOfTheRelay(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the web server's template is missing: %v", err)
 	}
-	for location, longest := range map[string]time.Duration{
-		"~ ^/v1/(clans|players)/[^/]+/data-requests$": constants.ConsentWait + constants.DataRequestSecondsMax*time.Second,
-		"/": max(constants.ConsentWait, constants.StatsKeepalive),
+	window := constants.ConsentWait + constants.DataRequestSecondsMax*time.Second
+	for address, longest := range map[string]time.Duration{
+		"/v1/clans/iron%20foundry/data-requests":  window,
+		"/v1/players/4519273648123/data-requests": window,
+		"/v1/clans/iron%20foundry/claim":          constants.ConsentWait,
+		"/v1/players/claim":                       constants.ConsentWait,
+		"/v1/verify":                              constants.ConsentWait,
+		"/v1/stats/stream":                        constants.StatsKeepalive,
 	} {
-		if got := readTimeout(t, string(text), location); got <= longest {
-			t.Errorf("the web server ends %q after %v, and the relay answers within %v", location, got, longest)
+		if got := readTimeout(t, string(text), address); got <= longest {
+			t.Errorf("the web server ends %q after %v, and the relay answers within %v", address, got, longest)
 		}
 	}
 }
