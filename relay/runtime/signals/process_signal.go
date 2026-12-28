@@ -2,6 +2,9 @@ package signals
 
 import (
 	"net"
+	"os"
+	"os/exec"
+	"strconv"
 	"strings"
 )
 
@@ -12,6 +15,20 @@ const (
 	abstractByte    = "\x00"
 	datagram        = "unixgram"
 )
+
+func Main(pid int) string {
+	return "MAINPID=" + strconv.Itoa(pid) + "\n" + Ready
+}
+
+func Successor(words []string, ended func(error)) (int, error) {
+	next := exec.Command(words[0], words[1:]...)
+	next.Stdout, next.Stderr = os.Stdout, os.Stderr
+	if err := next.Start(); err != nil {
+		return 0, err
+	}
+	go func() { ended(next.Wait()) }()
+	return next.Process.Pid, nil
+}
 
 func Notify(socket, state string) error {
 	if socket == "" {

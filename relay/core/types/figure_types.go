@@ -20,7 +20,7 @@ type RelayFacts struct {
 	GoVersion             string `json:"goVersion" desc:"Go toolchain"`
 	ProtocolVersion       int    `json:"protocolVersion" desc:"plugin protocol version"`
 	ContractSha256        string `json:"contractSha256" desc:"sha256 of the generated wire contract"`
-	StartedAtMs           int64  `json:"startedAtMs" desc:"process start, unix ms"`
+	StartedAtMs           int64  `json:"startedAtMs" desc:"start of the relay, kept across a handover, unix ms"`
 	ServerTimeMs          int64  `json:"serverTimeMs" desc:"time of this snapshot, unix ms"`
 	SigningKey            string `json:"signingKey" desc:"grant signing public key, base64url ed25519"`
 	SigningKeyFingerprint string `json:"signingKeyFingerprint" desc:"sha256 of the signing public key, hex"`

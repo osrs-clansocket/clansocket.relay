@@ -23,6 +23,12 @@ func (c *AccountCap) Acquire(accountHash string) bool {
 	return true
 }
 
+func (c *AccountCap) Take(key string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.open[key]++
+}
+
 func (c *AccountCap) Held(key string) (func(), bool) {
 	if !c.Acquire(key) {
 		return nil, false

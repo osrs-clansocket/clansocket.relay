@@ -1,7 +1,9 @@
 package signals
 
 import (
+	"fmt"
 	"net"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -44,6 +46,28 @@ func TestTheReadyNoticeReachesASocketByPathAndByAbstractName(t *testing.T) {
 	}
 	if got := received(t, byName); got != Ready {
 		t.Fatalf("the abstract socket received %q, want %q", got, Ready)
+	}
+}
+
+func TestASuccessorIsStartedAndItsEndIsTold(t *testing.T) {
+	ended := make(chan error, 1)
+	pid, err := Successor([]string{os.Args[0], "-test.run=^$"}, func(err error) { ended <- err })
+	if err != nil || pid == 0 || pid == os.Getpid() {
+		t.Fatalf("the successor is process %d: %v", pid, err)
+	}
+	if want := fmt.Sprintf("MAINPID=%d\nREADY=1", pid); Main(pid) != want {
+		t.Fatalf("the notice is %q, want %q", Main(pid), want)
+	}
+	select {
+	case err := <-ended:
+		if err != nil {
+			t.Fatalf("a clean end is told as %v", err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("the end of the successor stays untold")
+	}
+	if _, err := Successor([]string{filepath.Join(t.TempDir(), "absent")}, func(error) {}); err == nil {
+		t.Fatal("a program that does not exist was started")
 	}
 }
 

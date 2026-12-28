@@ -1,7 +1,10 @@
 package state
 
 import (
+	"maps"
+	"slices"
 	"sync"
+	"time"
 
 	"relay/core/types"
 )
@@ -19,6 +22,23 @@ type Subscription struct {
 	endOnce sync.Once
 
 	Consumer string
+	OpenedAt time.Time
+}
+
+func SubscriptionOf(held types.SubscriberState, buffer int) *Subscription {
+	s := NewSubscription(held.ID, held.ClanID, held.Granted, buffer)
+	s.GrantID, s.Consumer, s.OpenedAt = held.GrantID, held.Consumer, held.OpenedAt
+	s.Subscribe(held.Filter)
+	return s
+}
+
+func (s *Subscription) State() types.SubscriberState {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return types.SubscriberState{
+		ID: s.ID, ClanID: s.ClanID, GrantID: s.GrantID, Consumer: s.Consumer, OpenedAt: s.OpenedAt,
+		Granted: slices.Sorted(maps.Keys(s.granted)), Filter: slices.Sorted(maps.Keys(s.filter)),
+	}
 }
 
 func (s *Subscription) End() {

@@ -13,6 +13,7 @@ import (
 	"relay/core/policies"
 	"relay/core/rules"
 	"relay/core/types"
+	"relay/runtime/adapters"
 	"relay/runtime/generators"
 	"relay/runtime/readers"
 	"relay/runtime/registries"
@@ -30,6 +31,7 @@ type ConsumerConfig struct {
 	Unproven       *throttling.AccountCap
 	Failures       *throttling.KeyedLimiter
 	TrustForwarded bool
+	Lines          *registries.Connections
 }
 
 type StreamCounters interface {
@@ -77,15 +79,25 @@ func (l *ConsumerListener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		release = freed
 	}
 	defer release()
+	proved, ok := l.cfg.Lines.Prove()
+	if !ok {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	defer proved()
 
-	conn, err := websocket.Accept(w, r, nil)
+	conn, wire, err := adapters.Accept(w, r)
 	if err != nil {
 		return
 	}
 	conn.SetReadLimit(l.cfg.ReadLimit)
 	defer func() { _ = conn.CloseNow() }()
 
-	l.run(r.Context(), &stream{conn: conn, opened: time.Now(), client: client, proven: release}, clan)
+	proven := func() {
+		release()
+		proved()
+	}
+	l.run(r.Context(), &stream{conn: conn, wire: wire, opened: time.Now(), client: client, proven: proven}, clan)
 }
 
 func (l *ConsumerListener) Prune(now time.Time) {
@@ -96,6 +108,7 @@ func (l *ConsumerListener) Prune(now time.Time) {
 
 type stream struct {
 	conn    *websocket.Conn
+	wire    *adapters.Connection
 	closing state.Closing
 	opened  time.Time
 	client  string
@@ -111,25 +124,39 @@ func (l *ConsumerListener) failed(s *stream) {
 func (l *ConsumerListener) run(parent context.Context, s *stream, clan string) {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
-	conn := s.conn
 
 	l.counters.Opened()
-	defer func() { l.counters.Closed(s.closing.Or(constants.CauseConnectionLost), time.Since(s.opened)) }()
+	defer l.closed(s)
 
 	grant, grantID, ok := l.authenticate(ctx, s, clan)
 	if !ok {
 		return
 	}
-	s.proven()
 	l.counters.Authenticated()
 
 	sub := state.NewSubscription(generators.NewID(time.Now()), clan, nil, l.cfg.Buffer)
 	sub.GrantID = grantID
 	sub.Consumer = base64.RawURLEncoding.EncodeToString(grant.ConsumerKey)
-	l.subscribers.Subscribe(sub)
-	defer l.subscribers.Unsubscribe(clan, sub.ID)
+	sub.OpenedAt = s.opened
+	run := l.subscribed(s, sub)
+	s.proven()
+	run(ctx)
+}
 
-	go l.write(ctx, s, sub.Out)
+func (l *ConsumerListener) subscribed(s *stream, sub *state.Subscription) func(context.Context) {
+	line := registries.NewSubscriberLine(s.wire, sub)
+	l.subscribers.Subscribe(sub)
+	l.cfg.Lines.Open(line)
+	return func(ctx context.Context) {
+		defer l.subscribers.Unsubscribe(sub.ClanID, sub.ID)
+		defer l.cfg.Lines.Close(line)
+		l.serve(ctx, s, line)
+	}
+}
+
+func (l *ConsumerListener) serve(ctx context.Context, s *stream, line *registries.Line) {
+	sub := line.Subscriber
+	go l.write(ctx, s, line)
 	go schedulers.Heartbeat{
 		Interval:  l.cfg.PingInterval,
 		Timeout:   l.cfg.PongTimeout,
@@ -139,7 +166,7 @@ func (l *ConsumerListener) run(parent context.Context, s *stream, clan string) {
 	go closeOnEnd(ctx, s, sub)
 
 	for {
-		_, data, err := conn.Read(ctx)
+		_, data, err := s.conn.Read(ctx)
 		if err != nil {
 			s.closing.Mark(rules.PeerCause(err))
 			return
@@ -158,26 +185,20 @@ func closeOnEnd(ctx context.Context, s *stream, sub *state.Subscription) {
 	}
 }
 
-func (l *ConsumerListener) write(ctx context.Context, s *stream, out chan types.Tagged) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case t := <-out:
-			now := time.Now()
-			frame := map[string]any{
-				constants.FieldType:        constants.TypeEvent,
-				constants.FieldEvent:       t.EventType,
-				constants.FieldID:          generators.NewID(now),
-				constants.FieldAccountHash: t.AccountHash,
-				constants.FieldData:        t.Body,
-			}
-			if err := l.writeFrame(ctx, s, frame); err != nil {
-				return
-			}
-			l.counters.Delivered(now)
-		}
+func (l *ConsumerListener) delivered(ctx context.Context, s *stream, t types.Tagged) bool {
+	now := time.Now()
+	frame := map[string]any{
+		constants.FieldType:        constants.TypeEvent,
+		constants.FieldEvent:       t.EventType,
+		constants.FieldID:          generators.NewID(now),
+		constants.FieldAccountHash: t.AccountHash,
+		constants.FieldData:        t.Body,
 	}
+	if err := l.writeFrame(ctx, s, frame); err != nil {
+		return false
+	}
+	l.counters.Delivered(now)
+	return true
 }
 
 func (l *ConsumerListener) send(ctx context.Context, s *stream, v any) {

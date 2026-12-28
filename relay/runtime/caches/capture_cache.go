@@ -2,10 +2,14 @@ package caches
 
 import (
 	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"sync"
 )
 
 const SnapshotKeyCapacity = 64
+
+var ErrNoDigest = errors.New("a snapshot holds no digest")
 
 type digest = [sha256.Size]byte
 
@@ -34,6 +38,36 @@ func (s *Snapshots) Changed(key, hash string) bool {
 		s.last[k] = h
 	}
 	return true
+}
+
+func (s *Snapshots) State() map[string]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	held := make(map[string]string, len(s.last))
+	for key, hash := range s.last {
+		held[hex.EncodeToString(key[:])] = hex.EncodeToString(hash[:])
+	}
+	return held
+}
+
+func SnapshotsOf(held map[string]string) (*Snapshots, error) {
+	snapshots := NewSnapshots()
+	for key, hash := range held {
+		var k, h digest
+		if !isDigest(k[:], key) || !isDigest(h[:], hash) {
+			return nil, ErrNoDigest
+		}
+		snapshots.last[k] = h
+	}
+	return snapshots, nil
+}
+
+func isDigest(into []byte, text string) bool {
+	if len(text) != hex.EncodedLen(len(into)) {
+		return false
+	}
+	_, err := hex.Decode(into, []byte(text))
+	return err == nil
 }
 
 func (s *Snapshots) Size() int {

@@ -88,6 +88,10 @@ func (s *Subscribers) Census() SubscriberCensus {
 	return census
 }
 
+func (s *Subscribers) TakeDropped(held uint64) {
+	s.dropped.Add(held)
+}
+
 func (s *Subscribers) Dropped() uint64 {
 	return s.dropped.Load()
 }

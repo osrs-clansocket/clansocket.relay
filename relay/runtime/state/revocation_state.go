@@ -1,6 +1,7 @@
 package state
 
 import (
+	"maps"
 	"sync"
 	"time"
 )
@@ -27,6 +28,18 @@ func (r *Revocations) Revoked(grantID string, now time.Time) bool {
 	r.prune(now)
 	_, ok := r.expires[grantID]
 	return ok
+}
+
+func (r *Revocations) State() map[string]int64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return maps.Clone(r.expires)
+}
+
+func (r *Revocations) Take(held map[string]int64) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	maps.Copy(r.expires, held)
 }
 
 func (r *Revocations) Count() int {

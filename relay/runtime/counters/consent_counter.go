@@ -27,6 +27,12 @@ func (c *Consent) DataRequest(outcome string) {
 	c.data.Add(outcome, 1)
 }
 
+func (c *Consent) Take(held types.ConsentReading) {
+	c.claims.Take(held.Claims)
+	c.verifies.Take(held.Verifies)
+	c.data.Take(held.DataRequests)
+}
+
 func (c *Consent) Read() types.ConsentReading {
 	return types.ConsentReading{Claims: c.claims.Read(), Verifies: c.verifies.Read(), DataRequests: c.data.Read()}
 }

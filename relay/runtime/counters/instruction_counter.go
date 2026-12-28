@@ -44,6 +44,14 @@ func (c *Command) Closed(streams int) {
 	c.pulse.Mark()
 }
 
+func (c *Command) Take(held types.CommandReading) {
+	c.requests.Take(held.Requests)
+	c.byType.Take(held.ByType)
+	c.revokes.Take(held.Revokes)
+	c.frames.Add(held.FramesSent)
+	c.streamsClosed.Add(held.StreamsRevoked)
+}
+
 func (c *Command) Read() types.CommandReading {
 	return types.CommandReading{
 		Requests:       c.requests.Read(),

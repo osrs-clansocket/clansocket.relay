@@ -57,6 +57,21 @@ func (b *Batch) Throttled() {
 	b.pulse.Mark()
 }
 
+func (b *Batch) Totals() types.BatchTotals {
+	return types.BatchTotals{
+		Accepted: b.accepted.Read(), Refused: b.refused.Read(), Events: b.eventsIn.Total(),
+		Duplicates: b.duplicates.Load(), Throttled: b.throttled.Load(),
+	}
+}
+
+func (b *Batch) Take(held types.BatchTotals) {
+	b.accepted.Take(held.Accepted)
+	b.refused.Take(held.Refused)
+	b.eventsIn.Take(held.Events)
+	b.duplicates.Add(held.Duplicates)
+	b.throttled.Add(held.Throttled)
+}
+
 func (b *Batch) Read(second int64) types.BatchReading {
 	return types.BatchReading{
 		Accepted:        b.accepted.Read(),

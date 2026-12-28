@@ -26,6 +26,23 @@ func (h *Histogram) Observe(v float64) {
 	h.pulse.Mark()
 }
 
+func (h *Histogram) Counts() []uint64 {
+	held := make([]uint64, len(h.counts))
+	for i := range h.counts {
+		held[i] = h.counts[i].Load()
+	}
+	return held
+}
+
+func (h *Histogram) Take(held []uint64) {
+	if len(held) != len(h.counts) {
+		return
+	}
+	for i, n := range held {
+		h.counts[i].Add(n)
+	}
+}
+
 func (h *Histogram) Count() uint64 {
 	var total uint64
 	for i := range h.counts {

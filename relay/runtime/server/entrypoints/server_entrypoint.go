@@ -2,15 +2,11 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
-	"strconv"
 	"time"
 
 	"relay/core/constants"
@@ -60,6 +56,7 @@ func main() {
 	}
 
 	trustForwarded := os.Getenv("CLANSOCKET_BEHIND_PROXY") == "1"
+	connections := registries.NewConnections()
 	ingestConfig := listeners.SocketConfig{
 		Freshness:       constants.IdentityFreshness,
 		UnauthedBurst:   constants.UnauthedBurst,
@@ -73,6 +70,7 @@ func main() {
 		PongTimeout:     constants.SocketPongWait,
 		UpgradeLimiter:  throttling.NewAddressLimiter(constants.UpgradeBurst, constants.UpgradeRefill, constants.LimiterIdle),
 		TrustForwarded:  trustForwarded,
+		Lines:           connections,
 	}
 	streamConfig := listeners.ConsumerConfig{
 		Buffer:         constants.ConsumerBuffer,
@@ -83,6 +81,7 @@ func main() {
 		Unproven:       throttling.NewAccountCap(constants.ConsumerUnproven),
 		Failures:       throttling.NewKeyedLimiter(constants.ConsumerFailBurst, constants.ConsumerFailRefill, constants.LimiterIdle),
 		TrustForwarded: trustForwarded,
+		Lines:          connections,
 	}
 
 	pulse := signals.NewPulse()
@@ -147,12 +146,12 @@ func main() {
 	mux := http.NewServeMux()
 	mux.Handle("/data", ingest)
 	mux.Handle("GET /v1/clans/{clanId}/stream", subscribe)
-	mux.Handle("POST /v1/clans/{clanId}/commands", decorators.Counted(commands, commandTally.Request))
-	mux.Handle("POST /v1/clans/{clanId}/revoke", decorators.Counted(revoke, commandTally.Revoke))
-	mux.Handle("POST /v1/clans/{clanId}/claim", decorators.Counted(claim, consents.Claim))
-	mux.Handle("POST /v1/clans/{clanId}/verify", decorators.Counted(verify, consents.Verify))
-	mux.Handle("POST /v1/verify", decorators.Counted(verifyClanless, consents.Verify))
-	mux.Handle("POST /v1/clans/{clanId}/data-requests", decorators.Counted(data, consents.DataRequest))
+	mux.Handle("POST /v1/clans/{clanId}/commands", decorators.Held(decorators.Counted(commands, commandTally.Request), connections.Ask))
+	mux.Handle("POST /v1/clans/{clanId}/revoke", decorators.Held(decorators.Counted(revoke, commandTally.Revoke), connections.Ask))
+	mux.Handle("POST /v1/clans/{clanId}/claim", decorators.Held(decorators.Counted(claim, consents.Claim), connections.Ask))
+	mux.Handle("POST /v1/clans/{clanId}/verify", decorators.Held(decorators.Counted(verify, consents.Verify), connections.Ask))
+	mux.Handle("POST /v1/verify", decorators.Held(decorators.Counted(verifyClanless, consents.Verify), connections.Ask))
+	mux.Handle("POST /v1/clans/{clanId}/data-requests", decorators.Held(decorators.Counted(data, consents.DataRequest), connections.Ask))
 	mux.Handle("GET /v1/stats", stats.Snapshot())
 	mux.Handle("GET /v1/stats/stream", stats.Stream())
 	var uptime readers.UptimeSource
@@ -188,11 +187,21 @@ func main() {
 		ReadHeaderTimeout: constants.HeaderReadWait,
 	}
 
-	listener, err := net.Listen("tcp", addr)
+	handoverPath := os.Getenv("CLANSOCKET_HANDOVER")
+	listener, taken, err := listening(addr, handoverPath, coordinators.Taker{
+		Session: ingest.Take, Subscriber: subscribe.Take, Marks: ingest.TakeMarks, Revoked: revocations.Take, Figures: reporter.Take, Bounds: bounds,
+	})
 	if err != nil {
 		log.Error("server stopped", "err", err)
 		os.Exit(1)
 	}
+	if taken != nil {
+		taken.Run(context.Background())
+		log.Info("took the connections of the running relay", "count", taken.Count())
+	}
+	ended := giving(log, handoverPath, coordinators.Giver{
+		Connections: connections, Listener: listener, Marks: ingest.Marks, Revoked: revocations.State, Figures: reporter.Figures, Bounds: bounds,
+	}, srv)
 	log.Info("listening", "addr", addr)
 	if err := signals.Notify(os.Getenv(signals.NoticeSocketVar), signals.Ready); err != nil {
 		log.Error("systemd notice failed", "err", err)
@@ -201,49 +210,5 @@ func main() {
 		log.Error("server stopped", "err", err)
 		os.Exit(1)
 	}
-}
-
-func devAddress(words []string) (string, error) {
-	if len(words) == 0 {
-		return net.JoinHostPort(constants.DevHost, constants.DevPort), nil
-	}
-	port, err := strconv.ParseUint(words[0], 10, 16)
-	if err != nil || port < constants.DevPortLeast || len(words) > 1 {
-		return "", errors.New("a development start takes one port from 1024 to 65535, or none")
-	}
-	return net.JoinHostPort(constants.DevHost, strconv.FormatUint(port, 10)), nil
-}
-
-func bootValues(dev bool, words []string) (string, string, error) {
-	if dev {
-		if os.Getenv("CLANSOCKET_ADDR") != "" || os.Getenv("CLANSOCKET_SIGNING_SEED") != "" {
-			return "", "", errors.New("a development start takes no CLANSOCKET_ADDR or CLANSOCKET_SIGNING_SEED")
-		}
-		addr, err := devAddress(words[1:])
-		if err != nil {
-			return "", "", err
-		}
-		raw := make([]byte, constants.DevSeedBytes)
-		if _, err := rand.Read(raw); err != nil {
-			return "", "", err
-		}
-		return addr, base64.RawURLEncoding.EncodeToString(raw), nil
-	}
-	addr, err := requireEnv("CLANSOCKET_ADDR")
-	if err != nil {
-		return "", "", err
-	}
-	seed, err := requireEnv("CLANSOCKET_SIGNING_SEED")
-	if err != nil {
-		return "", "", err
-	}
-	return addr, seed, nil
-}
-
-func requireEnv(name string) (string, error) {
-	v := os.Getenv(name)
-	if v == "" {
-		return "", errors.New(name + " is required")
-	}
-	return v, nil
+	<-ended
 }

@@ -8,6 +8,22 @@ import (
 	"relay/core/rules"
 )
 
+func TestHeldAnswersWhereNoRequestIsLetIn(t *testing.T) {
+	served, left := 0, 0
+	next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { served++ })
+	for wanted, isLetIn := range map[int]bool{http.StatusOK: true, http.StatusServiceUnavailable: false} {
+		answer := httptest.NewRecorder()
+		enter := func() (func(), bool) { return func() { left++ }, isLetIn }
+		Held(next, enter).ServeHTTP(answer, httptest.NewRequest(http.MethodPost, "/", nil))
+		if answer.Code != wanted {
+			t.Errorf("the answer is %d, want %d", answer.Code, wanted)
+		}
+	}
+	if served != 1 || left != 1 {
+		t.Errorf("%d requests were served and %d left", served, left)
+	}
+}
+
 func TestCountedRecordsTheOutcomeOfEachStatus(t *testing.T) {
 	cases := map[string]http.HandlerFunc{
 		rules.OutcomeOK:         func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("{}")) },

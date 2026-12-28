@@ -12,6 +12,7 @@ import (
 	"relay/core/predicates"
 	"relay/core/rules"
 	"relay/core/types"
+	"relay/runtime/adapters"
 	"relay/runtime/caches"
 	"relay/runtime/generators"
 	"relay/runtime/readers"
@@ -64,6 +65,7 @@ type SocketConfig struct {
 	PongTimeout     time.Duration
 	UpgradeLimiter  *throttling.AddressLimiter
 	TrustForwarded  bool
+	Lines           *registries.Connections
 }
 
 type SocketListener struct {
@@ -107,14 +109,39 @@ func (l *SocketListener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		return
 	}
-	conn, err := websocket.Accept(w, r, nil)
+	proved, ok := l.cfg.Lines.Prove()
+	if !ok {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	defer proved()
+	conn, wire, err := adapters.Accept(w, r)
 	if err != nil {
 		return
 	}
-	conn.SetReadLimit(l.cfg.ReadLimit)
-	defer func() { _ = conn.CloseNow() }()
+	now := time.Now()
+	run := l.opened(conn, wire, &state.Session{
+		ID:        generators.NewID(now),
+		Bucket:    throttling.NewBucket(l.cfg.UnauthedBurst, l.cfg.UnauthedRefill, now),
+		Snapshots: caches.NewSnapshots(),
+		Out:       make(chan types.Frame, commandBuffer),
+		OpenedAt:  now,
+		End:       func() { _ = conn.CloseNow() },
+	})
+	l.sockets.Opened()
+	proved()
+	run(r.Context())
+}
 
-	l.run(r.Context(), conn)
+func (l *SocketListener) opened(conn *websocket.Conn, wire *adapters.Connection, sess *state.Session) func(context.Context) {
+	conn.SetReadLimit(l.cfg.ReadLimit)
+	line := registries.NewSessionLine(wire, sess)
+	l.sessions.Open(sess)
+	l.cfg.Lines.Open(line)
+	return func(ctx context.Context) {
+		defer func() { _ = conn.CloseNow() }()
+		l.run(ctx, conn, line)
+	}
 }
 
 func (l *SocketListener) Prune(now time.Time) {
@@ -124,25 +151,14 @@ func (l *SocketListener) Prune(now time.Time) {
 	}
 }
 
-func (l *SocketListener) run(parent context.Context, conn *websocket.Conn) {
+func (l *SocketListener) run(parent context.Context, conn *websocket.Conn, line *registries.Line) {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
-
-	now := time.Now()
-	sess := &state.Session{
-		ID:        generators.NewID(now),
-		Bucket:    throttling.NewBucket(l.cfg.UnauthedBurst, l.cfg.UnauthedRefill, now),
-		Snapshots: caches.NewSnapshots(),
-		Out:       make(chan types.Frame, commandBuffer),
-		OpenedAt:  now,
-		End:       func() { _ = conn.CloseNow() },
-	}
-	l.sessions.Open(sess)
-	l.sockets.Opened()
-	defer l.closeSession(sess)
+	sess := line.Session
+	defer l.closeSession(line)
 
 	if l.cfg.IdentityTimeout > 0 {
-		timer := time.AfterFunc(l.cfg.IdentityTimeout, func() {
+		timer := time.AfterFunc(time.Until(sess.OpenedAt.Add(l.cfg.IdentityTimeout)), func() {
 			if !sess.Authenticated() {
 				sess.Closing.Mark(constants.CauseIdentityTimeout)
 				_ = conn.Close(websocket.StatusPolicyViolation, constants.ReasonIdentityTimeout)
@@ -151,7 +167,7 @@ func (l *SocketListener) run(parent context.Context, conn *websocket.Conn) {
 		defer timer.Stop()
 	}
 
-	go l.write(ctx, conn, sess)
+	go l.write(ctx, conn, line)
 	go schedulers.Heartbeat{
 		Interval:  l.cfg.PingInterval,
 		Timeout:   l.cfg.PongTimeout,
@@ -170,25 +186,25 @@ func (l *SocketListener) run(parent context.Context, conn *websocket.Conn) {
 	}
 }
 
-func (l *SocketListener) write(ctx context.Context, conn *websocket.Conn, sess *state.Session) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case f := <-sess.Out:
-			data, err := json.Marshal(f)
-			if err != nil {
-				continue
-			}
-			if err := conn.Write(ctx, websocket.MessageText, data); err != nil {
-				return
-			}
-			l.sockets.Sent(len(data), time.Now())
-		}
+func (l *SocketListener) written(ctx context.Context, conn *websocket.Conn, f types.Frame) bool {
+	data, err := json.Marshal(f)
+	if err != nil {
+		return true
 	}
+	if err := conn.Write(ctx, websocket.MessageText, data); err != nil {
+		return false
+	}
+	l.sockets.Sent(len(data), time.Now())
+	return true
 }
 
-func (l *SocketListener) closeSession(sess *state.Session) {
+func (l *SocketListener) closeSession(line *registries.Line) {
+	sess := line.Session
+	l.cfg.Lines.Close(line)
+	if line.Wire.IsGiven() {
+		l.sessions.Close(sess.ID)
+		return
+	}
 	hash := sess.Leave()
 	if hash != "" {
 		l.cap.Release(hash)

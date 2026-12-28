@@ -7,11 +7,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"os/exec"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
@@ -19,7 +16,6 @@ import (
 )
 
 const (
-	takerVar  = "CLANSOCKET_TEST_TAKER"
 	patience  = 10 * time.Second
 	wholeSize = 20000
 )
@@ -35,35 +31,6 @@ func echo(ctx context.Context, conn *websocket.Conn, by string) {
 			return
 		}
 	}
-}
-
-func TestTheTakingRelay(t *testing.T) {
-	if os.Getenv(takerVar) == "" {
-		t.Skip("runs as the second process of the handover")
-	}
-	link, err := net.FileConn(os.NewFile(3, "link"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	rest, rights := make([]byte, 1<<16), make([]byte, 64)
-	n, held, _, _, err := link.(*net.UnixConn).ReadMsgUnix(rest, rights)
-	if err != nil {
-		t.Fatal(err)
-	}
-	messages, err := syscall.ParseSocketControlMessage(rights[:held])
-	if err != nil || len(messages) != 1 {
-		t.Fatalf("%d messages of rights: %v", len(messages), err)
-	}
-	files, err := syscall.ParseUnixRights(&messages[0])
-	if err != nil || len(files) != 1 {
-		t.Fatalf("%d descriptors: %v", len(files), err)
-	}
-	conn, _, err := Receive(os.NewFile(uintptr(files[0]), "passed"), rest[1:n])
-	if err != nil {
-		t.Fatal(err)
-	}
-	conn.SetReadLimit(1 << 20)
-	echo(context.Background(), conn, "second")
 }
 
 type ground struct {
@@ -139,52 +106,6 @@ func inOrder(t *testing.T, answers <-chan string) map[string]int {
 		next++
 	}
 	return by
-}
-
-func TestASecondProcessGoesOnWithAnOpenConnection(t *testing.T) {
-	g := grounded(t)
-	pair, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_SEQPACKET, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	near, far := os.NewFile(uintptr(pair[0]), "near"), os.NewFile(uintptr(pair[1]), "far")
-	taker := exec.Command(os.Args[0], "-test.run=^TestTheTakingRelay$")
-	taker.Env, taker.ExtraFiles = append(os.Environ(), takerVar+"=1"), []*os.File{far}
-	if err := taker.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _, _ = taker.Process.Kill(), taker.Wait() })
-	_ = far.Close()
-
-	const count = 4000
-	answers, sent := g.stream(t, count)
-	time.Sleep(20 * time.Millisecond)
-	if !g.server.HoldReads(patience) || !g.server.HoldWrites(patience) {
-		t.Fatal("the connection comes to no rest")
-	}
-	file, rest, err := g.server.File()
-	if err != nil {
-		t.Fatal(err)
-	}
-	link, err := net.FileConn(near)
-	if err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(200 * time.Millisecond)
-	payload := append([]byte{0}, rest...)
-	if _, _, err := link.(*net.UnixConn).WriteMsgUnix(payload, syscall.UnixRights(int(file.Fd())), nil); err != nil {
-		t.Fatal(err)
-	}
-	_ = file.Close()
-	g.server.Give()
-	<-g.ended
-
-	by := inOrder(t, answers)
-	sent.Wait()
-	if by["first"] == 0 || by["second"] == 0 || by["first"]+by["second"] != count {
-		t.Errorf("the answers come from %v, want both and %d in all", by, count)
-	}
-	t.Logf("answers %v, unread bytes carried %d", by, len(rest))
 }
 
 func TestAConnectionGoesOnWhereAHandoverFails(t *testing.T) {

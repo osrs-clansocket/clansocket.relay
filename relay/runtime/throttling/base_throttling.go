@@ -3,6 +3,8 @@ package throttling
 import (
 	"sync"
 	"time"
+
+	"relay/core/types"
 )
 
 type Bucket struct {
@@ -57,6 +59,16 @@ func (b *Bucket) Reconfigure(capacity, refillPerSec float64, now time.Time) {
 	if b.tokens > capacity {
 		b.tokens = capacity
 	}
+}
+
+func (b *Bucket) State() types.BucketState {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return types.BucketState{Capacity: b.capacity, Tokens: b.tokens, Refill: b.refill, Last: b.last}
+}
+
+func BucketOf(held types.BucketState) *Bucket {
+	return &Bucket{capacity: held.Capacity, tokens: held.Tokens, refill: held.Refill, last: held.Last}
 }
 
 func (b *Bucket) advance(now time.Time) {

@@ -33,6 +33,10 @@ func (m *Meter) Add(n uint64, second int64) {
 	m.pulse.Mark()
 }
 
+func (m *Meter) Take(total uint64) {
+	m.total.Add(total)
+}
+
 func (m *Meter) Total() uint64 {
 	return m.total.Load()
 }

@@ -3,6 +3,8 @@ package state
 import (
 	"sync"
 	"time"
+
+	"relay/core/types"
 )
 
 type batchMark struct {
@@ -51,6 +53,26 @@ func (b *Batches) seen(account string, now time.Time) *batchMark {
 	}
 	mark.seenAt = now.UnixMilli()
 	return mark
+}
+
+func (b *Batches) State() []types.BatchMark {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	held := make([]types.BatchMark, 0, len(b.marks))
+	for account, mark := range b.marks {
+		mark.judging.Lock()
+		held = append(held, types.BatchMark{Account: account, Run: mark.run, Origin: mark.origin, SeenAt: mark.seenAt})
+		mark.judging.Unlock()
+	}
+	return held
+}
+
+func (b *Batches) Take(held []types.BatchMark) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, mark := range held {
+		b.marks[mark.Account] = &batchMark{run: mark.Run, origin: mark.Origin, seenAt: mark.SeenAt}
+	}
 }
 
 func (b *Batches) Count() int {

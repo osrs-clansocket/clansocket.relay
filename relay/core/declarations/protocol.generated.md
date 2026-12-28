@@ -751,7 +751,7 @@ The body of `GET /v1/stats` and of each `event: stats` frame on `GET /v1/stats/s
 | `relay.goVersion` | `string` | Go toolchain |
 | `relay.protocolVersion` | `int` | plugin protocol version |
 | `relay.contractSha256` | `string` | sha256 of the generated wire contract |
-| `relay.startedAtMs` | `int64` | process start, unix ms |
+| `relay.startedAtMs` | `int64` | start of the relay, kept across a handover, unix ms |
 | `relay.serverTimeMs` | `int64` | time of this snapshot, unix ms |
 | `relay.signingKey` | `string` | grant signing public key, base64url ed25519 |
 | `relay.signingKeyFingerprint` | `string` | sha256 of the signing public key, hex |

@@ -1,6 +1,7 @@
 package reporters
 
 import (
+	"sync/atomic"
 	"time"
 
 	"relay/core/constants"
@@ -25,11 +26,14 @@ type Sources struct {
 }
 
 type Reporter struct {
-	src Sources
+	src     Sources
+	started atomic.Int64
 }
 
 func New(src Sources) *Reporter {
-	return &Reporter{src: src}
+	r := &Reporter{src: src}
+	r.started.Store(src.Facts.StartedAtMs)
+	return r
 }
 
 func (r *Reporter) Snapshot(now time.Time) types.Stats {
@@ -45,6 +49,7 @@ func (r *Reporter) Snapshot(now time.Time) types.Stats {
 
 	facts := r.src.Facts
 	facts.ServerTimeMs = now.UnixMilli()
+	facts.StartedAtMs = r.started.Load()
 
 	return types.Stats{
 		Schema: types.StatsSchema,

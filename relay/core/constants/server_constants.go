@@ -39,6 +39,11 @@ const (
 	SocketPing        = 30 * time.Second
 	SocketPongWait    = 10 * time.Second
 
+	HandoverAsked    = 310 * time.Second
+	HandoverProved   = 1 * time.Second
+	HandoverRested   = 1 * time.Second
+	HandoverAnswered = 3 * time.Second
+
 	ConsumerBuffer     = 256
 	ConsumerReadLimit  = 1 << 16
 	ConsumerAuthWait   = 5 * time.Second

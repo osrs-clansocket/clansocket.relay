@@ -58,6 +58,23 @@ func (s *Socket) Pinged(rtt time.Duration) {
 	s.ping.Observe(float64(rtt.Microseconds()) / 1000)
 }
 
+func (s *Socket) Totals() types.SocketTotals {
+	return types.SocketTotals{
+		Connections: s.connections.Load(), Authenticated: s.authenticated.Load(), Disconnects: s.disconnects.Read(),
+		BytesIn: s.bytesIn.Total(), BytesOut: s.bytesOut.Total(), Ping: s.ping.Counts(), Session: s.session.Counts(),
+	}
+}
+
+func (s *Socket) Take(held types.SocketTotals) {
+	s.connections.Add(held.Connections)
+	s.authenticated.Add(held.Authenticated)
+	s.disconnects.Take(held.Disconnects)
+	s.bytesIn.Take(held.BytesIn)
+	s.bytesOut.Take(held.BytesOut)
+	s.ping.Take(held.Ping)
+	s.session.Take(held.Session)
+}
+
 func (s *Socket) Read(second int64) types.SocketReading {
 	return types.SocketReading{
 		Connections:       s.connections.Load(),

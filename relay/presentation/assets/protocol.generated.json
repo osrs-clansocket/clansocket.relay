@@ -1933,7 +1933,7 @@
     {
       "field": "relay.startedAtMs",
       "type": "int64",
-      "meaning": "process start, unix ms"
+      "meaning": "start of the relay, kept across a handover, unix ms"
     },
     {
       "field": "relay.serverTimeMs",

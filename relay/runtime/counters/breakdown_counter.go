@@ -23,6 +23,12 @@ func (k *Breakdown) Add(key string, n uint64) {
 	k.pulse.Mark()
 }
 
+func (k *Breakdown) Take(held map[string]uint64) {
+	for key, n := range held {
+		k.Add(key, n)
+	}
+}
+
 func (k *Breakdown) Get(key string) uint64 {
 	k.mu.Lock()
 	defer k.mu.Unlock()
