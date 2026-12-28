@@ -120,4 +120,20 @@ type ProtocolSpec struct {
 	Events          []SpecEvent       `json:"events"`
 	Shapes          map[string]string `json:"shapes"`
 	Stats           []StatsField      `json:"stats"`
+	Words           []WordList        `json:"words"`
+}
+
+type Word struct {
+	Word string `json:"word"`
+	Text string `json:"text"`
+}
+
+type WordList struct {
+	List    string `json:"list"`
+	Program string `json:"program"`
+	Words   []Word `json:"words"`
+}
+
+type Vocabulary struct {
+	Lists []WordList `json:"lists"`
 }

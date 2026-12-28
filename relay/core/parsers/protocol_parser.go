@@ -9,7 +9,20 @@ import (
 	"relay/core/types"
 )
 
-var errTrailingText = errors.New("the field declaration holds text after its object")
+var errTrailingText = errors.New("the declaration holds text after its object")
+
+func strict[T any](data []byte) (T, error) {
+	var parsed T
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&parsed); err != nil {
+		return parsed, err
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return parsed, errTrailingText
+	}
+	return parsed, nil
+}
 
 func ParseWire(data []byte) (types.Wire, error) {
 	var w types.Wire
@@ -17,14 +30,9 @@ func ParseWire(data []byte) (types.Wire, error) {
 }
 
 func ParseFields(data []byte) (types.EventDocs, error) {
-	var docs types.EventDocs
-	strict := json.NewDecoder(bytes.NewReader(data))
-	strict.DisallowUnknownFields()
-	if err := strict.Decode(&docs); err != nil {
-		return docs, err
-	}
-	if _, err := strict.Token(); !errors.Is(err, io.EOF) {
-		return docs, errTrailingText
-	}
-	return docs, nil
+	return strict[types.EventDocs](data)
+}
+
+func ParseVocabulary(data []byte) (types.Vocabulary, error) {
+	return strict[types.Vocabulary](data)
 }

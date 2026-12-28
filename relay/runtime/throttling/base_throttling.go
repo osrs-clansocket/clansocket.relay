@@ -38,6 +38,14 @@ func (b *Bucket) AllowWhole(count int, now time.Time) bool {
 	return true
 }
 
+func (b *Bucket) Ready(now time.Time) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	b.advance(now)
+	return b.tokens >= 1
+}
+
 func (b *Bucket) Reconfigure(capacity, refillPerSec float64, now time.Time) {
 	b.mu.Lock()
 	defer b.mu.Unlock()

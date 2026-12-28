@@ -27,6 +27,15 @@ func sources(t *testing.T) (types.Wire, types.EventDocs) {
 	return wire, docs
 }
 
+func vocabulary(t *testing.T) types.Vocabulary {
+	t.Helper()
+	words, err := parsers.ParseVocabulary(declarations.Vocabulary())
+	if err != nil {
+		t.Fatalf("the vocabulary declaration does not parse: %v", err)
+	}
+	return words
+}
+
 func TestGeneratedContractIsNotStale(t *testing.T) {
 	wire, docs := sources(t)
 	sum := sha256.Sum256([]byte(ProtocolMarkdown(wire, docs)))
@@ -38,8 +47,9 @@ func TestGeneratedContractIsNotStale(t *testing.T) {
 func TestTheThreeTextsAreTheSameOnEachRun(t *testing.T) {
 	const runs = 20
 	wire, docs := sources(t)
+	words := vocabulary(t)
 	texts := func() [3]string {
-		return [3]string{ProtocolMarkdown(wire, docs), ProtocolHTML(wire, docs), ProtocolJSON(wire, docs)}
+		return [3]string{ProtocolMarkdown(wire, docs), ProtocolHTML(wire, docs), ProtocolJSON(wire, docs, words)}
 	}
 	first := texts()
 	for run := range runs {
@@ -88,7 +98,7 @@ func TestGeneratedSpecIsNotStale(t *testing.T) {
 		t.Fatalf("the generated JSON reference is missing (%v); %s", err, regenerate)
 	}
 	wire, docs := sources(t)
-	if string(committed) != ProtocolJSON(wire, docs) {
+	if string(committed) != ProtocolJSON(wire, docs, vocabulary(t)) {
 		t.Fatalf("the generated JSON reference is stale; %s", regenerate)
 	}
 }

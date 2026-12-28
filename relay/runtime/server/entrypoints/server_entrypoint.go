@@ -61,25 +61,28 @@ func main() {
 
 	trustForwarded := os.Getenv("CLANSOCKET_BEHIND_PROXY") == "1"
 	ingestConfig := listeners.SocketConfig{
-		Freshness:       10 * time.Minute,
-		UnauthedBurst:   30,
-		UnauthedRefill:  10,
-		AuthedBurst:     500,
-		AuthedRefill:    200,
-		SocketsPerHash:  2,
-		ReadLimit:       1 << 20,
-		IdentityTimeout: 30 * time.Second,
-		PingInterval:    30 * time.Second,
-		PongTimeout:     10 * time.Second,
+		Freshness:       constants.IdentityFreshness,
+		UnauthedBurst:   constants.UnauthedBurst,
+		UnauthedRefill:  constants.UnauthedRefill,
+		AuthedBurst:     constants.AuthedBurst,
+		AuthedRefill:    constants.AuthedRefill,
+		SocketsPerHash:  constants.SocketsPerHash,
+		ReadLimit:       constants.SocketReadLimit,
+		IdentityTimeout: constants.IdentityTimeout,
+		PingInterval:    constants.SocketPing,
+		PongTimeout:     constants.SocketPongWait,
 		UpgradeLimiter:  throttling.NewAddressLimiter(constants.UpgradeBurst, constants.UpgradeRefill, constants.LimiterIdle),
 		TrustForwarded:  trustForwarded,
 	}
 	streamConfig := listeners.ConsumerConfig{
-		Buffer:       256,
-		ReadLimit:    1 << 16,
-		AuthTimeout:  5 * time.Second,
-		PingInterval: 30 * time.Second,
-		PongTimeout:  10 * time.Second,
+		Buffer:         constants.ConsumerBuffer,
+		ReadLimit:      constants.ConsumerReadLimit,
+		AuthTimeout:    constants.ConsumerAuthWait,
+		PingInterval:   constants.ConsumerPing,
+		PongTimeout:    constants.ConsumerPongWait,
+		Unproven:       throttling.NewAccountCap(constants.ConsumerUnproven),
+		Failures:       throttling.NewKeyedLimiter(constants.ConsumerFailBurst, constants.ConsumerFailRefill, constants.LimiterIdle),
+		TrustForwarded: trustForwarded,
 	}
 
 	pulse := signals.NewPulse()
@@ -138,7 +141,7 @@ func main() {
 	go emitter.Run(context.Background())
 	go schedulers.Pruning{
 		Interval: constants.PruneInterval,
-		Held:     []schedulers.Pruned{ingest, promptLimiter, dataLimiter, statsLimiter},
+		Held:     []schedulers.Pruned{ingest, subscribe, promptLimiter, dataLimiter, statsLimiter},
 	}.Run(context.Background())
 
 	mux := http.NewServeMux()
@@ -173,7 +176,7 @@ func main() {
 	srv := &http.Server{
 		Addr:              addr,
 		Handler:           mux,
-		ReadHeaderTimeout: 10 * time.Second,
+		ReadHeaderTimeout: constants.HeaderReadWait,
 	}
 
 	log.Info("listening", "addr", addr)

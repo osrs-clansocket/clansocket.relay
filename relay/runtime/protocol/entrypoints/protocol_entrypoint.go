@@ -44,7 +44,11 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
+	words, err := parsers.ParseVocabulary(declarations.Vocabulary())
+	if err != nil {
+		fail(err)
+	}
 	write(out, writers.ProtocolMarkdown(wire, docs))
 	write(htmlPath, writers.ProtocolHTML(wire, docs))
-	write(jsonPath, writers.ProtocolJSON(wire, docs))
+	write(jsonPath, writers.ProtocolJSON(wire, docs, words))
 }

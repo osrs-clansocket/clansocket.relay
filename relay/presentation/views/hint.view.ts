@@ -1,21 +1,14 @@
 import { field, listOf, stringOf } from "../../core/readers/json.reader.ts";
-import { getJSON } from "../../runtime/adapters/http.adapter.ts";
+import { protocol } from "../../runtime/caches/panel.cache.ts";
 import { STATS_EVENT } from "./relay.view.ts";
 
-let meanings: Promise<ReadonlyMap<string, string>> | null = null;
-
 const load = async function load(): Promise<ReadonlyMap<string, string>> {
-    meanings ??= getJSON("/assets/protocol.generated.json").then(
-        (spec) =>
-            new Map(
-                listOf(field(spec, "stats")).map((entry) => [
-                    stringOf(field(entry, "field")),
-                    stringOf(field(entry, "meaning")),
-                ]),
-            ),
-        () => new Map<string, string>(),
+    return new Map(
+        listOf(field(await protocol(), "stats")).map((entry) => [
+            stringOf(field(entry, "field")),
+            stringOf(field(entry, "meaning")),
+        ]),
     );
-    return meanings;
 };
 
 const sentence = function sentence(text: string): string {

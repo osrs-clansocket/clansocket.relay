@@ -3,7 +3,6 @@ package endpoints
 import (
 	"fmt"
 	"net/http"
-	"sync"
 	"time"
 
 	"relay/presentation/writers"
@@ -28,29 +27,18 @@ type StatsConfig struct {
 type Stats struct {
 	cfg     StatsConfig
 	emitter *emitters.Emitter
-	mu      sync.Mutex
-	open    map[string]int
+	streams *throttling.AccountCap
 }
 
 func NewStats(cfg StatsConfig, emitter *emitters.Emitter) *Stats {
-	return &Stats{cfg: cfg, emitter: emitter, open: make(map[string]int)}
+	return &Stats{cfg: cfg, emitter: emitter, streams: throttling.NewAccountCap(cfg.PerAddress)}
 }
 
 func (s *Stats) hold(client string) (func(), bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.cfg.PerAddress > 0 && s.open[client] >= s.cfg.PerAddress {
-		return nil, false
+	if s.cfg.PerAddress <= 0 {
+		return func() {}, true
 	}
-	s.open[client]++
-	return func() {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		s.open[client]--
-		if s.open[client] <= 0 {
-			delete(s.open, client)
-		}
-	}, true
+	return s.streams.Held(client)
 }
 
 func (s *Stats) client(r *http.Request) string {

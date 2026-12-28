@@ -78,6 +78,14 @@ func (l *KeyedLimiter) Allow(key string, now time.Time) bool {
 	return held != nil && held.bucket.Allow(now)
 }
 
+func (l *KeyedLimiter) Ready(key string, now time.Time) bool {
+	held := sha256.Sum256([]byte(key))
+	l.mu.Lock()
+	e, ok := l.entries[held]
+	l.mu.Unlock()
+	return !ok || e.bucket.Ready(now)
+}
+
 func (l *KeyedLimiter) entry(key string, now time.Time) *keyed {
 	held := sha256.Sum256([]byte(key))
 	l.mu.Lock()

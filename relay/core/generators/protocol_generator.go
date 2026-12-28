@@ -203,8 +203,8 @@ func StreamFrames() []types.StreamFrame {
 	}
 }
 
-func Spec(wire types.Wire, docs types.EventDocs) types.ProtocolSpec {
-	s := types.ProtocolSpec{Schema: 1, ProtocolVersion: wire.ProtocolVersion, Hosts: map[string]string{}, Shapes: docs.Shapes}
+func Spec(wire types.Wire, docs types.EventDocs, words types.Vocabulary) types.ProtocolSpec {
+	s := types.ProtocolSpec{Schema: 1, ProtocolVersion: wire.ProtocolVersion, Hosts: map[string]string{}, Shapes: docs.Shapes, Words: words.Lists}
 	for _, h := range Hosts() {
 		s.Hosts[h.Use] = h.Address
 	}

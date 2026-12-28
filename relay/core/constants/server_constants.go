@@ -27,6 +27,29 @@ const (
 	StatsPerAddress = 4
 	StatsKeepalive  = 30 * time.Second
 	FingerprintSize = 16
+
+	IdentityFreshness = 10 * time.Minute
+	UnauthedBurst     = 30
+	UnauthedRefill    = 10
+	AuthedBurst       = 500
+	AuthedRefill      = 200
+	SocketsPerHash    = 2
+	SocketReadLimit   = 1 << 20
+	IdentityTimeout   = 30 * time.Second
+	SocketPing        = 30 * time.Second
+	SocketPongWait    = 10 * time.Second
+
+	ConsumerBuffer     = 256
+	ConsumerReadLimit  = 1 << 16
+	ConsumerAuthWait   = 5 * time.Second
+	ConsumerPing       = 30 * time.Second
+	ConsumerPongWait   = 10 * time.Second
+	ConsumerUnproven   = 64
+	ConsumerFailBurst  = UpgradeBurst
+	ConsumerFailRefill = UpgradeRefill
+
+	HeaderReadWait = 10 * time.Second
+
 	DevFlag         = "-dev"
 	DevHost         = "127.0.0.1"
 	DevPort         = "18787"

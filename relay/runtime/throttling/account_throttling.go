@@ -23,6 +23,14 @@ func (c *AccountCap) Acquire(accountHash string) bool {
 	return true
 }
 
+func (c *AccountCap) Held(key string) (func(), bool) {
+	if !c.Acquire(key) {
+		return nil, false
+	}
+	var once sync.Once
+	return func() { once.Do(func() { c.Release(key) }) }, true
+}
+
 func (c *AccountCap) Release(accountHash string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

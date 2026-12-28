@@ -64,6 +64,29 @@ func TestAccountCapReleasesMapSlot(t *testing.T) {
 	}
 }
 
+func TestAHeldPlaceIsFreedOnceHoweverOftenItsReleaseRuns(t *testing.T) {
+	c := NewAccountCap(2)
+
+	release, ok := c.Held("h")
+	if !ok {
+		t.Fatal("the first place was refused")
+	}
+	if _, ok := c.Held("h"); !ok {
+		t.Fatal("the second place was refused")
+	}
+	release()
+	release()
+	if c.open["h"] != 1 {
+		t.Fatalf("two releases of one place left %d held, want 1", c.open["h"])
+	}
+	if _, ok := c.Held("h"); !ok {
+		t.Fatal("the freed place was refused")
+	}
+	if _, ok := c.Held("h"); ok {
+		t.Fatal("a place past the count was given")
+	}
+}
+
 func TestAccountCapIsPerAccount(t *testing.T) {
 	c := NewAccountCap(1)
 

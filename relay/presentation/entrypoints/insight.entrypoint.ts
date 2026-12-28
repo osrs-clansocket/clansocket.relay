@@ -1,4 +1,7 @@
+import { learnWords } from "../../core/formatters/figure.formatter.ts";
+import { field } from "../../core/readers/json.reader.ts";
 import { connect } from "../../runtime/adapters/figure.adapter.ts";
+import { protocol } from "../../runtime/caches/panel.cache.ts";
 import { onMount } from "../../runtime/registries/tab.registry.ts";
 import { live, received, repaint, stale, tick } from "../views/relay.view.ts";
 import { start } from "../views/tab.view.ts";
@@ -28,7 +31,12 @@ onMount("consumers", mountDirectory);
 onMount("plugin", mountStreams);
 onMount("api", mountReference);
 
-watchFlow();
-connect({ live, received, stale });
-tick();
-void start();
+const open = async function open(): Promise<void> {
+    learnWords(field(await protocol(), "words"));
+    watchFlow();
+    connect({ live, received, stale });
+    tick();
+    await start();
+};
+
+void open();

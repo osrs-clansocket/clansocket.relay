@@ -16,6 +16,9 @@ var pluginWire []byte
 //go:embed field.declaration.json
 var eventFields []byte
 
+//go:embed vocabulary.declaration.json
+var vocabulary []byte
+
 func Hash() string {
 	sum := sha256.Sum256(wireContract)
 	return hex.EncodeToString(sum[:])
@@ -27,6 +30,10 @@ func Wire() []byte {
 
 func Fields() []byte {
 	return eventFields
+}
+
+func Vocabulary() []byte {
+	return vocabulary
 }
 
 func EventTypes() ([]string, error) {

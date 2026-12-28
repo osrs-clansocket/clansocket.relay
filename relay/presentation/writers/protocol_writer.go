@@ -89,8 +89,8 @@ func ProtocolMarkdown(wire types.Wire, docs types.EventDocs) string {
 	return b.String()
 }
 
-func ProtocolJSON(wire types.Wire, docs types.EventDocs) string {
-	out, err := json.MarshalIndent(generators.Spec(wire, docs), "", "  ")
+func ProtocolJSON(wire types.Wire, docs types.EventDocs, words types.Vocabulary) string {
+	out, err := json.MarshalIndent(generators.Spec(wire, docs, words), "", "  ")
 	if err != nil {
 		return ""
 	}

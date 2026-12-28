@@ -14,17 +14,22 @@ import (
 	"relay/core/rules"
 	"relay/core/types"
 	"relay/runtime/generators"
+	"relay/runtime/readers"
 	"relay/runtime/registries"
 	"relay/runtime/schedulers"
 	"relay/runtime/state"
+	"relay/runtime/throttling"
 )
 
 type ConsumerConfig struct {
-	Buffer       int
-	ReadLimit    int64
-	AuthTimeout  time.Duration
-	PingInterval time.Duration
-	PongTimeout  time.Duration
+	Buffer         int
+	ReadLimit      int64
+	AuthTimeout    time.Duration
+	PingInterval   time.Duration
+	PongTimeout    time.Duration
+	Unproven       *throttling.AccountCap
+	Failures       *throttling.KeyedLimiter
+	TrustForwarded bool
 }
 
 type StreamCounters interface {
@@ -57,6 +62,22 @@ func (l *ConsumerListener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	client := readers.ClientIP(r, l.cfg.TrustForwarded)
+	if l.cfg.Failures != nil && !l.cfg.Failures.Ready(client, time.Now()) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		return
+	}
+	release := func() {}
+	if l.cfg.Unproven != nil {
+		freed, ok := l.cfg.Unproven.Held(client)
+		if !ok {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		release = freed
+	}
+	defer release()
+
 	conn, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		return
@@ -64,20 +85,34 @@ func (l *ConsumerListener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	conn.SetReadLimit(l.cfg.ReadLimit)
 	defer func() { _ = conn.CloseNow() }()
 
-	l.run(r.Context(), conn, clan)
+	l.run(r.Context(), &stream{conn: conn, opened: time.Now(), client: client, proven: release}, clan)
+}
+
+func (l *ConsumerListener) Prune(now time.Time) {
+	if l.cfg.Failures != nil {
+		l.cfg.Failures.Prune(now)
+	}
 }
 
 type stream struct {
 	conn    *websocket.Conn
 	closing state.Closing
 	opened  time.Time
+	client  string
+	proven  func()
 }
 
-func (l *ConsumerListener) run(parent context.Context, conn *websocket.Conn, clan string) {
+func (l *ConsumerListener) failed(s *stream) {
+	if l.cfg.Failures != nil {
+		l.cfg.Failures.Allow(s.client, time.Now())
+	}
+}
+
+func (l *ConsumerListener) run(parent context.Context, s *stream, clan string) {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
+	conn := s.conn
 
-	s := &stream{conn: conn, opened: time.Now()}
 	l.counters.Opened()
 	defer func() { l.counters.Closed(s.closing.Or(constants.CauseConnectionLost), time.Since(s.opened)) }()
 
@@ -85,6 +120,7 @@ func (l *ConsumerListener) run(parent context.Context, conn *websocket.Conn, cla
 	if !ok {
 		return
 	}
+	s.proven()
 	l.counters.Authenticated()
 
 	sub := state.NewSubscription(generators.NewID(time.Now()), clan, nil, l.cfg.Buffer)

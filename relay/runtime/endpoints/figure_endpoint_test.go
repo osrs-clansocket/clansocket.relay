@@ -23,6 +23,10 @@ import (
 )
 
 func newStats(burst float64, readers int) *Stats {
+	return configuredStats(StatsConfig{Limiter: throttling.NewAddressLimiter(burst, 0.001, time.Minute)}, readers)
+}
+
+func configuredStats(cfg StatsConfig, readers int) *Stats {
 	pulse := signals.NewPulse()
 	reporter := reporters.New(reporters.Sources{
 		Facts:       types.RelayFacts{Version: "test"},
@@ -35,7 +39,7 @@ func newStats(burst float64, readers int) *Stats {
 		Subscribers: registries.NewSubscribers(),
 		Revocations: state.NewRevocations(),
 	})
-	return NewStats(StatsConfig{Limiter: throttling.NewAddressLimiter(burst, 0.001, time.Minute)}, emitters.New(reporter, pulse, time.Second, readers))
+	return NewStats(cfg, emitters.New(reporter, pulse, time.Second, readers))
 }
 
 func serveStats(t *testing.T, burst float64, readers int) *httptest.Server {
@@ -141,9 +145,8 @@ func openStream(ctx context.Context, t *testing.T, url, forwarded string) *http.
 }
 
 func TestOneAddressHoldsABoundedNumberOfStatsReaders(t *testing.T) {
-	stats := newStats(1000, 8)
-	stats.cfg.PerAddress = 2
-	stats.cfg.TrustForwarded = true
+	limiter := throttling.NewAddressLimiter(1000, 0.001, time.Minute)
+	stats := configuredStats(StatsConfig{Limiter: limiter, PerAddress: 2, TrustForwarded: true}, 8)
 	srv := httptest.NewServer(stats.Stream())
 	t.Cleanup(srv.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

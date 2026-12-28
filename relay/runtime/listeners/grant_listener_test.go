@@ -20,6 +20,7 @@ import (
 	"relay/runtime/registries"
 	"relay/runtime/signals"
 	"relay/runtime/state"
+	"relay/runtime/throttling"
 )
 
 func subscribeOK(ctx context.Context, t *testing.T, base, clan, grant string, priv ed25519.PrivateKey) *websocket.Conn {
@@ -110,6 +111,77 @@ func TestBadPossessionProofIsRejected(t *testing.T) {
 	if subscribers.Count() != 0 {
 		t.Fatal("a failed possession proof left a subscription registered")
 	}
+}
+
+func guardedConsumers(authority *policies.GrantAuthority, subscribers *registries.Subscribers, unproven int, failures *throttling.KeyedLimiter) *ConsumerListener {
+	cfg := ConsumerConfig{Buffer: 16, ReadLimit: 1 << 16, AuthTimeout: time.Second, Unproven: throttling.NewAccountCap(unproven), Failures: failures}
+	return NewConsumerListener(cfg, authority, state.NewRevocations(), subscribers, streamCounters())
+}
+
+func dialStatus(ctx context.Context, base, clan string) (*websocket.Conn, int) {
+	url := "ws" + strings.TrimPrefix(base, "http") + "/v1/clans/" + clan + "/stream"
+	conn, resp, err := websocket.Dial(ctx, url, nil)
+	if err != nil {
+		if resp == nil {
+			return nil, 0
+		}
+		return nil, resp.StatusCode
+	}
+	return conn, http.StatusSwitchingProtocols
+}
+
+func TestUnprovenStreamsPastTheCountAreRefusedAndAProvenOneFreesItsPlace(t *testing.T) {
+	authority := fixtures.Authority(t)
+	consumerKey, consumerPriv := fixtures.Consumer(t)
+	srv := serve(t, guardedConsumers(authority, registries.NewSubscribers(), 1, nil))
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	proven := subscribeOK(ctx, t, srv.URL, "clan-1", fixtures.Grant(authority, consumerKey, "clan-1"), consumerPriv)
+	defer func() { _ = proven.CloseNow() }()
+	waiting, status := dialStatus(ctx, srv.URL, "clan-1")
+	if waiting == nil {
+		t.Fatalf("an unproven stream beside a proven one answered %d, want an open socket", status)
+	}
+	if _, status := dialStatus(ctx, srv.URL, "clan-1"); status != http.StatusTooManyRequests {
+		t.Fatalf("an unproven stream past the count answered %d, want 429", status)
+	}
+	_ = waiting.CloseNow()
+	waitFor(t, func() bool {
+		again, _ := dialStatus(ctx, srv.URL, "clan-1")
+		if again == nil {
+			return false
+		}
+		_ = again.CloseNow()
+		return true
+	})
+}
+
+func TestFailedProofsEmptyABucketThatFillsAgainAndAProvenStreamTakesNothing(t *testing.T) {
+	authority := fixtures.Authority(t)
+	consumerKey, consumerPriv := fixtures.Consumer(t)
+	failures := throttling.NewKeyedLimiter(1, 10, time.Minute)
+	srv := serve(t, guardedConsumers(authority, registries.NewSubscribers(), 64, failures))
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	bad := dial(ctx, t, srv.URL, "clan-1")
+	writeJSON(ctx, t, bad, map[string]any{"type": "auth", "grant": "not-a-real-grant"})
+	if frame := readFrame(ctx, t, bad); frame["type"] != "auth_fail" {
+		t.Fatalf("a bad grant replied %v, want auth_fail", frame["type"])
+	}
+	_ = bad.CloseNow()
+	if _, status := dialStatus(ctx, srv.URL, "clan-1"); status != http.StatusTooManyRequests {
+		t.Fatalf("a stream after an empty bucket answered %d, want 429", status)
+	}
+	time.Sleep(150 * time.Millisecond)
+	proven := subscribeOK(ctx, t, srv.URL, "clan-1", fixtures.Grant(authority, consumerKey, "clan-1"), consumerPriv)
+	defer func() { _ = proven.CloseNow() }()
+	next, status := dialStatus(ctx, srv.URL, "clan-1")
+	if next == nil {
+		t.Fatalf("a stream after a proven one answered %d, want an open socket", status)
+	}
+	_ = next.CloseNow()
 }
 
 func signedRevoke(ctx context.Context, t *testing.T, base, clan, grant string, priv ed25519.PrivateKey) *http.Response {

@@ -17,6 +17,7 @@ const nonceSize = 32
 
 func (l *ConsumerListener) authenticate(ctx context.Context, s *stream, clan string) (policies.Grant, string, bool) {
 	timer := time.AfterFunc(l.cfg.AuthTimeout, func() {
+		l.failed(s)
 		s.closing.Mark(constants.CauseAuthTimeout)
 		_ = s.conn.Close(constants.CloseAuthTimeout, "auth timeout")
 	})
@@ -58,6 +59,7 @@ func (l *ConsumerListener) authenticate(ctx context.Context, s *stream, clan str
 }
 
 func (l *ConsumerListener) deny(ctx context.Context, s *stream, reason string) bool {
+	l.failed(s)
 	s.closing.Mark(constants.CauseAuthFailed)
 	l.counters.AuthFailed(reason)
 	l.send(ctx, s, map[string]any{constants.FieldType: constants.TypeAuthFail, constants.FieldReason: reason})

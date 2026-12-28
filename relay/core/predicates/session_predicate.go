@@ -3,6 +3,7 @@ package predicates
 import (
 	"time"
 
+	"relay/core/constants"
 	"relay/core/types"
 )
 
@@ -28,12 +29,10 @@ type Guard struct {
 
 func New(freshness time.Duration) *Guard {
 	if freshness <= 0 {
-		freshness = defaultFreshness
+		freshness = constants.IdentityFreshness
 	}
 	return &Guard{freshness: freshness}
 }
-
-const defaultFreshness = 10 * time.Minute
 
 func (g *Guard) Admit(s Session, now time.Time) (bool, Reason) {
 	if !s.Authenticated {
