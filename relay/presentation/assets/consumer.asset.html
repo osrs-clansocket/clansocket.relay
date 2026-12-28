@@ -343,6 +343,11 @@ err = json.NewDecoder(res.Body).Decode(&amp;answer)</code></pre>
                     <code>clanProof</code> carries the confirming plugin's <code>clan_roster</code> and
                     <code>clan_titles_snapshot</code> payloads. You can use it to seed your member list.
                 </p>
+                <p>
+                    The name, clan and rank in an answer are the ones the player's own client reports. The game gives the
+                    relay no way to check them. Before a claim gives anyone rights in your service, compare it with what
+                    you know of the clan from its other members.
+                </p>
             </article>
 
             <article class="guide__step" id="step-grant" data-step="grant" data-title="Keep the grant">
