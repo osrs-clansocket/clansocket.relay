@@ -111,6 +111,12 @@ fn pager(guide: &Element) {
     }
 }
 
+fn step_named(guide: &Element, wanted: Option<&String>) -> Option<usize> {
+    let steps = steps_of(guide);
+    let mut names = steps.iter().map(|step| data(step, "step"));
+    names.position(|name| Some(&name) == wanted)
+}
+
 pub fn mount_guide(root: &Element) {
     for guide in all::<Element>(root, "[data-guide]") {
         for heading in all::<Element>(&guide, "[data-step] > h3") {
@@ -119,9 +125,7 @@ pub fn mount_guide(root: &Element) {
         index(&guide);
         pager(&guide);
         let wanted = hash_tail(STEP_PLACE).or_else(|| hash_param(STEP_PARAM));
-        let start = steps_of(&guide)
-            .iter()
-            .position(|step| Some(data(step, "step")) == wanted);
+        let start = step_named(&guide, wanted.as_ref());
         set_class(&guide, "guide--live", true);
         show(&guide, start.unwrap_or(0), false);
     }

@@ -116,14 +116,16 @@ fn decorate(block: &Element) {
     }
 }
 
+fn chosen_of<'held>(held: &'held [String], language: &str) -> Option<&'held String> {
+    let asked = held.iter().find(|own| *own == language);
+    asked.or_else(|| held.first())
+}
+
 fn select(root: &Element, language: &str) {
     for group in all::<Element>(root, "[data-code]") {
         let blocks = blocks_of(&group);
         let held: Vec<String> = blocks.iter().map(|block| language_of(block)).collect();
-        let chosen = held
-            .iter()
-            .find(|own| *own == language)
-            .or_else(|| held.first());
+        let chosen = chosen_of(&held, language);
         for (block, own) in blocks.iter().zip(&held) {
             block.set_hidden(Some(own) != chosen);
         }
