@@ -179,8 +179,16 @@ func main() {
 		ReadHeaderTimeout: constants.HeaderReadWait,
 	}
 
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
+		log.Error("server stopped", "err", err)
+		os.Exit(1)
+	}
 	log.Info("listening", "addr", addr)
-	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	if err := signals.Notify(os.Getenv(signals.NoticeSocketVar), signals.Ready); err != nil {
+		log.Error("systemd notice failed", "err", err)
+	}
+	if err := srv.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Error("server stopped", "err", err)
 		os.Exit(1)
 	}
