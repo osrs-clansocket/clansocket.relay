@@ -184,3 +184,7 @@ pub async fn mount_history(root: Element, panel: Rc<Panel>) {
         None => hosts.say("The history is unavailable right now. The live figures still update."),
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/history.test.rs"]
+mod tests;

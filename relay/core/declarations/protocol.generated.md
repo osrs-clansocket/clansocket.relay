@@ -124,7 +124,7 @@ A message in the player's clan chat. Sent with the Clan chat switch.
 | `channel` | `string` | The chat channel, CLAN. |
 | `eventTs` | `integer` | When the game received it, in unix seconds. |
 | `kind` | `string` | MESSAGE for a member's message, BROADCAST for a clan broadcast. |
-| `senderRsn` | `string or null` | The sender's name. Null for a broadcast. |
+| `senderRsn` | `string or null` | The sender's name. A broadcast holds its category, such as Drop, Pet, Level or Broadcast. CLAN_NOTIF stands for a message without a name. |
 | `text` | `string` | The message text without formatting tags. |
 | `world` | `integer` | The player's world. |
 
@@ -271,7 +271,7 @@ A hit the player took. Sent with the Combat switch.
 | `hitsplatName` | `string or null` | The hitsplat's name. Null today. |
 | `hitsplatType` | `integer` | The game's hitsplat type id. |
 | `sourceId` | `integer or null` | The NPC id, when known. |
-| `sourceKind` | `string or null` | NPC, PLAYER or UNKNOWN, from what the player was fighting. |
+| `sourceKind` | `string or null` | NPC, PLAYER or UNKNOWN, from the opponent the player last hit or the monster the player last turned to. |
 | `sourceName` | `string or null` | The NPC's name, when known. Never another player's name. |
 
 ### death
@@ -419,7 +419,7 @@ A menu option the player chose on an object, NPC, item or emote. Sent with the M
 | `id` | `integer` | The target's id. |
 | `option` | `string` | The option text, such as Attack or Bank. |
 | `target` | `string` | The target text without formatting tags. |
-| `targetKind` | `string or null` | NPC or GAME_OBJECT, null for other targets. |
+| `targetKind` | `string or null` | NPC, GAME_OBJECT, ITEM or EMOTE. Null for any other target. |
 
 ### pet_drop
 
@@ -497,7 +497,7 @@ The player's slayer task. Sent with the Slayer switch.
 
 ### stats
 
-The player's full skills table, on login and on change. Sent with the Skills snapshot switch.
+The player's full skills table, after a login, a new connection or the switch turned on. A later change arrives as xp_gained or level_up. Sent with the Skills snapshot switch.
 
 | field | type | meaning |
 | --- | --- | --- |

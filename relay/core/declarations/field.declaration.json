@@ -80,7 +80,10 @@
                     "meaning": "MESSAGE for a member's message, BROADCAST for a clan broadcast."
                 },
                 "world": { "type": "integer", "meaning": "The player's world." },
-                "senderRsn": { "type": "string or null", "meaning": "The sender's name. Null for a broadcast." },
+                "senderRsn": {
+                    "type": "string or null",
+                    "meaning": "The sender's name. A broadcast holds its category, such as Drop, Pet, Level or Broadcast. CLAN_NOTIF stands for a message without a name."
+                },
                 "text": { "type": "string", "meaning": "The message text without formatting tags." },
                 "eventTs": { "type": "integer", "meaning": "When the game received it, in unix seconds." }
             },
@@ -329,7 +332,7 @@
                 "hitsplatName": { "type": "string or null", "meaning": "The hitsplat's name. Null today." },
                 "sourceKind": {
                     "type": "string or null",
-                    "meaning": "NPC, PLAYER or UNKNOWN, from what the player was fighting."
+                    "meaning": "NPC, PLAYER or UNKNOWN, from the opponent the player last hit or the monster the player last turned to."
                 },
                 "sourceId": { "type": "integer or null", "meaning": "The NPC id, when known." },
                 "sourceName": {
@@ -592,7 +595,10 @@
                 "option": { "type": "string", "meaning": "The option text, such as Attack or Bank." },
                 "target": { "type": "string", "meaning": "The target text without formatting tags." },
                 "id": { "type": "integer", "meaning": "The target's id." },
-                "targetKind": { "type": "string or null", "meaning": "NPC or GAME_OBJECT, null for other targets." }
+                "targetKind": {
+                    "type": "string or null",
+                    "meaning": "NPC, GAME_OBJECT, ITEM or EMOTE. Null for any other target."
+                }
             },
             "example": {
                 "type": "menu_action",
@@ -719,7 +725,7 @@
             }
         },
         "stats": {
-            "summary": "The player's full skills table, on login and on change. Sent with the Skills snapshot switch.",
+            "summary": "The player's full skills table, after a login, a new connection or the switch turned on. A later change arrives as xp_gained or level_up. Sent with the Skills snapshot switch.",
             "fields": { "skills": { "type": "SkillEntry[]", "meaning": "Every skill." } },
             "example": {
                 "type": "stats",

@@ -23,7 +23,7 @@
             "group": "Skills",
             "name": "Skills snapshot",
             "key": "streamSkillsSnapshot",
-            "sends": "Your full skills table, on login and on change.",
+            "sends": "Your full skills table, after a login, a new connection or this switch turned on.",
             "events": ["stats"]
         },
         {

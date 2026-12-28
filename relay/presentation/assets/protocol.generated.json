@@ -478,7 +478,7 @@
         },
         "senderRsn": {
           "type": "string or null",
-          "meaning": "The sender's name. Null for a broadcast."
+          "meaning": "The sender's name. A broadcast holds its category, such as Drop, Pet, Level or Broadcast. CLAN_NOTIF stands for a message without a name."
         },
         "text": {
           "type": "string",
@@ -962,7 +962,7 @@
         },
         "sourceKind": {
           "type": "string or null",
-          "meaning": "NPC, PLAYER or UNKNOWN, from what the player was fighting."
+          "meaning": "NPC, PLAYER or UNKNOWN, from the opponent the player last hit or the monster the player last turned to."
         },
         "sourceName": {
           "type": "string or null",
@@ -1465,7 +1465,7 @@
         },
         "targetKind": {
           "type": "string or null",
-          "meaning": "NPC or GAME_OBJECT, null for other targets."
+          "meaning": "NPC, GAME_OBJECT, ITEM or EMOTE. Null for any other target."
         }
       },
       "example": {
@@ -1728,7 +1728,7 @@
     },
     {
       "type": "stats",
-      "summary": "The player's full skills table, on login and on change. Sent with the Skills snapshot switch.",
+      "summary": "The player's full skills table, after a login, a new connection or the switch turned on. A later change arrives as xp_gained or level_up. Sent with the Skills snapshot switch.",
       "fields": {
         "hash": {
           "type": "string",
