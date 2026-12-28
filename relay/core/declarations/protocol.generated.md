@@ -783,7 +783,7 @@ The body of `GET /v1/stats` and of each `event: stats` frame on `GET /v1/stats/s
 | `relay.limits.dataRequestBytesMax` | `int64` | event bytes one data request collects before it answers |
 | `live` | `object` | the relay at this moment |
 | `live.pluginsOnline` | `int` | open plugin sockets |
-| `live.pluginsAuthenticated` | `int` | plugin sockets with a verified game identity |
+| `live.pluginsAuthenticated` | `int` | plugin sockets whose game client reported an identity |
 | `live.streamsOpen` | `int` | open consumer streams |
 | `live.consumersOnline` | `int` | distinct consumer keys holding a stream |
 | `live.clansLive` | `int` | clans with at least one identified plugin, as a count |

@@ -2093,7 +2093,7 @@
     {
       "field": "live.pluginsAuthenticated",
       "type": "int",
-      "meaning": "plugin sockets with a verified game identity"
+      "meaning": "plugin sockets whose game client reported an identity"
     },
     {
       "field": "live.streamsOpen",

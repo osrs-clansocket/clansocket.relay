@@ -57,7 +57,7 @@ type Limits struct {
 
 type LiveFigures struct {
 	PluginsOnline        int     `json:"pluginsOnline" desc:"open plugin sockets"`
-	PluginsAuthenticated int     `json:"pluginsAuthenticated" desc:"plugin sockets with a verified game identity"`
+	PluginsAuthenticated int     `json:"pluginsAuthenticated" desc:"plugin sockets whose game client reported an identity"`
 	StreamsOpen          int     `json:"streamsOpen" desc:"open consumer streams"`
 	ConsumersOnline      int     `json:"consumersOnline" desc:"distinct consumer keys holding a stream"`
 	ClansLive            int     `json:"clansLive" desc:"clans with at least one identified plugin, as a count"`
