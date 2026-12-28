@@ -8,6 +8,7 @@ Generated from the Go wire types, `core/declarations/wire.generated.json` and `c
 | --- | --- |
 | HTTP requests: claim, verify, commands, revoke, data requests, stats | `https://api.clansocket.com` |
 | Consumer event stream | `wss://ws.clansocket.com/v1/clans/{clanId}/stream` |
+| Consumer event stream of a player | `wss://ws.clansocket.com/v1/players/{accountHash}/stream` |
 | Plugin socket | `wss://ws.clansocket.com/data` |
 | This page, the status badge and the history | `https://clansocket.com` |
 

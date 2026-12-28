@@ -141,6 +141,7 @@ func Hosts() []types.Host {
 	return []types.Host{
 		{Use: "HTTP requests: claim, verify, commands, revoke, data requests, stats", Address: "https://api.clansocket.com"},
 		{Use: "Consumer event stream", Address: "wss://ws.clansocket.com/v1/clans/{clanId}/stream"},
+		{Use: "Consumer event stream of a player", Address: "wss://ws.clansocket.com/v1/players/{accountHash}/stream"},
 		{Use: "Plugin socket", Address: "wss://ws.clansocket.com/data"},
 		{Use: "This page, the status badge and the history", Address: "https://clansocket.com"},
 	}

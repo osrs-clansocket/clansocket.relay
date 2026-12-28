@@ -3,6 +3,7 @@
   "protocolVersion": 1,
   "hosts": {
     "Consumer event stream": "wss://ws.clansocket.com/v1/clans/{clanId}/stream",
+    "Consumer event stream of a player": "wss://ws.clansocket.com/v1/players/{accountHash}/stream",
     "HTTP requests: claim, verify, commands, revoke, data requests, stats": "https://api.clansocket.com",
     "Plugin socket": "wss://ws.clansocket.com/data",
     "This page, the status badge and the history": "https://clansocket.com"
