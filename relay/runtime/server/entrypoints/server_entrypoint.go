@@ -28,7 +28,12 @@ import (
 	"relay/runtime/throttling"
 )
 
-var version = "dev"
+func released(dev bool) string {
+	if dev {
+		return constants.DevVersion
+	}
+	return constants.ReleaseVersion
+}
 
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -117,7 +122,7 @@ func main() {
 	data := endpoints.NewDataRequests(endpoints.DataRequestConfig{Wait: constants.ConsentWait}, authority, revocations, sessions, dataRequests, dataLimiter)
 
 	facts := factories.RelayFacts(started, authority, ingestConfig, streamConfig)
-	facts.Version, facts.Commit, facts.BuiltAt = readers.BuildFacts(version)
+	facts.Version, facts.Commit, facts.BuiltAt = readers.BuildFacts(released(dev))
 	reporter := reporters.New(reporters.Sources{
 		Facts:       facts,
 		Batches:     batches,

@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +26,21 @@ func readTimeout(t *testing.T, site, location string) time.Duration {
 		t.Fatalf("the location %q names no read timeout: %q (%v)", location, value, err)
 	}
 	return timeout
+}
+
+func TestAReleaseNamesItsVersionAndADevelopmentStartNamesNone(t *testing.T) {
+	if got := released(true); got != "dev" {
+		t.Errorf("a development start names %q", got)
+	}
+	numbers := strings.Split(released(false), ".")
+	if len(numbers) != 3 {
+		t.Fatalf("a release names %q", released(false))
+	}
+	for _, number := range numbers {
+		if _, err := strconv.ParseUint(number, 10, 32); err != nil {
+			t.Errorf("a release names %q: %v", released(false), err)
+		}
+	}
 }
 
 func TestTheWebServerOutwaitsEachAnswerOfTheRelay(t *testing.T) {
