@@ -13,6 +13,7 @@ import (
 
 	"relay/core/constants"
 	"relay/core/policies"
+	"relay/core/rules"
 	"relay/core/types"
 	"relay/runtime/counters"
 	"relay/runtime/fixtures"
@@ -104,6 +105,36 @@ func TestSubscriberAuthenticatesAndReceivesEvents(t *testing.T) {
 	event := readFrame(ctx, t, conn)
 	if event["type"] != "event" || event["event"] != "telemetry" || event["accountHash"] != "h-1" {
 		t.Fatalf("the subscriber received %v, want a telemetry event frame from h-1", event)
+	}
+}
+
+func TestAnApprovalThePlayerEndedServesNothingAfterARestart(t *testing.T) {
+	authority := fixtures.Authority(t)
+	player := rules.PlayerKey("benchhash")
+	subscribers := registries.NewSubscribers()
+	restarted := serve(t, newListener(authority, subscribers))
+	open := func() (string, *websocket.Conn) {
+		key, private := fixtures.Consumer(t)
+		grant := fixtures.Grant(authority, key, player)
+		conn := subscribeOK(t.Context(), t, restarted.URL, player, grant, private)
+		t.Cleanup(func() { _ = conn.CloseNow() })
+		return policies.GrantID(grant), conn
+	}
+	kept, keeps := open()
+	ended, waits := open()
+	waitFor(t, func() bool { return subscribers.Count() == 2 })
+
+	l := playerListener(subscribers, nil)
+	sess := identifiedSession(time.Now())
+	l.consume(nil, sess, frameOf(t, map[string]any{"type": constants.TypePlayerGrants, constants.FieldGrantIDs: []string{kept}}))
+	l.consume(nil, sess, frameOf(t, batch(1, map[string]any{"type": "xp_gained"})))
+	subscribers.Forward(types.Tagged{ClanID: player, EventType: "marker", Body: json.RawMessage(`{"x":1}`), Grants: map[string]bool{ended: true}})
+
+	if event := readFrame(t.Context(), t, keeps); event["event"] != "xp_gained" {
+		t.Errorf("the approval on the player's list received %v, want the event", event)
+	}
+	if event := readFrame(t.Context(), t, waits); event["event"] != "marker" {
+		t.Errorf("the approval the player ended received %v", event)
 	}
 }
 
