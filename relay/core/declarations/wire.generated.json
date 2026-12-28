@@ -54,6 +54,7 @@
     {
       "type": "player_grants",
       "fields": [
+        "accountHash",
         "grantIds"
       ]
     },

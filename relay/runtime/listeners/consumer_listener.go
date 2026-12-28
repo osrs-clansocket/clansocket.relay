@@ -32,6 +32,7 @@ type ConsumerConfig struct {
 	Failures       *throttling.KeyedLimiter
 	TrustForwarded bool
 	Lines          *registries.Connections
+	Sessions       *registries.Sessions
 }
 
 type StreamCounters interface {
@@ -139,6 +140,9 @@ func (l *ConsumerListener) run(parent context.Context, s *stream, key string) {
 	sub.Consumer = base64.RawURLEncoding.EncodeToString(grant.ConsumerKey)
 	sub.OpenedAt = s.opened
 	run := l.subscribed(s, sub)
+	if l.cfg.Sessions != nil {
+		l.cfg.Sessions.AskState(registries.Address{Key: key, GrantID: grantID}, time.Now())
+	}
 	s.proven()
 	run(ctx)
 }

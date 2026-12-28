@@ -7,6 +7,7 @@ import (
 
 	"relay/core/constants"
 	"relay/core/factories"
+	"relay/core/rules"
 	"relay/core/types"
 	"relay/runtime/state"
 )
@@ -38,11 +39,9 @@ func (l *SocketListener) handlePlayerResponse(sess *state.Session, data []byte, 
 }
 
 func (l *SocketListener) handlePlayerGrants(sess *state.Session, data []byte) {
-	if !sess.Authenticated() {
-		return
-	}
 	var in struct {
-		GrantIDs []string `json:"grantIds"`
+		GrantIDs    []string `json:"grantIds"`
+		AccountHash string   `json:"accountHash"`
 	}
 	if json.Unmarshal(data, &in) != nil {
 		l.send(sess, factories.Error(constants.ReasonInvalidJSON))
@@ -53,5 +52,15 @@ func (l *SocketListener) handlePlayerGrants(sess *state.Session, data []byte) {
 		l.send(sess, factories.Error(constants.ReasonGrantListTooLarge))
 		return
 	}
+	before := sess.Grants()
 	sess.SetGrants(in.GrantIDs)
+	account, _ := sess.Account()
+	if l.grants == nil || account == "" || in.AccountHash != account {
+		return
+	}
+	for id := range before {
+		if !sess.Allows(id) {
+			l.grants.EndGrant(rules.PlayerKey(account), id)
+		}
+	}
 }

@@ -33,14 +33,19 @@ func serve(t *testing.T, l *ConsumerListener) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.Handle("GET /v1/clans/{clanId}/stream", l)
+	mux.Handle("GET /v1/players/{accountHash}/stream", l)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv
 }
 
-func dial(ctx context.Context, t *testing.T, base, clan string) *websocket.Conn {
+func dial(ctx context.Context, t *testing.T, base, key string) *websocket.Conn {
 	t.Helper()
-	url := "ws" + strings.TrimPrefix(base, "http") + "/v1/clans/" + clan + "/stream"
+	path := "/v1/clans/" + key
+	if account, isPlayers := strings.CutPrefix(key, "PLAYER"); isPlayers {
+		path = "/v1/players/" + account
+	}
+	url := "ws" + strings.TrimPrefix(base, "http") + path + "/stream"
 	conn, _, err := websocket.Dial(ctx, url, nil)
 	if err != nil {
 		t.Fatalf("the stream could not be opened: %v", err)

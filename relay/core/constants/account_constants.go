@@ -1,5 +1,7 @@
 package constants
 
+import "time"
+
 const (
 	TypePlayerConsentRequest   = "player_consent_request"
 	TypePlayerConsentCancelled = "player_consent_cancelled"
@@ -19,6 +21,8 @@ const (
 	PlayerGrantsMax    = 32
 	PlayerGrantIDBytes = 43
 )
+
+const PlayerStateInterval = time.Minute
 
 const PlayerGrantPluginVersion = "1.2.0"
 

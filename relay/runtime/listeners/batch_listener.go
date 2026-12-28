@@ -131,6 +131,9 @@ func (l *SocketListener) handled(conn *websocket.Conn, sess *state.Session, env 
 	}
 	if refused == nil {
 		l.forwardTelemetry(sess, telemetry, now)
+		if sess.IsStateDue(now) {
+			l.send(sess, factories.Reidentify())
+		}
 	}
 	return refused
 }

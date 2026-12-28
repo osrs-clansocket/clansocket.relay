@@ -3,6 +3,7 @@ package registries
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"relay/core/constants"
 	"relay/core/rules"
@@ -45,6 +46,35 @@ func TestAPlayersKeyReachesOnlyTheSessionThatAllowsTheGrant(t *testing.T) {
 	}
 	if len(allows.Out) != 2 || len(other.Out) != 0 {
 		t.Errorf("the player holds %d frames and the other one %d, want 2 and 0", len(allows.Out), len(other.Out))
+	}
+}
+
+func TestAnOpenedStreamAsksItsPlayerForThePresentStateOnceAMinute(t *testing.T) {
+	s := NewSessions()
+	sess := playerSession(s, "a", "7", "Bane", "grant-1")
+	at := Address{Key: rules.PlayerKey("7"), GrantID: "grant-1"}
+	start := time.UnixMilli(1_700_000_000_000)
+
+	for name, c := range map[string]Address{
+		"a clan":                 {Key: "clan-1", GrantID: "grant-1"},
+		"a grant that was ended": {Key: at.Key, GrantID: "grant-2"},
+		"another player":         {Key: rules.PlayerKey("8"), GrantID: "grant-1"},
+	} {
+		if s.AskState(c, start) != 0 || sess.IsStateDue(start) {
+			t.Errorf("the stream of %s asked the player", name)
+		}
+	}
+	if s.AskState(at, start) != 1 || !sess.TakeRenewal() || sess.TakeRenewal() {
+		t.Error("the first stream did not ask once")
+	}
+	if s.AskState(at, start.Add(time.Second)) != 0 {
+		t.Error("a second stream asked again within the minute")
+	}
+	if sess.IsStateDue(start.Add(constants.PlayerStateInterval-1)) || !sess.IsStateDue(start.Add(constants.PlayerStateInterval)) {
+		t.Error("the second stream is not served after the minute")
+	}
+	if asked := <-sess.Out; asked.Type != constants.TypeReidentify || len(sess.Out) != 0 {
+		t.Errorf("the plugin holds %q and %d further frames", asked.Type, len(sess.Out))
 	}
 }
 

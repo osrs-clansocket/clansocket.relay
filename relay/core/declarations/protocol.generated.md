@@ -76,7 +76,7 @@ Every error is a status code with an empty body.
 | --- | --- |
 | `4001` | no grant and proof within the auth window |
 | `1008 auth failed` | after `auth_fail`: the grant or the proof was refused |
-| `1008 grant revoked` | the grant was revoked while the stream was open |
+| `1008 grant revoked` | the grant was revoked while the stream was open, or the player ended it in the plugin |
 | `1011 pong timeout` | no WebSocket pong frame answered a ping within the pong deadline |
 
 ## stream frames
@@ -617,7 +617,7 @@ The frozen plugin's frames, read from `dir:../plugin`, protocol version 1. Every
 | `data_request_response` | `action`, `clanProof`, `requestId` |
 | `hello` | `protocolVersion`, `token` |
 | `player_consent_response` | `action`, `clanProof`, `requestId` |
-| `player_grants` | `grantIds` |
+| `player_grants` | `accountHash`, `grantIds` |
 | `rsn_verify_response` | `action`, `clanProof`, `requestId` |
 
 ### batch events

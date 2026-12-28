@@ -80,13 +80,19 @@ type SocketListener struct {
 	claims   ClaimSink
 	verifies VerifySink
 	data     DataSink
+	grants   ApprovalSink
 	batches  *state.Batches
 }
 
+type ApprovalSink interface {
+	EndGrant(key, grantID string) int
+}
+
 type Consents struct {
-	Claims   ClaimSink
-	Verifies VerifySink
-	Data     DataSink
+	Claims    ClaimSink
+	Verifies  VerifySink
+	Data      DataSink
+	Approvals ApprovalSink
 }
 
 func NewSocketListener(cfg SocketConfig, sessions *registries.Sessions, sink Sink, batches Counters, sockets SocketCounters, consents Consents) *SocketListener {
@@ -101,6 +107,7 @@ func NewSocketListener(cfg SocketConfig, sessions *registries.Sessions, sink Sin
 		claims:   consents.Claims,
 		verifies: consents.Verifies,
 		data:     consents.Data,
+		grants:   consents.Approvals,
 		batches:  state.NewBatches(constants.BatchWindow),
 	}
 }

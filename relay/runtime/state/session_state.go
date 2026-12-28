@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"relay/core/constants"
 	"relay/core/rules"
 	"relay/core/types"
 	"relay/runtime/caches"
@@ -34,6 +35,30 @@ type Session struct {
 	pluginVersion string
 	run           string
 	grants        map[string]bool
+	wantsState    bool
+	askedStateAt  time.Time
+	renews        atomic.Bool
+}
+
+func (s *Session) WantState() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.wantsState = true
+}
+
+func (s *Session) IsStateDue(now time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.wantsState || now.Sub(s.askedStateAt) < constants.PlayerStateInterval {
+		return false
+	}
+	s.wantsState, s.askedStateAt = false, now
+	s.renews.Store(true)
+	return true
+}
+
+func (s *Session) TakeRenewal() bool {
+	return s.renews.Swap(false)
 }
 
 func SessionOf(held types.SessionState, out chan types.Frame, end func()) (*Session, error) {

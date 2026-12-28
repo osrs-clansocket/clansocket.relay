@@ -65,6 +65,7 @@ func TestPageRoutesAnswerUnderASelfOnlyPolicy(t *testing.T) {
 		"Cache-Control":                "no-cache",
 		"Content-Type":                 "text/html; charset=utf-8",
 		"X-Frame-Options":              "DENY",
+		"Permissions-Policy":           "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
 		"X-XSS-Protection":             "0",
 		"Cross-Origin-Opener-Policy":   "same-origin",
 		"Cross-Origin-Embedder-Policy": "require-corp",

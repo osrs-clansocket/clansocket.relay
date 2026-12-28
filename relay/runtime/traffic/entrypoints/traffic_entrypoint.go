@@ -19,6 +19,9 @@ type options struct {
 	hash     string
 	clan     string
 	rank     string
+	version  string
+	approves bool
+	stops    time.Duration
 	every    time.Duration
 	duration time.Duration
 }
@@ -31,12 +34,43 @@ func send(ctx context.Context, conn *websocket.Conn, frame map[string]any) error
 	return conn.Write(ctx, websocket.MessageText, data)
 }
 
-func drain(ctx context.Context, conn *websocket.Conn) {
+func answer(ctx context.Context, conn *websocket.Conn, o options) {
 	for {
-		if _, _, err := conn.Read(ctx); err != nil {
+		_, data, err := conn.Read(ctx)
+		if err != nil {
+			return
+		}
+		var frame struct {
+			Type      string `json:"type"`
+			RequestID int64  `json:"requestId"`
+			Name      string `json:"requestingDisplayName"`
+		}
+		if json.Unmarshal(data, &frame) != nil {
+			continue
+		}
+		switch frame.Type {
+		case constants.TypePlayerConsentRequest:
+			if o.approves {
+				fmt.Printf("approving %q\n", frame.Name)
+				err = send(ctx, conn, map[string]any{"type": constants.TypePlayerConsentResponse, "requestId": frame.RequestID, "action": constants.ActionConfirm})
+				time.AfterFunc(o.stops, func() {
+					_ = send(ctx, conn, map[string]any{"type": constants.TypePlayerGrants, constants.FieldGrantIDs: []string{}, constants.FieldAccountHash: o.hash})
+				})
+			}
+		case constants.TypeReidentify:
+			err = identify(ctx, conn, o)
+		}
+		if err != nil {
 			return
 		}
 	}
+}
+
+func identify(ctx context.Context, conn *websocket.Conn, o options) error {
+	identity := map[string]any{"type": constants.TypeIdentity, "rsn": o.rsn, "accountHash": o.hash, "clanName": o.clan, "clanRank": o.rank, "pluginVersion": o.version, "world": 301}
+	login := map[string]any{"type": constants.TypeLoginState, "state": constants.StateLoggedIn}
+	stats := map[string]any{"type": "stats", "hash": "synthetic", "skills": map[string]any{"Attack": map[string]int{"level": 1, "xp": 0}}}
+	return send(ctx, conn, map[string]any{"type": constants.TypeBatch, "tick": 1, "events": []any{identity, login, stats}})
 }
 
 func run(o options) error {
@@ -48,20 +82,18 @@ func run(o options) error {
 		return fmt.Errorf("dial %s: %w", o.url, err)
 	}
 	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "") }()
-	go drain(ctx, conn)
+	go answer(ctx, conn, o)
 
 	if err := send(ctx, conn, map[string]any{"type": constants.TypeHello, "protocolVersion": constants.ProtocolVersion}); err != nil {
 		return err
 	}
-	identity := map[string]any{"type": constants.TypeIdentity, "rsn": o.rsn, "accountHash": o.hash, "clanName": o.clan, "clanRank": o.rank, "world": 301}
-	login := map[string]any{"type": constants.TypeLoginState, "state": constants.StateLoggedIn}
-	if err := send(ctx, conn, map[string]any{"type": constants.TypeBatch, "seq": 1, "tick": 1, "events": []any{identity, login}}); err != nil {
+	if err := identify(ctx, conn, o); err != nil {
 		return err
 	}
 
 	ticker := time.NewTicker(o.every)
 	defer ticker.Stop()
-	for seq := 2; ; seq++ {
+	for seq := 1; ; seq++ {
 		select {
 		case <-ctx.Done():
 			return nil
@@ -81,6 +113,9 @@ func main() {
 	flag.StringVar(&o.hash, "hash", "probehash", "account hash the probe reports")
 	flag.StringVar(&o.clan, "clan", "PrivacyProbeClan", "clan name the probe reports")
 	flag.StringVar(&o.rank, "rank", "Owner", "clan rank the probe reports")
+	flag.StringVar(&o.version, "version", constants.PlayerGrantPluginVersion, "plugin version the probe reports")
+	flag.BoolVar(&o.approves, "approve", false, "approve each service that asks for the player's own data")
+	flag.DurationVar(&o.stops, "stop", time.Hour, "how long an approval lasts before the player ends it")
 	flag.DurationVar(&o.every, "every", 2*time.Second, "interval between batches")
 	flag.DurationVar(&o.duration, "for", time.Minute, "how long the probe stays connected")
 	flag.Parse()

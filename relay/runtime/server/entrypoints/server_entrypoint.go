@@ -62,6 +62,7 @@ func main() {
 
 	trustForwarded := os.Getenv("CLANSOCKET_BEHIND_PROXY") == "1"
 	connections := registries.NewConnections()
+	sessions := registries.NewSessions()
 	ingestConfig := listeners.SocketConfig{
 		Freshness:       constants.IdentityFreshness,
 		UnauthedBurst:   constants.UnauthedBurst,
@@ -87,6 +88,7 @@ func main() {
 		Failures:       throttling.NewKeyedLimiter(constants.ConsumerFailBurst, constants.ConsumerFailRefill, constants.LimiterIdle),
 		TrustForwarded: trustForwarded,
 		Lines:          connections,
+		Sessions:       sessions,
 	}
 
 	pulse := signals.NewPulse()
@@ -96,14 +98,13 @@ func main() {
 	consents := counters.NewConsent(pulse)
 	commandTally := counters.NewCommand(pulse)
 
-	sessions := registries.NewSessions()
 	subscribers := registries.NewSubscribers()
 	revocations := state.NewRevocations()
 	notary := coordinators.NewNotary(authority, constants.GrantLifetime)
 	verifier := coordinators.NewVerifier()
 	dataRequests := registries.NewDataRequests(constants.DataRequestBytesMax)
 
-	ingest := listeners.NewSocketListener(ingestConfig, sessions, subscribers, batches, sockets, listeners.Consents{Claims: notary, Verifies: verifier, Data: dataRequests})
+	ingest := listeners.NewSocketListener(ingestConfig, sessions, subscribers, batches, sockets, listeners.Consents{Claims: notary, Verifies: verifier, Data: dataRequests, Approvals: subscribers})
 	subscribe := listeners.NewConsumerListener(streamConfig, authority, revocations, subscribers, streams)
 
 	promptLimiter := throttling.NewPromptLimiter(

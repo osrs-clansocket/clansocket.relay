@@ -199,7 +199,7 @@ func CloseRows() []types.CloseRow {
 	return []types.CloseRow{
 		{Code: strconv.Itoa(int(constants.CloseAuthTimeout)), Reason: "no grant and proof within the auth window"},
 		{Code: "1008 auth failed", Reason: "after `" + constants.TypeAuthFail + "`: the grant or the proof was refused"},
-		{Code: "1008 grant revoked", Reason: "the grant was revoked while the stream was open"},
+		{Code: "1008 grant revoked", Reason: "the grant was revoked while the stream was open, or the player ended it in the plugin"},
 		{Code: strconv.Itoa(int(constants.ClosePongTimeout)) + " " + constants.ReasonPongTimeout, Reason: "no WebSocket pong frame answered a ping within the pong deadline"},
 	}
 }

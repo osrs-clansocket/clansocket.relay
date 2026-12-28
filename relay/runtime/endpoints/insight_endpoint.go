@@ -93,7 +93,7 @@ func pageHeaders(w http.ResponseWriter, tag string) {
 	h.Set("Content-Security-Policy", contentSecurityPolicy)
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
-	h.Set("Permissions-Policy", "interest-cohort=()")
+	h.Set("Permissions-Policy", "camera=(), geolocation=(), microphone=(), payment=(), usb=()")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("X-XSS-Protection", "0")
 	h.Set("Cross-Origin-Opener-Policy", "same-origin")

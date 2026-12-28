@@ -2,7 +2,9 @@ package registries
 
 import (
 	"sync"
+	"time"
 
+	"relay/core/factories"
 	"relay/core/rules"
 	"relay/core/types"
 	"relay/runtime/state"
@@ -94,6 +96,19 @@ func (a Address) holds(sess *state.Session) bool {
 
 func (s *Sessions) DeliverTo(to Address, f types.Frame) int {
 	return s.deliverWhere(f, to.holds)
+}
+
+func (s *Sessions) AskState(at Address, now time.Time) int {
+	if !rules.IsPlayerKey(at.Key) {
+		return 0
+	}
+	return s.deliverWhere(factories.Reidentify(), func(sess *state.Session) bool {
+		if !at.holds(sess) {
+			return false
+		}
+		sess.WantState()
+		return sess.IsStateDue(now)
+	})
 }
 
 func (s *Sessions) VersionsAt(at Address) []string {

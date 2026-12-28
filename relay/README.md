@@ -4,7 +4,7 @@
 
 `runtime/server/entrypoints/` holds the relay server's binary. It loads the relay signing key from an env seed and builds the counters, the session registry and the consumer registry. It mounts the plugin socket listener on `/data`, the consumer listener on `GET /v1/clans/{clanId}/stream` and the instruction endpoint on `POST /v1/clans/{clanId}/commands`. It serves the insight page at `/` from `presentation/assets/`, the relay-wide `/v1/stats` snapshot, its `/v1/stats/stream` feed and the `/v1/status.svg` badge. With `CLANSOCKET_WATCHDOG_URL` set it passes `/v1/history` and `/v1/incidents` through to the watchdog.
 
-The relay is one root of the ClanSocket taxonomy, and its containers sit directly in this folder. `core/` holds types, constants, rules, policies and other pure logic. `runtime/` holds every file with an effect: listeners, endpoints, state, registries, coordinators, counters, readers and the binaries. `presentation/` holds the page's assets, views and chart widget, and the writers of the badge and the protocol reference. Each folder below a container is one Go package, and each binary takes the folder `runtime/<subject>/entrypoints/`. The five binaries are `server`, `protocol` for the wire contract and the API reference, `wire` for the plugin's wire surface, `icon` for the page's icon and badge, and `traffic` for a synthetic plugin. `documents/shapes/taxonomy.shape.md` gives each word its reason.
+The relay is one root of the ClanSocket taxonomy, and its containers sit directly in this folder. `core/` holds types, constants, rules, policies and other pure logic. `runtime/` holds every file with an effect: listeners, endpoints, state, registries, coordinators, counters, readers and the binaries. `presentation/` holds the page's assets, views and chart widget, and the writers of the badge and the protocol reference. Each folder below a container is one Go package, and each binary takes the folder `runtime/<subject>/entrypoints/`. The six binaries are `server`, `protocol` for the wire contract and the API reference, `wire` for the plugin's wire surface, `icon` for the page's icon and badge, `traffic` for a synthetic plugin, and `consumer` for a trial service. `documents/shapes/taxonomy.shape.md` gives each word its reason.
 
 The plugin-facing files are the socket listener, the request predicate a batch must pass, tenancy folded from the identity frame's clan name, the bucket and account throttling, the capture cache, the batch counter and the session state. The consumer-facing files are the endpoints of each edge, the consumer listener and registry, the figure counters and their emitter, reporter and view. The grant and rank policies, the claim and verification coordinators and the revocation state serve both.
 
@@ -54,10 +54,16 @@ seed="$(openssl rand 32 | basenc --base64url -w0)"
 CLANSOCKET_ADDR=127.0.0.1:8787 CLANSOCKET_SIGNING_SEED="${seed%=}" go run ./runtime/server/entrypoints
 ```
 
-A synthetic plugin then connects from a second terminal and sends events for a minute. `-h` lists its options, such as the clan, the name and the length of the run. The page at `http://127.0.0.1:8787` shows its figures.
+A synthetic plugin then connects from a second terminal and sends events for a minute. `-h` lists its options, such as the clan, the name and the length of the run. With `-approve` it says yes to a service that asks for the player's own data. The page at `http://127.0.0.1:8787` shows its figures.
 
 ```sh EXAMPLE: Send events from a synthetic plugin
 go run ./runtime/traffic/entrypoints
+```
+
+A trial service asks one player for that player's own data and prints each event it receives. The player has to be in the game with plugin 1.2.0 on the same relay, or be the synthetic plugin with `-approve`. It holds its key and its grant in memory alone.
+
+```sh EXAMPLE: Ask a player and print the events
+go run ./runtime/consumer/entrypoints -rsn "a player"
 ```
 
 ## Configuration

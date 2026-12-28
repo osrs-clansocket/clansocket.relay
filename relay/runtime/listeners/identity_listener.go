@@ -65,7 +65,8 @@ func (l *SocketListener) handleIdentity(conn *websocket.Conn, sess *state.Sessio
 	}
 
 	clan := rules.FoldClan(in.ClanName)
-	if former, _ := sess.Clan(); former != clan {
+	former, _ := sess.Clan()
+	if renews := sess.TakeRenewal(); renews || former != clan {
 		sess.Snapshots.Forget()
 	}
 	sess.SetClan(clan, clan != "")
