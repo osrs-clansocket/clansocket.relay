@@ -81,25 +81,23 @@ impl Hosts {
 }
 
 struct Loaded {
-    histories: Vec<Json>,
+    history: Json,
     incidents: Json,
 }
 
-async fn load() -> Option<Loaded> {
-    let asked = RANGES.map(|(range, _)| ask(&format!("/v1/history?range={range}")));
+async fn load(range: &str) -> Option<Loaded> {
+    let asked = ask(&format!("/v1/history?range={range}"));
     let listed = ask("/v1/incidents");
-    let mut histories = Vec::with_capacity(asked.len());
-    for history in asked {
-        histories.push(json(history).await?);
-    }
     Some(Loaded {
-        histories,
+        history: json(asked).await?,
         incidents: json(listed).await?,
     })
 }
 
-fn uptime_card(figures: &Figures, label: &str, history: &Json) -> Tag {
-    let uptime = figures.told(history.at("uptime"), Some(Kind::Ratio));
+fn uptime_card(figures: &Figures, range: &str, label: &str, spans: &[Json]) -> Tag {
+    let own = spans.iter().find(|span| span.at("range").text() == range);
+    let uptime = own.map_or(&Json::Nothing, |span| span.at("uptime"));
+    let uptime = figures.told(uptime, Some(Kind::Ratio));
     Tag::cell("div", "card", "")
         .add(Tag::cell(
             "span",
@@ -125,28 +123,24 @@ fn day_mark(figures: &Figures, day: &Json) -> Tag {
     Tag::cell("span", class, "").with("title", &format!("{date}: {told}"))
 }
 
-fn draw(hosts: &Hosts, loaded: &Loaded, selected: usize, figures: &Figures) {
+fn draw(hosts: &Hosts, loaded: &Loaded, selected: &str, figures: &Figures) {
+    let spans = loaded.incidents.at("ranges").list();
     let cards = RANGES
         .iter()
-        .zip(&loaded.histories)
-        .map(|((_, label), history)| uptime_card(figures, label, history));
+        .map(|(range, label)| uptime_card(figures, range, label, spans));
     hosts.uptime.set_inner_html(&joined(cards));
-    let days = loaded
-        .histories
-        .last()
-        .map_or(&[][..], |history| history.at("days").list());
+    let days = loaded.incidents.at("days").list();
     let marks = days.iter().map(|day| day_mark(figures, day));
     hosts.strip.set_inner_html(&joined(marks));
-    if let Some(history) = loaded.histories.get(selected) {
-        let charts = SERIES
-            .iter()
-            .map(|series| series_chart(figures, history, series));
-        hosts.charts.set_inner_html(&joined(charts));
-    }
+    let charts = SERIES
+        .iter()
+        .map(|series| series_chart(figures, &loaded.history, series));
+    hosts.charts.set_inner_html(&joined(charts));
     let links: Vec<Element> = all(&hosts.ranges, "[data-range]");
     let held: Vec<String> = links.iter().map(|link| data(link, "range")).collect();
-    let chosen = RANGES.get(selected).map(|(range, _)| (*range).to_owned());
-    mark_current(&links, "true", |index| held.get(index) == chosen.as_ref());
+    mark_current(&links, "true", |index| {
+        held.get(index).is_some_and(|range| range == selected)
+    });
     let list = loaded.incidents.at("incidents").list();
     let now = now_ms();
     let rows = list
@@ -170,12 +164,12 @@ pub async fn mount_history(root: Element, panel: Rc<Panel>) {
     let asked = hash_param("range").unwrap_or_default();
     let selected = RANGES
         .iter()
-        .position(|(range, _)| *range == asked)
-        .unwrap_or(0);
+        .find(|(range, _)| *range == asked)
+        .map_or(RANGES[0].0, |(range, _)| *range);
     if !hosts.state.hidden() {
         hosts.say("Loading the history.");
     }
-    let loaded = load().await;
+    let loaded = load(selected).await;
     if own != panel.history_asks.get() {
         return;
     }

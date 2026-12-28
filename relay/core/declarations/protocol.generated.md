@@ -582,7 +582,7 @@ The player gained experience. Sent with the XP gains switch.
 | GET | `GET /v1/stats` | none, rate-limited per address | none | the relay-wide `Stats` snapshot as JSON; no clan, member or payload data |
 | SSE | `GET /v1/stats/stream` | none, rate-limited per address, capped readers (503) | none | `event: stats` frames carrying the `Stats` snapshot, sent on change and at most once per second |
 | GET | `GET /v1/history?range=24h\|7d\|30d\|90d` | none, rate-limited per address | none | uptime share, peaks, at most 288 merged samples and one row per day for the range, from the watchdog beside the relay |
-| GET | `GET /v1/incidents` | none, rate-limited per address | none | every unreachable, slow and restart incident of the last 90 days, newest first, from the watchdog |
+| GET | `GET /v1/incidents` | none, rate-limited per address | none | every unreachable, slow and restart incident of the last 90 days, newest first, with the uptime share of each range and of each day, from the watchdog |
 | GET | `GET /v1/status.svg` | none, rate-limited per address | none | an SVG badge with the relay state, the plugins online and the 24-hour uptime from the watchdog; other sites may embed it |
 | GET | `GET /` | none | none | the relay insight page; its assets under `/assets/`, self-hosted, under a self-only content security policy and cross-origin isolation |
 | GET | `GET /.well-known/security.txt` | none | none | the security contact |

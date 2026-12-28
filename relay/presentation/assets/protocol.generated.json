@@ -90,7 +90,7 @@
       "path": "GET /v1/incidents",
       "auth": "none, rate-limited per address",
       "request": "none",
-      "response": "every unreachable, slow and restart incident of the last 90 days, newest first, from the watchdog"
+      "response": "every unreachable, slow and restart incident of the last 90 days, newest first, with the uptime share of each range and of each day, from the watchdog"
     },
     {
       "method": "GET",

@@ -13,9 +13,10 @@ const SOURCES: [&str; 5] = [
 ];
 const HISTORY: &str = "/v1/history";
 const INCIDENTS: &str = "/v1/incidents";
-const RECEIVERS: [(&str, &str, &str); 5] = [
+const RECEIVERS: [(&str, &str, &str); 6] = [
     ("history", HISTORY, ""),
-    ("day", HISTORY, "days."),
+    ("span", INCIDENTS, "ranges."),
+    ("day", INCIDENTS, "days."),
     ("sample", HISTORY, "samples."),
     ("incidents", INCIDENTS, ""),
     ("incident", INCIDENTS, "incidents."),
@@ -80,7 +81,8 @@ fn every_field_a_source_reads_belongs_to_a_known_answer() {
 fn every_field_the_page_reads_is_declared_and_a_renamed_one_is_found() {
     assert_eq!(undeclared(DECLARATION), BTreeSet::new());
     for (field, renamed) in [
-        ("/v1/history days.uptime", "\"days.uptime\""),
+        ("/v1/incidents days.uptime", "\"days.uptime\""),
+        ("/v1/incidents ranges.range", "\"ranges.range\""),
         ("/v1/history samples.bytesIn", "\"samples.bytesIn\""),
         ("/v1/history peaks.latencyMs", "\"peaks.latencyMs\""),
         ("/v1/incidents incidents.cause", "\"incidents.cause\""),

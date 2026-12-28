@@ -70,6 +70,24 @@
                     "meaning": "end of the incident, null while it lasts"
                 },
                 { "field": "incidents.cause", "type": "string", "meaning": "a word of the vocabulary's list incident" },
+                {
+                    "field": "ranges",
+                    "type": "list",
+                    "meaning": "one entry for each range of the history, shortest first"
+                },
+                { "field": "ranges.range", "type": "string", "meaning": "a range the history answers" },
+                {
+                    "field": "ranges.uptime",
+                    "type": "float64 or null",
+                    "meaning": "share of the probes that succeeded in the range, null without a probe"
+                },
+                { "field": "days", "type": "list", "meaning": "one entry for each UTC day of the last 90 days" },
+                { "field": "days.startMs", "type": "int", "meaning": "start of the day" },
+                {
+                    "field": "days.uptime",
+                    "type": "float64 or null",
+                    "meaning": "uptime of the day, null without a probe"
+                },
                 { "field": "watchdog", "type": "object", "meaning": "the watchdog that answers" },
                 { "field": "watchdog.version", "type": "string", "meaning": "release version" },
                 { "field": "watchdog.startedAtMs", "type": "int", "meaning": "start of the watchdog" },
