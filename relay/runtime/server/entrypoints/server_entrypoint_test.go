@@ -2,6 +2,8 @@ package main
 
 import (
 	"os"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -10,7 +12,118 @@ import (
 	"relay/core/constants"
 )
 
-const webServerTemplate = "../../../../deploy/nginx/sites-available/clansocket.template"
+const (
+	webServerTemplate = "../../../../deploy/nginx/sites-available/clansocket.template"
+	unitTemplates     = "../../../../deploy/systemd/*.service.template"
+)
+
+func values(block, name string) [][]string {
+	var found [][]string
+	for _, line := range strings.Split(block, "\n") {
+		if rest, held := strings.CutPrefix(strings.TrimSpace(line), name+" "); held {
+			found = append(found, strings.Fields(strings.TrimSuffix(rest, ";")))
+		}
+	}
+	return found
+}
+
+func wholeAddresses(site string) []string {
+	var found []string
+	for _, host := range strings.Split(site, "\nserver {")[1:] {
+		names := values(host, "server_name")[0]
+		access, failures := values(host, "access_log"), values(host, "error_log")
+		whole := len(access) == 0 || slices.ContainsFunc(access, func(log []string) bool {
+			return len(log) < 2 || log[1] != "clansocket_short"
+		})
+		kept := len(failures) == 0 || slices.ContainsFunc(failures, func(log []string) bool {
+			return log[0] != os.DevNull
+		})
+		if whole || kept && !hub {
+			found = append(found, names[0])
+		}
+	}
+	return found
+}
+
+func trustedCallers(site string) []string {
+	var found []string
+	for _, location := range strings.Split(site, "\n    location ")[1:] {
+		place, rest, _ := strings.Cut(location, " {\n")
+		block, _, _ := strings.Cut(rest, "\n    }")
+		relayed := slices.ContainsFunc(values(block, "proxy_pass"), func(target []string) bool {
+			return target[0] == "http://clansocket_relay"
+		})
+		written := slices.ContainsFunc(values(block, "proxy_set_header"), func(header []string) bool {
+			return slices.Equal(header, []string{"X-Forwarded-For", "$remote_addr"})
+		})
+		if relayed && !written {
+			found = append(found, place)
+		}
+	}
+	return found
+}
+
+func unheard(unit string) bool {
+	families, limited := strings.CutPrefix(unit[max(0, strings.Index(unit, "RestrictAddressFamilies=")):], "RestrictAddressFamilies=")
+	line, _, _ := strings.Cut(families, "\n")
+	return strings.Contains(unit, "\nType=notify\n") && limited && !slices.Contains(strings.Fields(line), "AF_UNIX")
+}
+
+func TestTheWebServerKeepsNoWholeAddressAndWritesEachCallerNew(t *testing.T) {
+	text, err := os.ReadFile(webServerTemplate)
+	if err != nil {
+		t.Fatalf("the web server's template is missing: %v", err)
+	}
+	site := string(text)
+	if hosts := strings.Count(site, "\nserver {"); hosts != 4 {
+		t.Errorf("the template holds %d hosts", hosts)
+	}
+	if found := wholeAddresses(site); found != nil {
+		t.Errorf("a whole address is kept by %q", found)
+	}
+	if found := trustedCallers(site); found != nil {
+		t.Errorf("the caller's own address is passed on by %q", found)
+	}
+	short, silent := "    access_log /log clansocket_short;\n", "    error_log /dev/null crit;\n"
+	planted := ""
+	for _, host := range [][2]string{
+		{"kept", short + "    error_log /log warn;\n"}, {"inherited", short}, {"unshortened", "    access_log /log;\n" + silent},
+	} {
+		planted += "\nserver {\n    server_name " + host[0] + ";\n" + host[1] + "}"
+	}
+	if found := wholeAddresses(planted); !slices.Equal(found, []string{"kept", "inherited", "unshortened", "silent"}) {
+		t.Errorf("the planted hosts answer %q", found)
+	}
+	for _, header := range []string{"", "        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n"} {
+		location := "\n    location /planted {\n        proxy_pass http://clansocket_relay;\n" + header + "    }\n"
+		if found := trustedCallers(location); !slices.Equal(found, []string{"/planted"}) {
+			t.Errorf("a location with %q answers %q", header, found)
+		}
+	}
+}
+
+func TestEachUnitThatSendsANoticeMayOpenTheLocalSocket(t *testing.T) {
+	units, err := filepath.Glob(unitTemplates)
+	if err != nil || len(units) != 3 {
+		t.Fatalf("the unit templates are %q (%v)", units, err)
+	}
+	for _, unit := range units {
+		text, err := os.ReadFile(unit)
+		if err != nil || unheard(string(text)) {
+			t.Errorf("%s sends a notice nobody hears (%v)", unit, err)
+		}
+	}
+	for text, want := range map[string]bool{
+		"[Service]\nType=notify\nRestrictAddressFamilies=AF_INET AF_INET6\n": true,
+		"[Service]\nType=notify\nRestrictAddressFamilies=AF_INET AF_UNIX\n":  false,
+		"[Service]\nType=simple\nRestrictAddressFamilies=AF_INET\n":          false,
+		"[Service]\nType=notify\n":                                           false,
+	} {
+		if got := unheard(text); got != want {
+			t.Errorf("%q answers %v", text, got)
+		}
+	}
+}
 
 func readTimeout(t *testing.T, site, location string) time.Duration {
 	t.Helper()
