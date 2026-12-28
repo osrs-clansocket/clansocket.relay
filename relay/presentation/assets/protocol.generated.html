@@ -117,6 +117,12 @@ curl -sS -X POST https://api.clansocket.com/v1/clans/iron%20foundry/commands \
 <details class="ref" data-search><summary><span class="ref__method">GET</span> <code>/.well-known/security.txt</code> <span class="ref__note">none</span></summary>
 <dl class="ref__facts"><dt>Auth</dt><dd>none</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>the security contact</dd></dl>
 </details>
+<details class="ref" data-search><summary><span class="ref__method">GET</span> <code>/llms.txt</code> <span class="ref__note">none</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>none</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>a short text for an agent that reads the site, with links to the reference and the figures</dd></dl>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">GET</span> <code>/llms/reference.md</code> <span class="ref__note">none</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>none</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>this contract as Markdown</dd></dl>
+</details>
 <h3 id="api-commands" data-index>Consumer commands</h3>
 <table><caption class="skip">Consumer commands</caption><thead><tr><th scope="col">Command</th><th scope="col">Payload fields</th></tr></thead><tbody><tr><td data-label="Command"><code>broadcast</code></td><td data-label="Payload fields">message</td></tr><tr><td data-label="Command"><code>clan_config_push</code></td><td data-label="Payload fields">the consumer&#39;s <code>payload</code> object, carried as the frame&#39;s <code>payload</code></td></tr><tr><td data-label="Command"><code>clan_reminder</code></td><td data-label="Payload fields">reason, clanName</td></tr></tbody></table>
 <h3 id="api-events" data-index>Plugin events, protocol 1</h3>

@@ -154,6 +154,20 @@
       "auth": "none",
       "request": "none",
       "response": "the security contact"
+    },
+    {
+      "method": "GET",
+      "path": "GET /llms.txt",
+      "auth": "none",
+      "request": "none",
+      "response": "a short text for an agent that reads the site, with links to the reference and the figures"
+    },
+    {
+      "method": "GET",
+      "path": "GET /llms/reference.md",
+      "auth": "none",
+      "request": "none",
+      "response": "this contract as Markdown"
     }
   ],
   "statuses": [

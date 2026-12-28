@@ -92,6 +92,8 @@ func publicEndpoints() []types.Endpoint {
 		{Method: "GET", Path: "GET /v1/status.svg", Auth: "none, rate-limited per address", Request: "none", Response: "an SVG badge with the relay state, the plugins online and the 24-hour uptime from the watchdog; other sites may embed it"},
 		{Method: "GET", Path: "GET /", Auth: "none", Request: "none", Response: "the relay insight page; its assets under `/assets/`, self-hosted, under a self-only content security policy and cross-origin isolation"},
 		{Method: "GET", Path: "GET /.well-known/security.txt", Auth: "none", Request: "none", Response: "the security contact"},
+		{Method: "GET", Path: "GET /llms.txt", Auth: "none", Request: "none", Response: "a short text for an agent that reads the site, with links to the reference and the figures"},
+		{Method: "GET", Path: "GET /llms/reference.md", Auth: "none", Request: "none", Response: "this contract as Markdown"},
 	}
 }
 

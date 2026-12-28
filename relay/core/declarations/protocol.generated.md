@@ -603,6 +603,8 @@ The player gained experience. Sent with the XP gains switch.
 | GET | `GET /v1/status.svg` | none, rate-limited per address | none | an SVG badge with the relay state, the plugins online and the 24-hour uptime from the watchdog; other sites may embed it |
 | GET | `GET /` | none | none | the relay insight page; its assets under `/assets/`, self-hosted, under a self-only content security policy and cross-origin isolation |
 | GET | `GET /.well-known/security.txt` | none | none | the security contact |
+| GET | `GET /llms.txt` | none | none | a short text for an agent that reads the site, with links to the reference and the figures |
+| GET | `GET /llms/reference.md` | none | none | this contract as Markdown |
 
 ## plugin → relay
 

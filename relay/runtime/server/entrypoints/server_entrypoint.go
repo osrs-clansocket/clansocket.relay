@@ -191,6 +191,8 @@ func main() {
 	mux.Handle("GET /{$}", page)
 	mux.Handle("GET /assets/", assets)
 	mux.Handle("GET /.well-known/security.txt", endpoints.SecurityTxt())
+	mux.Handle("GET /llms.txt", endpoints.AgentTxt())
+	mux.Handle("GET /llms/reference.md", endpoints.Reference())
 
 	srv := &http.Server{
 		Addr:              addr,

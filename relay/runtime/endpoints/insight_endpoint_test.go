@@ -30,6 +30,8 @@ func servePage(t *testing.T) *httptest.Server {
 	mux.Handle("GET /{$}", page)
 	mux.Handle("GET /assets/", assets)
 	mux.Handle("GET /.well-known/security.txt", SecurityTxt())
+	mux.Handle("GET /llms.txt", AgentTxt())
+	mux.Handle("GET /llms/reference.md", Reference())
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv
@@ -80,6 +82,33 @@ func TestPageRoutesAnswerUnderASelfOnlyPolicy(t *testing.T) {
 		if resp := getPage(t, srv.URL+path); resp.StatusCode != http.StatusOK {
 			t.Errorf("%s answered %d, want 200", path, resp.StatusCode)
 		}
+	}
+}
+
+func TestEachLinkOfTheAgentsTextIsServed(t *testing.T) {
+	srv := servePage(t)
+	answer := getPage(t, srv.URL+"/llms.txt")
+	text := string(bodyOf(t, answer))
+	if kind := answer.Header.Get("Content-Type"); kind != "text/plain; charset=utf-8" || !strings.HasPrefix(text, "# ClanSocket\n") {
+		t.Fatalf("the text is served as %q and opens with %.40q", kind, text)
+	}
+	links := regexp.MustCompile(`\]\(https://clansocket\.com(/[^)]*)\)`).FindAllStringSubmatch(text, -1)
+	served := 0
+	for _, link := range links {
+		if strings.HasPrefix(link[1], "/v1/") {
+			continue
+		}
+		served++
+		if resp := getPage(t, srv.URL+link[1]); resp.StatusCode != http.StatusOK {
+			t.Errorf("%s answered %d, want 200", link[1], resp.StatusCode)
+		}
+	}
+	if served < 3 {
+		t.Errorf("the text links %d files of the site, want the page, the reference and the contract", served)
+	}
+	reference := getPage(t, srv.URL+"/llms/reference.md")
+	if kind := reference.Header.Get("Content-Type"); kind != "text/markdown; charset=utf-8" || !bytes.Contains(bodyOf(t, reference), []byte("/v1/clans/{clanId}/stream")) {
+		t.Errorf("the reference is served as %q, or names no stream", kind)
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"relay/core/declarations"
 	"relay/presentation/assets"
 	"relay/presentation/writers"
 )
@@ -79,10 +80,28 @@ func Assets() (http.Handler, error) {
 	}), nil
 }
 
-func SecurityTxt() http.Handler {
+func plain(file string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		http.ServeFileFS(w, r, assets.Files, assets.DisclosureFile)
+		http.ServeFileFS(w, r, assets.Files, file)
+	})
+}
+
+func SecurityTxt() http.Handler {
+	return plain(assets.DisclosureFile)
+}
+
+func AgentTxt() http.Handler {
+	return plain(assets.AgentFile)
+}
+
+func Reference() http.Handler {
+	text := declarations.Contract()
+	tag := tagOf(text)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pageHeaders(w, tag)
+		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(text))
 	})
 }
 

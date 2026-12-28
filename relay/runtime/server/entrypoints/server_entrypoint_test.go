@@ -162,8 +162,8 @@ func TestTheWebServerOutwaitsEachAnswerOfTheRelay(t *testing.T) {
 		t.Fatalf("the web server's template is missing: %v", err)
 	}
 	for location, longest := range map[string]time.Duration{
-		"~ ^/v1/clans/[^/]+/data-requests$": constants.ConsentWait + constants.DataRequestSecondsMax*time.Second,
-		"/":                                 max(constants.ConsentWait, constants.StatsKeepalive),
+		"~ ^/v1/(clans|players)/[^/]+/data-requests$": constants.ConsentWait + constants.DataRequestSecondsMax*time.Second,
+		"/": max(constants.ConsentWait, constants.StatsKeepalive),
 	} {
 		if got := readTimeout(t, string(text), location); got <= longest {
 			t.Errorf("the web server ends %q after %v, and the relay answers within %v", location, got, longest)
