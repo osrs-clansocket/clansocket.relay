@@ -1,4 +1,4 @@
-package declarations_test
+package readers_test
 
 import (
 	"encoding/json"
@@ -21,8 +21,8 @@ var historyReaders = []string{
 	"../../presentation/views/overview.view.ts",
 	"../../presentation/builders/incident.builder.ts",
 	"../../presentation/widgets/chart.widget.ts",
-	"../rules/incident.rule.ts",
-	"../../runtime/readers/uptime_reader.go",
+	"../../core/rules/incident.rule.ts",
+	"uptime_reader.go",
 }
 
 var readName = regexp.MustCompile(`field\((?:[^()]|\([^()]*\))*, "(\w+)"\)|\bkey: "(\w+)"|json:"(\w+)"`)
@@ -37,7 +37,7 @@ func namesRead(text string) []string {
 
 func declaredNames(t *testing.T) []string {
 	t.Helper()
-	data, err := os.ReadFile("history.declaration.json")
+	data, err := os.ReadFile("../../core/declarations/history.declaration.json")
 	if err != nil {
 		t.Fatalf("the history declaration is unread: %v", err)
 	}

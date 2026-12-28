@@ -55,10 +55,10 @@ fn draw_recent(card: &HtmlElement, list: &[Json], figures: &Figures) {
 fn draw(root: &Element, figures: &Figures, history: &Json, incidents: &Json) {
     let uptime = figures.told(history.at("uptime"), Some(Kind::Ratio));
     let list = incidents.at("incidents").list();
-    let faults = list.iter().filter(|incident| !is_restart(incident)).count();
+    let faults = list.iter().filter(|incident| !is_restart(incident));
     set_all(root, "[data-home-uptime]", &uptime);
     set_all(root, "[data-home-uptime-short]", &uptime);
-    let count = u32::try_from(faults).map_or(0.0, f64::from);
+    let count: f64 = faults.map(|_| 1.0).sum();
     set_all(root, "[data-home-incidents]", &figures.number(count));
     if let Some(trends) = one::<HtmlElement>(root, "[data-home-trends]") {
         let charts = TRENDS

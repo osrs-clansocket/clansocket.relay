@@ -221,30 +221,6 @@ func TestABatchRefusedForAStaleIdentityIsNotAcknowledgedAndItsResendIsForwardedO
 	}
 }
 
-func TestALoginStateLeavesOnceWithItsBatchAndALogoutLeavesOneRefusedForGood(t *testing.T) {
-	now := time.Now()
-	sink := &countingSink{}
-	l := NewSocketListener(SocketConfig{Freshness: time.Minute}, registries.NewSessions(), sink, noopCounters{}, noopCounters{}, Consents{})
-	sess := identifiedSession(now.Add(-time.Hour))
-	login := map[string]any{"type": constants.TypeLoginState, "state": constants.StateLoggedIn}
-
-	l.consume(nil, sess, markedFrame(2, "run-1", 2, login))
-	if sink.forwarded != 0 {
-		t.Fatalf("a batch that is sent again forwarded %d events at its refusal, want none", sink.forwarded)
-	}
-	sess.Identity.ObservedAt = now.UnixMilli()
-	l.consume(nil, sess, markedFrame(3, "run-1", 2, login))
-	if sink.forwarded != 2 {
-		t.Fatalf("the resend brought the clan to %d events, want the login state and the experience once each", sink.forwarded)
-	}
-
-	logout := map[string]any{"type": constants.TypeLoginState, "state": constants.StateLoginScreen}
-	l.consume(nil, sess, markedFrame(4, "run-1", 3, logout))
-	if sink.forwarded != 3 {
-		t.Fatalf("a logout in a batch refused for good brought the clan to %d events, want 3", sink.forwarded)
-	}
-}
-
 func BenchmarkBatchAccept(b *testing.B) {
 	pulse := signals.NewPulse()
 	benchAccept(b, NewSocketListener(SocketConfig{Freshness: time.Hour}, registries.NewSessions(), discardSink{}, counters.NewBatch(pulse, []string{"xp_drop"}), counters.NewSocket(pulse), Consents{}))

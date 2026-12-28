@@ -5,7 +5,7 @@ struct Plain;
 
 impl Language for Plain {
     fn number(&self, value: f64, fraction: u32) -> String {
-        let places = usize::try_from(fraction).unwrap_or_default();
+        let places = (0..fraction).count();
         let text = format!("{value:.places$}");
         text.trim_end_matches('0').trim_end_matches('.').to_owned()
     }

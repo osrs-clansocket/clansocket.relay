@@ -1,8 +1,12 @@
 package parsers
 
 import (
+	"slices"
 	"strings"
 	"testing"
+
+	"relay/core/constants"
+	"relay/core/declarations"
 )
 
 type parsing struct {
@@ -16,6 +20,21 @@ func parsingOf[T any](known, key string, parse func([]byte) (T, error)) parsing 
 		_, err := parse(data)
 		return err
 	}}
+}
+
+func TestTheRelayKnowsEachSwitchOfThePlugin(t *testing.T) {
+	wire, err := ParseWire(declarations.Wire())
+	if err != nil || len(wire.Switches) == 0 {
+		t.Fatalf("the plugin wire declaration gives %d switches (%v)", len(wire.Switches), err)
+	}
+	var keys []string
+	for _, s := range wire.Switches {
+		keys = append(keys, s.Key)
+	}
+	known := slices.Sorted(slices.Values(constants.StreamSwitches))
+	if !slices.Equal(known, slices.Sorted(slices.Values(keys))) {
+		t.Errorf("the relay names %v and the plugin %v", constants.StreamSwitches, keys)
+	}
 }
 
 func TestADeclarationWithAnUnknownKeyOrTrailingTextIsRefused(t *testing.T) {

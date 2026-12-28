@@ -34,16 +34,6 @@ func sorted(values []string) []string {
 	return slices.Sorted(slices.Values(values))
 }
 
-func TestTheRelayKnowsEachSwitchOfThePlugin(t *testing.T) {
-	var keys []string
-	for _, s := range pluginWire(t).Switches {
-		keys = append(keys, s.Key)
-	}
-	if !slices.Equal(sorted(constants.StreamSwitches), sorted(keys)) {
-		t.Errorf("the relay names %v and the plugin %v", constants.StreamSwitches, keys)
-	}
-}
-
 func TestTheStreamListEqualsThePluginsSwitches(t *testing.T) {
 	data, err := Files.ReadFile("switch.asset.json")
 	if err != nil {

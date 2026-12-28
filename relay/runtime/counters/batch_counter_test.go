@@ -1,4 +1,4 @@
-package declarations_test
+package counters_test
 
 import (
 	"go/ast"
@@ -23,10 +23,10 @@ type emittedList struct {
 }
 
 var relayEmittedLists = []emittedList{
-	{"close", "../constants/cause_constants.go", "Cause"},
-	{"outcome", "../rules/outcome_rule.go", "Outcome"},
-	{"reason", "../predicates/session_predicate.go", "Reason"},
-	{"event", "../../runtime/counters/batch_counter.go", "OtherEventType"},
+	{"close", "../../core/constants/cause_constants.go", "Cause"},
+	{"outcome", "../../core/rules/outcome_rule.go", "Outcome"},
+	{"reason", "../../core/predicates/session_predicate.go", "Reason"},
+	{"event", "batch_counter.go", "OtherEventType"},
 }
 
 func stringConstants(t *testing.T, file, prefix string) []string {

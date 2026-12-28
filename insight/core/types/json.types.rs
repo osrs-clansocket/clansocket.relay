@@ -1,6 +1,6 @@
 use std::fmt;
 
-use serde::de::{Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
+use serde::de::{Deserialize, Deserializer, Error, MapAccess, SeqAccess, Visitor};
 
 const HALF_SPAN: f64 = 4_294_967_296.0;
 
@@ -57,9 +57,9 @@ impl Json {
     }
 }
 
-fn nearest(number: u64) -> f64 {
-    let half = |bits: u64| f64::from(u32::try_from(bits).unwrap_or(u32::MAX));
-    half(number >> 32) * HALF_SPAN + half(number & u64::from(u32::MAX))
+fn nearest<E: Error>(number: u64) -> Result<f64, E> {
+    let half = |bits: u64| u32::try_from(bits).map(f64::from).map_err(E::custom);
+    Ok(half(number >> 32)? * HALF_SPAN + half(number & u64::from(u32::MAX))?)
 }
 
 struct Reading;
@@ -83,12 +83,12 @@ impl<'de> Visitor<'de> for Reading {
         Ok(Json::Number(number))
     }
 
-    fn visit_u64<E>(self, number: u64) -> Result<Json, E> {
-        Ok(Json::Number(nearest(number)))
+    fn visit_u64<E: Error>(self, number: u64) -> Result<Json, E> {
+        nearest(number).map(Json::Number)
     }
 
-    fn visit_i64<E>(self, number: i64) -> Result<Json, E> {
-        let size = nearest(number.unsigned_abs());
+    fn visit_i64<E: Error>(self, number: i64) -> Result<Json, E> {
+        let size: f64 = nearest(number.unsigned_abs())?;
         Ok(Json::Number(if number < 0 { -size } else { size }))
     }
 
