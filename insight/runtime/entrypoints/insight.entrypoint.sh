@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+TARGET="wasm32-unknown-unknown"
+BINDER="node_modules/.cache/wasm-bindgen/wasm-bindgen"
+MODULE="target/$TARGET/insight/insight.wasm"
+SERVED="relay/presentation/assets/dist"
+
+case "${1:-}" in
+target)
+	rustup target add "$TARGET"
+	;;
+bind)
+	if [ ! -x "$BINDER" ]; then
+		exit 2
+	fi
+	if [ ! -f "$MODULE" ]; then
+		echo "insight: not bound: $MODULE is absent" >&2
+		exit 2
+	fi
+	rm -rf "$SERVED"
+	"$BINDER" --target web --no-typescript --out-dir "$SERVED" "$MODULE"
+	printf 'import start from "./insight.js";\nawait start();\n' >"$SERVED/start.js"
+	;;
+*)
+	echo "insight: usage: target | bind" >&2
+	exit 2
+	;;
+esac

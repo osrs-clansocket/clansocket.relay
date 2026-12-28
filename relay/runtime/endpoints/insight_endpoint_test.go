@@ -1,10 +1,19 @@
 package endpoints
 
 import (
+	"bytes"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
+)
+
+var (
+	namedScript = regexp.MustCompile(`src="/assets/js/([^"]+)"`)
+	namedModule = regexp.MustCompile(`from "\./([^"]+)"`)
+	namedBinary = regexp.MustCompile(`new URL\(["']([^"']+\.wasm)["']`)
 )
 
 func servePage(t *testing.T) *httptest.Server {
@@ -66,16 +75,73 @@ func TestPageRoutesAnswerUnderASelfOnlyPolicy(t *testing.T) {
 			t.Errorf("the page sent %s %q, want %q", name, got, want)
 		}
 	}
-	for _, path := range []string{"/assets/badge.asset.png", "/assets/icon.asset.ico", "/assets/theme.asset.css", "/assets/insight.asset.css", "/assets/js/presentation/entrypoints/insight.entrypoint.js", "/assets/protocol.generated.html", "/assets/contract.generated.json", "/.well-known/security.txt"} {
+	for _, path := range []string{"/assets/badge.asset.png", "/assets/icon.asset.ico", "/assets/theme.asset.css", "/assets/insight.asset.css", "/assets/protocol.generated.html", "/assets/contract.generated.json", "/.well-known/security.txt"} {
 		if resp := getPage(t, srv.URL+path); resp.StatusCode != http.StatusOK {
 			t.Errorf("%s answered %d, want 200", path, resp.StatusCode)
 		}
 	}
 }
 
+func scriptsAdmitted(t *testing.T, policy string) string {
+	t.Helper()
+	for part := range strings.SplitSeq(policy, ";") {
+		if admitted, ok := strings.CutPrefix(strings.TrimSpace(part), "script-src "); ok {
+			return admitted
+		}
+	}
+	t.Fatalf("the policy %q names no script source", policy)
+	return ""
+}
+
+func bodyOf(t *testing.T, resp *http.Response) []byte {
+	t.Helper()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("the answer was not read: %v", err)
+	}
+	return body
+}
+
+func TestThePageAdmitsAModuleAndNoTextAsAScript(t *testing.T) {
+	page := getPage(t, servePage(t).URL+"/")
+	want := "'self' 'wasm-unsafe-eval'"
+	if got := scriptsAdmitted(t, page.Header.Get("Content-Security-Policy")); got != want {
+		t.Fatalf("the page admits the scripts %q, want %q", got, want)
+	}
+	if inline := bytes.Count(bodyOf(t, page), []byte("<script>")); inline != 0 {
+		t.Fatalf("the page holds %d scripts in its text", inline)
+	}
+}
+
+func TestEachFileThePageStartsWithIsServedWithItsType(t *testing.T) {
+	srv := servePage(t)
+	text := bodyOf(t, getPage(t, srv.URL+"/"))
+	for _, step := range []struct {
+		named *regexp.Regexp
+		kind  string
+	}{
+		{namedScript, "text/javascript; charset=utf-8"},
+		{namedModule, "text/javascript; charset=utf-8"},
+		{namedBinary, "application/wasm"},
+	} {
+		found := step.named.FindSubmatch(text)
+		if found == nil {
+			t.Fatalf("no name of the form %s was found", step.named)
+		}
+		resp := getPage(t, srv.URL+"/assets/js/"+string(found[1]))
+		if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != step.kind {
+			t.Fatalf("%s answered %d as %q, want 200 as %q", found[1], resp.StatusCode, resp.Header.Get("Content-Type"), step.kind)
+		}
+		text = bodyOf(t, resp)
+	}
+	if !bytes.HasPrefix(text, []byte("\x00asm")) {
+		t.Fatal("the last file is no WebAssembly module")
+	}
+}
+
 func TestAnAbsentAssetAndAFolderAreNotFound(t *testing.T) {
 	srv := servePage(t)
-	for _, path := range []string{"absent.css", "", "js/", "js", "dist/", "js/presentation/"} {
+	for _, path := range []string{"absent.css", "", "js/", "js", "dist/", "dist/start.js"} {
 		if resp := getPage(t, srv.URL+"/assets/"+path); resp.StatusCode != http.StatusNotFound {
 			t.Errorf("/assets/%s answered %d, want 404", path, resp.StatusCode)
 		}

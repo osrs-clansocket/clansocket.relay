@@ -37,16 +37,16 @@ The design is fixed by the four positions in `documents/contexts/conduit.context
 
 ## Install
 
-`go.mod` at this root declares the Go module `relay` and its dependencies. The `package.json` beside it makes the folder a member of the root workspace, and the page compiles with the root's TypeScript. Each step runs through its own label.
+`go.mod` at this root declares the Go module `relay` and its dependencies. The page is the Rust member `insight`, which `relay-web` builds. Each step runs through its own label.
 
 ## Quick start
 
 ```sh EXAMPLE: Run the relay's own gate
 ```
 
-`relay-verify` compiles the page through `relay-web`, builds, vets and tests the module, and checks the plugin wire contract. Its tests run under Go's race detector, which needs a C compiler. The steps also run alone: `relay-web`, `relay-build`, `relay-vet`, `relay-test`, `relay-wire`, `relay-wire-check` to compare and write nothing, `relay-contract` and `relay-brand`.
+`relay-verify` builds the page through `relay-web`, builds, vets and tests the module, and checks the plugin wire contract. Its tests run under Go's race detector, which needs a C compiler. The steps also run alone: `relay-web`, `relay-build`, `relay-vet`, `relay-test`, `relay-wire`, `relay-wire-check` to compare and write nothing, `relay-contract` and `relay-brand`.
 
-To see events pass on one machine, start the relay in one terminal of this folder, once `relay-web` has compiled the page. The seed below is new at each start and is never printed. A server keeps one seed, as each grant is signed with it.
+To see events pass on one machine, start the relay in one terminal of this folder, once `relay-web` has built the page. The seed below is new at each start and is never printed. A server keeps one seed, as each grant is signed with it.
 
 ```sh EXAMPLE: Start a relay with a seed of its own
 seed="$(openssl rand 32 | basenc --base64url -w0)"

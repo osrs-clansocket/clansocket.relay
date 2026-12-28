@@ -16,21 +16,14 @@ type answer struct {
 	Fields []types.StatsField `json:"fields"`
 }
 
-var historyReaders = []string{
-	"../../presentation/views/history.view.ts",
-	"../../presentation/views/overview.view.ts",
-	"../../presentation/builders/incident.builder.ts",
-	"../../presentation/widgets/chart.widget.ts",
-	"../../core/rules/incident.rule.ts",
-	"uptime_reader.go",
-}
+const historyReader = "uptime_reader.go"
 
-var readName = regexp.MustCompile(`field\((?:[^()]|\([^()]*\))*, "(\w+)"\)|\bkey: "(\w+)"|json:"(\w+)"`)
+var readName = regexp.MustCompile(`json:"(\w+)"`)
 
 func namesRead(text string) []string {
 	var names []string
 	for _, match := range readName.FindAllStringSubmatch(text, -1) {
-		names = append(names, strings.Join(match[1:], ""))
+		names = append(names, match[1])
 	}
 	return names
 }
@@ -61,28 +54,24 @@ func declaredNames(t *testing.T) []string {
 
 func TestEachFieldAReaderTakesFromTheHistoryIsDeclared(t *testing.T) {
 	declared := declaredNames(t)
-	for _, file := range historyReaders {
-		text, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatalf("a reader of the history is unread: %v", err)
-		}
-		names := namesRead(string(text))
-		if len(names) == 0 {
-			t.Errorf("%s: no field was found in it", file)
-		}
-		for _, name := range names {
-			if !slices.Contains(declared, name) {
-				t.Errorf("%s: it reads %q, which the declaration lacks", file, name)
-			}
+	text, err := os.ReadFile(historyReader)
+	if err != nil {
+		t.Fatalf("the reader of the history is unread: %v", err)
+	}
+	names := namesRead(string(text))
+	if len(names) == 0 {
+		t.Errorf("%s: no field was found in it", historyReader)
+	}
+	for _, name := range names {
+		if !slices.Contains(declared, name) {
+			t.Errorf("%s: it reads %q, which the declaration lacks", historyReader, name)
 		}
 	}
 }
 
-func TestEachFormOfAReadNameIsFound(t *testing.T) {
-	const text = "numberOf(field(field(history, \"peaks\"), series.key)); listOf(field(all.get(LAST), \"days\"));\n" +
-		"{ key: \"plugins\" }\n" +
-		"Uptime *float64 `json:\"uptime\"`"
-	if found := namesRead(text); !slices.Equal(found, []string{"peaks", "days", "plugins", "uptime"}) {
+func TestEachReadNameIsFound(t *testing.T) {
+	const text = "Uptime *float64 `json:\"uptime\"`\nDays []day `json:\"days\"`"
+	if found := namesRead(text); !slices.Equal(found, []string{"uptime", "days"}) {
 		t.Fatalf("the names found are %v", found)
 	}
 }
