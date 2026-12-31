@@ -135,7 +135,7 @@ func (l *ConsumerListener) run(parent context.Context, s *stream, key string) {
 	sub := state.NewSubscription(generators.NewID(time.Now()), key, nil, l.cfg.Buffer)
 	sub.GrantID = grantID
 	sub.Consumer = base64.RawURLEncoding.EncodeToString(grant.ConsumerKey)
-	sub.OpenedAt = s.opened
+	sub.OpenedAt, sub.ExpiresAt = s.opened, grant.ExpiresAt
 	run := l.subscribed(s, sub)
 	if l.cfg.Sessions != nil {
 		l.cfg.Sessions.AskState(registries.Address{Key: key, GrantID: grantID}, time.Now())
@@ -178,10 +178,15 @@ func (l *ConsumerListener) serve(ctx context.Context, s *stream, line *registrie
 }
 
 func closeOnEnd(ctx context.Context, s *stream, sub *state.Subscription) {
+	expired, stop := sub.Expiry(time.Now())
+	defer stop()
 	select {
 	case <-sub.Ended():
 		s.closing.Mark(constants.CauseGrantRevoked)
 		_ = s.conn.Close(websocket.StatusPolicyViolation, "grant revoked")
+	case <-expired:
+		s.closing.Mark(constants.CauseGrantExpired)
+		_ = s.conn.Close(websocket.StatusPolicyViolation, "grant expired")
 	case <-ctx.Done():
 	}
 }

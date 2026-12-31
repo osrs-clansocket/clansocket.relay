@@ -25,7 +25,7 @@ panic = "abort"
 strip = "debuginfo"
 
 [workspace.lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 dead_code = "deny"
 unused_crate_dependencies = "deny"
 unnameable_types = "deny"
@@ -39,3 +39,4 @@ unwrap_used = "deny"
 expect_used = "deny"
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
+missing_safety_doc = "allow"

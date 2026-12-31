@@ -10,7 +10,7 @@ The relay of [ClanSocket](https://clansocket.com) carries live Old School RuneSc
 
 ## Download
 
-The [releases](https://github.com/osrs-clansocket/clansocket.relay/releases) hold the built server for Linux on x86-64, with the licences of the libraries in it.
+The [releases](https://github.com/osrs-clansocket/clansocket.relay/releases) hold the built server for Linux and Windows on x86-64, with the licences of the libraries in it.
 
 ## Build
 
@@ -18,6 +18,7 @@ It needs Go 1.27.5, Rust through `rustup` and `wasm-bindgen` 0.2.131. The page c
 
 ```sh
 cargo install wasm-bindgen-cli --version 0.2.131 --locked
+cargo test --locked -p insight
 bash insight/runtime/entrypoints/insight.entrypoint.sh target
 cargo build --locked --profile insight --target wasm32-unknown-unknown -p insight
 bash insight/runtime/entrypoints/insight.entrypoint.sh bind

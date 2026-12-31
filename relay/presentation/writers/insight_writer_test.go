@@ -176,6 +176,19 @@ func TestThePageStatesEachStreamAndConsumerOfTheLists(t *testing.T) {
 	}
 }
 
+func TestEachPictureOfThePageIsServed(t *testing.T) {
+	shown := map[string]bool{}
+	for _, found := range regexp.MustCompile(`<img[^>]* src="/assets/([^"]+)"`).FindAllStringSubmatch(composed(t), -1) {
+		shown[found[1]] = true
+		if data, err := assets.Files.ReadFile(found[1]); err != nil || len(data) == 0 {
+			t.Errorf("the page shows %q, which is not embedded (%v)", found[1], err)
+		}
+	}
+	if !shown["consumer.asset.png"] || !shown["guild.asset.png"] {
+		t.Errorf("the page shows %v, and a logo of a listed service or server is absent", shown)
+	}
+}
+
 func TestTextOfAListArrivesAsText(t *testing.T) {
 	page, err := InsightHTML(planted(nil), "page.html")
 	if err != nil {

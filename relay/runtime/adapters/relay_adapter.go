@@ -5,16 +5,12 @@ import (
 	"errors"
 	"net"
 	"os"
-	"syscall"
 	"time"
 
 	"relay/core/types"
 )
 
-const (
-	partBytes       = 1 << 17
-	descriptorBytes = 4
-)
+const partBytes = 1 << 17
 
 var (
 	ErrPartTooLong = errors.New("a part is longer than one packet")
@@ -55,7 +51,7 @@ func (p *Passage) Send(part types.RelayPart, file *os.File, within time.Duration
 	}
 	var sent error
 	if err := raw.Control(func(fd uintptr) {
-		_, _, sent = p.conn.WriteMsgUnix(payload, syscall.UnixRights(int(fd)), nil)
+		_, _, sent = p.conn.WriteMsgUnix(payload, rightsOf(fd), nil)
 	}); err != nil {
 		return err
 	}
@@ -67,7 +63,7 @@ func (p *Passage) Receive(within time.Duration) (types.RelayPart, *os.File, erro
 		return types.RelayPart{}, nil, err
 	}
 	payload := make([]byte, partBytes)
-	rights := make([]byte, syscall.CmsgSpace(descriptorBytes))
+	rights := make([]byte, rightsRoom())
 	n, carried, flags, _, err := p.conn.ReadMsgUnix(payload, rights)
 	if err != nil {
 		return types.RelayPart{}, nil, err
@@ -77,7 +73,7 @@ func (p *Passage) Receive(within time.Duration) (types.RelayPart, *os.File, erro
 		return types.RelayPart{}, nil, err
 	}
 	var part types.RelayPart
-	if flags&(syscall.MSG_TRUNC|syscall.MSG_CTRUNC) != 0 {
+	if isCut(flags) {
 		err = errPartCut
 	} else {
 		err = json.Unmarshal(payload[:n], &part)
@@ -87,25 +83,4 @@ func (p *Passage) Receive(within time.Duration) (types.RelayPart, *os.File, erro
 		return types.RelayPart{}, nil, err
 	}
 	return part, file, nil
-}
-
-func descriptor(rights []byte) (*os.File, error) {
-	if len(rights) == 0 {
-		return nil, nil
-	}
-	messages, err := syscall.ParseSocketControlMessage(rights)
-	if err != nil {
-		return nil, err
-	}
-	if len(messages) != 1 {
-		return nil, errDescriptors
-	}
-	held, err := syscall.ParseUnixRights(&messages[0])
-	if err != nil {
-		return nil, err
-	}
-	if len(held) != 1 {
-		return nil, errDescriptors
-	}
-	return os.NewFile(uintptr(held[0]), "passed"), nil
 }

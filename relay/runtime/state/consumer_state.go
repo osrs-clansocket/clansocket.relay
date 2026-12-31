@@ -21,13 +21,14 @@ type Subscription struct {
 	ended   chan struct{}
 	endOnce sync.Once
 
-	Consumer string
-	OpenedAt time.Time
+	Consumer  string
+	OpenedAt  time.Time
+	ExpiresAt int64
 }
 
 func SubscriptionOf(held types.SubscriberState, buffer int) *Subscription {
 	s := NewSubscription(held.ID, held.ClanID, held.Granted, buffer)
-	s.GrantID, s.Consumer, s.OpenedAt = held.GrantID, held.Consumer, held.OpenedAt
+	s.GrantID, s.Consumer, s.OpenedAt, s.ExpiresAt = held.GrantID, held.Consumer, held.OpenedAt, held.ExpiresAt
 	s.Subscribe(held.Filter)
 	return s
 }
@@ -36,7 +37,7 @@ func (s *Subscription) State() types.SubscriberState {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return types.SubscriberState{
-		ID: s.ID, ClanID: s.ClanID, GrantID: s.GrantID, Consumer: s.Consumer, OpenedAt: s.OpenedAt,
+		ID: s.ID, ClanID: s.ClanID, GrantID: s.GrantID, Consumer: s.Consumer, OpenedAt: s.OpenedAt, ExpiresAt: s.ExpiresAt,
 		Granted: slices.Sorted(maps.Keys(s.granted)), Filter: slices.Sorted(maps.Keys(s.filter)),
 	}
 }
@@ -47,6 +48,14 @@ func (s *Subscription) End() {
 
 func (s *Subscription) Ended() <-chan struct{} {
 	return s.ended
+}
+
+func (s *Subscription) Expiry(now time.Time) (<-chan time.Time, func() bool) {
+	if s.ExpiresAt == 0 {
+		return nil, func() bool { return false }
+	}
+	timer := time.NewTimer(time.UnixMilli(s.ExpiresAt).Sub(now))
+	return timer.C, timer.Stop
 }
 
 func NewSubscription(id, clanID string, streams []string, buffer int) *Subscription {

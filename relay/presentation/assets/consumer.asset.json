@@ -4,7 +4,8 @@
         {
             "name": "OSRS Clans",
             "url": "https://osrsclans.cc",
-            "summary": "Clan pages, rosters, activity and events for Old School RuneScape clans, built on the ClanSocket stream."
+            "summary": "Clan pages, rosters, activity and events for Old School RuneScape clans, built on the ClanSocket stream.",
+            "logo": "consumer.asset.png"
         }
     ]
 }

@@ -313,6 +313,22 @@ h3 {
     padding: var(--space-3) var(--space-4);
 }
 
+:where(section) > .card:where(:not(:last-child)) {
+    margin-bottom: var(--space-3);
+}
+
+.card--logo {
+    align-items: center;
+    column-gap: var(--space-4);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+}
+
+.card__logo {
+    height: var(--badge-size-compact);
+    width: var(--badge-size-compact);
+}
+
 .card__label {
     color: var(--color-graphite-light);
     display: block;
@@ -335,6 +351,10 @@ h3 {
 .card__unit {
     color: var(--color-graphite-light);
     font-size: var(--fs-sm);
+}
+
+.grid + .meta {
+    margin-top: 0;
 }
 
 .card p {
@@ -748,6 +768,7 @@ th {
         grid-template-columns: auto 1fr;
     }
 
+    .card__logo,
     .home__badge {
         height: var(--badge-size);
         width: var(--badge-size);

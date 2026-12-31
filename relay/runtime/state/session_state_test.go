@@ -138,10 +138,10 @@ func TestANewApprovalLetsTheSnapshotsPassAgain(t *testing.T) {
 
 func TestAPassedSubscriberReceivesWhatItAskedFor(t *testing.T) {
 	former := NewSubscription("two", "the clan", []string{"loot", "chat"}, 1)
-	former.GrantID, former.Consumer, former.OpenedAt = "grant", "key", time.Now()
+	former.GrantID, former.Consumer, former.OpenedAt, former.ExpiresAt = "grant", "key", time.Now(), 7
 	former.Subscribe([]string{"loot", "level"})
 	next := SubscriptionOf(passed(t, former.State()), 3)
-	if next.ID != "two" || next.ClanID != "the clan" || next.GrantID != "grant" || next.Consumer != "key" || cap(next.Out) != 3 {
+	if next.ID != "two" || next.ClanID != "the clan" || next.GrantID != "grant" || next.Consumer != "key" || next.ExpiresAt != 7 || cap(next.Out) != 3 {
 		t.Errorf("the subscriber holds %+v", next.State())
 	}
 	for event, wanted := range map[string]bool{"loot": true, "chat": false, "level": false} {

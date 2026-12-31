@@ -575,6 +575,10 @@ fields := strings.Split(string(payload), "\n") // clan, consumer key, issued at,
                             <td>The grant was revoked while the stream was open.</td>
                         </tr>
                         <tr>
+                            <td><code>1008</code> <code>grant expired</code></td>
+                            <td>The grant reached its end while the stream was open. Ask the clan for a new one.</td>
+                        </tr>
+                        <tr>
                             <td><code>1011</code> <code>pong timeout</code></td>
                             <td>
                                 No pong answered a ping within

@@ -37,6 +37,7 @@ type consumer struct {
 	Name    string
 	URL     string
 	Summary string
+	Logo    string
 }
 
 func filled(text, opening, closing, content string) (string, error) {
@@ -69,8 +70,14 @@ func consumerCards(consumers []consumer) (string, error) {
 		if err != nil || address.Scheme != secureScheme || address.Host == "" {
 			return "", fmt.Errorf("%s: the consumer %q names no https address", consumersFile, c.Name)
 		}
-		fmt.Fprintf(&b, `<div class="card"><h3><a href="%s">%s</a></h3><p>%s</p></div>`,
+		words := fmt.Sprintf(`<h3><a href="%s">%s</a></h3><p>%s</p>`,
 			html.EscapeString(c.URL), html.EscapeString(c.Name), html.EscapeString(c.Summary))
+		if c.Logo == "" {
+			fmt.Fprintf(&b, `<div class="card">%s</div>`, words)
+			continue
+		}
+		fmt.Fprintf(&b, `<div class="card card--logo"><img class="card__logo" src="/assets/%s" width="120" height="120" alt="" loading="lazy" /><div>%s</div></div>`,
+			html.EscapeString(c.Logo), words)
 	}
 	return b.String(), nil
 }

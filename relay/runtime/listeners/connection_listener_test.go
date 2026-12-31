@@ -3,11 +3,14 @@ package listeners
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"os"
 	"testing"
 	"time"
+
+	"github.com/coder/websocket"
 
 	"relay/core/constants"
 	"relay/core/factories"
@@ -207,6 +210,27 @@ func TestAConsumerReceivesEachEventOfBothRelaysInOrder(t *testing.T) {
 		t.Fatal("an event was dropped")
 	}
 	waitFor(t, func() bool { return former.Count() == 0 && following.Count() == 1 })
+}
+
+func TestAnOpenStreamEndsWhenItsGrantExpires(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	authority := fixtures.Authority(t)
+	consumerKey, consumerPriv := fixtures.Consumer(t)
+	srv := serve(t, newListener(authority, registries.NewSubscribers()))
+	ends := time.Now().Add(400 * time.Millisecond)
+	grant := authority.Sign(policies.Grant{ClanName: "clan-1", ConsumerKey: consumerKey, IssuedAt: time.Now().UnixMilli(), ExpiresAt: ends.UnixMilli()})
+	conn := subscribeOK(ctx, t, srv.URL, "clan-1", grant, consumerPriv)
+	defer func() { _ = conn.CloseNow() }()
+
+	_, _, err := conn.Read(ctx)
+	var closed websocket.CloseError
+	if !errors.As(err, &closed) || closed.Code != websocket.StatusPolicyViolation || closed.Reason != "grant expired" {
+		t.Fatalf("the stream ended with %v, want a policy-violation close that names the expiry", err)
+	}
+	if now := time.Now(); now.Before(ends.Add(-time.Millisecond)) {
+		t.Fatalf("the stream ended %v ahead of its grant", ends.Sub(now))
+	}
 }
 
 func TestAnUnprovenConsumerCountsAsProving(t *testing.T) {

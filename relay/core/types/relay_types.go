@@ -105,11 +105,12 @@ type SessionState struct {
 }
 
 type SubscriberState struct {
-	ID       string    `json:"id"`
-	ClanID   string    `json:"clanId"`
-	GrantID  string    `json:"grantId"`
-	Consumer string    `json:"consumer"`
-	Granted  []string  `json:"granted"`
-	Filter   []string  `json:"filter"`
-	OpenedAt time.Time `json:"openedAt"`
+	ID        string    `json:"id"`
+	ClanID    string    `json:"clanId"`
+	GrantID   string    `json:"grantId"`
+	Consumer  string    `json:"consumer"`
+	Granted   []string  `json:"granted"`
+	Filter    []string  `json:"filter"`
+	OpenedAt  time.Time `json:"openedAt"`
+	ExpiresAt int64     `json:"expiresAt,omitempty"`
 }

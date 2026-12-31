@@ -19,4 +19,5 @@ const (
 	CauseAuthFailed   Cause = "auth_failed"
 	CauseAuthTimeout  Cause = "auth_timeout"
 	CauseGrantRevoked Cause = "grant_revoked"
+	CauseGrantExpired Cause = "grant_expired"
 )

@@ -55,7 +55,7 @@ const (
 
 	HeaderReadWait = 10 * time.Second
 
-	ReleaseVersion = "0.1.0"
+	ReleaseVersion = "1.0.0"
 
 	DevFlag      = "-dev"
 	DevVersion   = "dev"
