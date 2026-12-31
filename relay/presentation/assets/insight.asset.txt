@@ -1,11 +1,12 @@
 # ClanSocket
 
-> A RuneLite plugin sends live game events of Old School RuneScape to this relay. The relay passes them on to the services a clan has approved and stores none of them.
+> A RuneLite plugin sends live game events of Old School RuneScape to this relay. The relay passes them on to the services that a player or a clan approved and stores none of them.
 
 This text is for an agent that helps someone build a service on ClanSocket.
 
 - There is no sign-up and no API key. A service makes its own Ed25519 key pair and asks for a grant.
-- A person in the game approves each grant. The person has to be online with the plugin while the service asks.
+- A grant covers one player or one clan. A player approves their own events and needs no clan. The Owner or a Deputy Owner approves for a clan.
+- The person who approves has to be online with the plugin while the service asks. A player's own approval needs plugin version 1.2.0 or later.
 - The relay keeps no event. One that a service missed is not sent again.
 - A service stores and shows the data under its own privacy policy.
 

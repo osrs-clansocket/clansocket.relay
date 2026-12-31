@@ -2,8 +2,8 @@
 <section aria-labelledby="consumers-h">
     <h2 id="consumers-h">Consumers</h2>
     <p class="lead">
-        A consumer is a site or service that a clan's Owner or Deputy Owner has allowed to receive the clan's stream.
-        The consumer stores, shows and decides what to do with the data. The relay only delivers it.
+        A consumer is a site or service that receives live events. A player approves it for their own events, and a
+        clan's Owner or Deputy Owner approves it for the clan's events. The consumer stores, shows and decides what to do with the data. The relay only delivers it.
     </p>
     <div class="grid grid--wide" data-consumers="directory">
         <p class="notice">Loading the consumer directory.</p>
@@ -20,9 +20,9 @@
 <section aria-labelledby="become-h">
     <h2 id="become-h">Become a consumer</h2>
     <p class="lead">
-        Any service can build on the relay. There is no sign-up and no API key. A clan's Owner or Deputy Owner approves
-        your service in game, and the relay gives you a signed grant for that clan. Work through the steps in order.
-        Every example has a copy button, and the values you replace are highlighted.
+        Any service can build on the relay. There is no sign-up and no API key. A player, or a clan's Owner or Deputy
+        Owner, approves your service in game, and the relay gives you a signed grant for that player or clan. Steps 3 to
+        9 use a clan as their example. Step 10 states what differs for a single player. Every example has a copy button, and the values you replace are highlighted.
     </p>
 
     <div class="guide" data-guide>
@@ -34,7 +34,7 @@
                 <h3>1. How it fits together</h3>
                 <p>
                     The plugin in each player's RuneLite client sends game events to the relay. Your server holds one
-                    connection per clan and receives that clan's events as they happen. The relay keeps nothing: you
+                    connection per clan or player and receives those events as they happen. The relay keeps nothing: you
                     store, filter and show the data.
                 </p>
                 <table class="facts">
@@ -69,23 +69,24 @@
                             <th scope="row">Grant lifetime</th>
                             <td>
                                 <span data-k="relay.grantLifetimeSeconds" data-f="words">180 days</span> from the moment
-                                the clan approves.
+                                the player or the clan approves.
                             </td>
                         </tr>
                     </tbody>
                 </table>
                 <p>
-                    What you need: a server that can keep a WebSocket open, an Ed25519 library, and a clan whose Owner
-                    or Deputy Owner runs the plugin and agrees to your service.
+                    What you need: a server that can keep a WebSocket open, an Ed25519 library, and a person in the
+                    game with the plugin who agrees to your service. For a clan, that person is its Owner or a Deputy
+                    Owner.
                 </p>
             </article>
 
             <article class="guide__step" id="step-key" data-step="key" data-title="Make your key pair">
                 <h3>2. Make your key pair</h3>
                 <p>
-                    Your key pair identifies your service to every clan. The public key goes into each claim. The
+                    Your key pair identifies your service to every clan and player. The public key goes into each claim. The
                     private key signs your stream proofs and requests, and never leaves your server. Make one pair for
-                    the service and keep it for as long as you hold grants: a new key needs a new claim from every clan.
+                    the service and keep it for as long as you hold grants: a new key needs a new claim for each of them.
                 </p>
                 <div class="code" data-code>
                     <pre data-lang="shell"><code># Private key, kept on your server
@@ -231,7 +232,8 @@ _ = privateKey // keep on your server</code></pre>
                     <q
                         ><span class="fill">My Clan Site</span> wants to claim clan '<span class="fill"
                             >iron foundry</span
-                        >' as rsn '<span class="fill">Zezima</span>' on clansocket.com</q
+                        >' as rsn '<span class="fill">Zezima</span>' on clansocket.com. It then receives the clan's live
+                        events for 180 days. The plugin cannot end that earlier.</q
                     >, with Confirm and Reject buttons and a countdown. The request stays open for up to
                     <span data-k="relay.limits.consentWaitSeconds" data-f="words">60 seconds</span>. Tell the clan to
                     expect it.
@@ -1051,8 +1053,137 @@ if (res.status === 200) {
                 </table>
             </article>
 
+            <article class="guide__step" id="step-player" data-step="player" data-title="Serve a single player">
+                <h3>10. Serve a single player</h3>
+                <p>
+                    A player can approve your service for their own events, with or without a clan. Ask with the
+                    RuneScape name the player is logged in with. That player alone sees the prompt, and their plugin
+                    needs version 1.2.0 or later.
+                </p>
+                <p>
+                    The prompt reads:
+                    <q
+                        ><span class="fill">My Tracker</span> asks for your own live data as '<span class="fill"
+                            >Zezima</span
+                        >'. It then receives each stream you leave on, for 180 days. Clan chat and your clan's member
+                        list stay out. You can stop it here at any time.</q
+                    >
+                </p>
+                <div class="code" data-code>
+                    <pre data-lang="shell"><code>curl -sS -X POST https://api.clansocket.com/v1/players/claim \
+  -H 'Content-Type: application/json' \
+  -d '{"consumerKey":"<span class="fill" data-fill="consumerKey">YOUR_PUBLIC_KEY</span>","requestingName":"<span class="fill">My Tracker</span>","requestedRsn":"<span class="fill">Zezima</span>"}'</code></pre>
+                    <pre data-lang="node"><code>const res = await fetch("https://api.clansocket.com/v1/players/claim", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ consumerKey, requestingName: "<span class="fill">My Tracker</span>", requestedRsn: "<span class="fill">Zezima</span>" }),
+});
+if (res.status !== 200) {
+    throw new Error(`claim: ${res.status}`);
+}
+const { data } = await res.json(); // data.grant, data.rsn, data.accountHash
+const ws = new WebSocket(`wss://ws.clansocket.com/v1/players/${data.accountHash}/stream`);</code></pre>
+                    <pre
+                        data-lang="json"
+                    ><code>{ "data": { "grant": "UExBWUVSNDUxOTI3...", "rsn": "Zezima", "accountHash": "4519273648123" } }</code></pre>
+                </div>
+                <p>
+                    Store the grant with the <code>accountHash</code>. Then follow steps 4 to 9 with the player's
+                    addresses:
+                </p>
+                <table class="facts">
+                    <thead>
+                        <tr>
+                            <th scope="col">To do this</th>
+                            <th scope="col">For a clan</th>
+                            <th scope="col">For a player</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Ask for approval</td>
+                            <td><code>POST /v1/clans/{clanId}/claim</code></td>
+                            <td><code>POST /v1/players/claim</code></td>
+                        </tr>
+                        <tr>
+                            <td>Receive events</td>
+                            <td><code>/v1/clans/{clanId}/stream</code></td>
+                            <td><code>/v1/players/{accountHash}/stream</code></td>
+                        </tr>
+                        <tr>
+                            <td>Send a command</td>
+                            <td><code>POST /v1/clans/{clanId}/commands</code></td>
+                            <td><code>POST /v1/players/{accountHash}/commands</code></td>
+                        </tr>
+                        <tr>
+                            <td>Ask for data once</td>
+                            <td><code>POST /v1/clans/{clanId}/data-requests</code></td>
+                            <td><code>POST /v1/players/{accountHash}/data-requests</code></td>
+                        </tr>
+                        <tr>
+                            <td>Give up the access</td>
+                            <td><code>POST /v1/clans/{clanId}/revoke</code></td>
+                            <td><code>POST /v1/players/{accountHash}/revoke</code></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <ul class="points">
+                    <li>
+                        <strong>The stream holds this player alone.</strong> Clan chat, the clan's roster and its rank
+                        titles never arrive on it.
+                    </li>
+                    <li>
+                        <strong>One command works.</strong> A player's grant can send <code>broadcast</code>. The other
+                        two return <code>400</code>.
+                    </li>
+                    <li>
+                        <strong>The player can stop you at any time.</strong> The relay then closes your open stream
+                        with <code>1008 grant revoked</code>. A stream you open after that connects and stays silent, as
+                        it does while the player is offline. Ask the player before you claim again.
+                    </li>
+                    <li>
+                        <strong>The first field of the grant differs.</strong> It holds <code>PLAYER</code> followed by
+                        the <code>accountHash</code>, in place of the clan's name.
+                    </li>
+                </ul>
+                <table class="facts">
+                    <thead>
+                        <tr>
+                            <th scope="col">Status of the claim</th>
+                            <th scope="col">What happened</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>200</code></td>
+                            <td>The player confirmed.</td>
+                        </tr>
+                        <tr>
+                            <td><code>400</code></td>
+                            <td>The body is not JSON, or a field is missing or malformed.</td>
+                        </tr>
+                        <tr>
+                            <td><code>409</code></td>
+                            <td>No player with that name is online with the plugin.</td>
+                        </tr>
+                        <tr>
+                            <td><code>426</code></td>
+                            <td>The player's plugin is older than version 1.2.0. Ask them to restart RuneLite.</td>
+                        </tr>
+                        <tr>
+                            <td><code>429</code></td>
+                            <td>This name received too many prompts in a short time. Wait a minute.</td>
+                        </tr>
+                        <tr>
+                            <td><code>504</code></td>
+                            <td>The player rejected the prompt or did not answer in time.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </article>
+
             <article class="guide__step" id="step-revoke" data-step="revoke" data-title="Revoke and your duties">
-                <h3>10. Revoke, and what your service owns</h3>
+                <h3>11. Revoke, and what your service owns</h3>
                 <p>
                     To end access to a clan, send a signed <code>POST /v1/clans/{clanId}/revoke</code> with the body
                     <code>{}</code>, using the same headers as a command. The relay closes your open streams for that

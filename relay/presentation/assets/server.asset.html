@@ -120,7 +120,7 @@
                         </td>
                     </tr>
                     <tr>
-                        <th scope="row">Prompts per clan</th>
+                        <th scope="row">Prompts per clan or player</th>
                         <td>
                             <span data-k="relay.limits.consentBurst" data-f="count">-</span> at once, then one every
                             <span data-k="relay.limits.consentRefillPerSecond" data-f="interval">-</span>. More return
@@ -128,10 +128,11 @@
                         </td>
                     </tr>
                     <tr>
-                        <th scope="row">Prompts per address and clan</th>
+                        <th scope="row">Prompts per address</th>
                         <td>
-                            <span data-k="relay.limits.promptBurst" data-f="count">-</span> claims or verifies at once,
-                            then one every <span data-k="relay.limits.promptRefillPerSecond" data-f="interval">-</span>.
+                            <span data-k="relay.limits.promptBurst" data-f="count">-</span> claims or verifies at once
+                            for one clan or player, then one every
+                            <span data-k="relay.limits.promptRefillPerSecond" data-f="interval">-</span>.
                             More return 429.
                         </td>
                     </tr>

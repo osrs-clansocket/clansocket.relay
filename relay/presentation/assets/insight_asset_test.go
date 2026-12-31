@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
-	"path"
 	"reflect"
 	"slices"
 	"strings"
@@ -158,7 +157,7 @@ func TestTheGuideNamesEachRouteAServiceCalls(t *testing.T) {
 			continue
 		}
 		called++
-		if name := path.Base(endpoint.Path); !strings.Contains(string(guide), "/"+name) {
+		if !strings.Contains(string(guide), endpoint.Path) {
 			t.Errorf("the guide does not name the route %q", endpoint.Path)
 		}
 	}

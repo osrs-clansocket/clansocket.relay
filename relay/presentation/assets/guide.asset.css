@@ -51,7 +51,10 @@ q {
 .facts th[scope="row"] {
     color: var(--color-silver);
     font-size: var(--fs-sm);
-    white-space: nowrap;
+}
+
+.facts td code {
+    overflow-wrap: anywhere;
 }
 
 .points,
