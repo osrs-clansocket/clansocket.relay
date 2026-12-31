@@ -87,6 +87,32 @@ func TestASocketTakesThePlaceOfAnOlderOneOfItsOwnRunAlone(t *testing.T) {
 	}
 }
 
+func TestAPluginOfTheFirstReleaseIsServedOverALogoutOnOneSocket(t *testing.T) {
+	h := newHarness(t, testConfig())
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn := h.dial(ctx, t)
+	identity := identityEvent("h-1", "Bane", "Varietyz", "Owner")
+	identity["pluginVersion"], identity["schemaVersion"] = "1.0.0", 1
+	xp := map[string]any{"type": "xp_gained", "skill": "Attack", "xp": 10, "delta": 10}
+
+	send(ctx, t, conn, map[string]any{"type": constants.TypeHello, "protocolVersion": 1, "token": nil})
+	if frame := readFlat(ctx, t, conn); frame["type"] != constants.TypeWelcome {
+		t.Fatalf("the hello was answered with %v, want a welcome", frame)
+	}
+	send(ctx, t, conn, batch(1, identity))
+	send(ctx, t, conn, batch(2, xp))
+	send(ctx, t, conn, batch(3, xp))
+	waitFor(t, func() bool { return h.sink.types()["xp_gained"] == 2 })
+
+	send(ctx, t, conn, batch(1, identity))
+	send(ctx, t, conn, batch(2, xp))
+	waitFor(t, func() bool { return h.sink.types()["xp_gained"] == 3 })
+	if got := h.sink.types()[constants.TypeIdentity]; got != 2 {
+		t.Errorf("the clan stream received %d identities, want one of each login", got)
+	}
+}
+
 func TestASessionThatYieldedItsPlaceTakesNoIdentityAgain(t *testing.T) {
 	now := time.Now()
 	l := limitedListener(&countingSink{}, 100)
