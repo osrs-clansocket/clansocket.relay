@@ -61,6 +61,9 @@ func Extract(files map[string]string) (types.Wire, error) {
 	if err != nil {
 		return types.Wire{}, err
 	}
+	if err := s.agrees(switches); err != nil {
+		return types.Wire{}, err
+	}
 	return types.Wire{
 		Switches:        switches,
 		ProtocolVersion: protocol,

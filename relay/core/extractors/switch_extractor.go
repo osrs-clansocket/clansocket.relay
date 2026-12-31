@@ -16,6 +16,7 @@ const (
 	switchClass   = "SwitchRegistry."
 	hiddenSet     = "HIDDEN = Set.of("
 	compactSet    = "COMPACT = Set.of("
+	unswitchedSet = "UNSWITCHED = Set.of("
 	assignment    = "="
 	keyArgument   = 2
 	eventArgument = 4
@@ -88,6 +89,44 @@ func (s *scan) switches() ([]types.WireSwitch, error) {
 		}
 	}
 	return found, nil
+}
+
+func (s *scan) agrees(switches []types.WireSwitch) error {
+	declared := map[string]bool{}
+	for _, held := range switches {
+		for _, event := range held.Events {
+			declared[event] = true
+		}
+	}
+	err := s.calls(unswitchedSet, func(_ string, args []string) error {
+		for _, arg := range args {
+			event, err := s.resolve(arg)
+			if err != nil {
+				return err
+			}
+			declared[event] = true
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	var apart []string
+	for event := range s.events {
+		if !declared[event] {
+			apart = append(apart, event+" is sent and not declared")
+		}
+	}
+	for event := range declared {
+		if _, sent := s.events[event]; !sent {
+			apart = append(apart, event+" is declared and never built")
+		}
+	}
+	if len(apart) == 0 {
+		return nil
+	}
+	slices.Sort(apart)
+	return fmt.Errorf("the events and the registry differ: %s", strings.Join(apart, "; "))
 }
 
 func (s *scan) calls(call string, read func(before string, args []string) error) error {
