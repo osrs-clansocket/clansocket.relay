@@ -26,7 +26,7 @@ go build -o dist/clansocket ./runtime/server/entrypoints
 
 This repository is a copy, written from the project's own workspace. An accepted change is made there and arrives here with the next copy. Open an issue or a pull request here to propose one.
 
-The plugin has a [repository of its own](https://github.com/osrs-clansocket/clansocket-plugin).
+The repository [clansocket](https://github.com/osrs-clansocket/clansocket) fetches this one together with the other parts of ClanSocket.
 
 ## Licence
 
