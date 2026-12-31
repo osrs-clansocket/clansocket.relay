@@ -30,9 +30,9 @@
         "bank_close": {
             "summary": "The player closed the bank. Sent with the Bank switch.",
             "fields": {
-                "items": { "type": "Item[]", "meaning": "The bank's contents at closing." },
+                "items": { "type": "Item[]", "meaning": "-" },
                 "changes": { "type": "ItemChange[]", "meaning": "What changed while the bank was open." },
-                "durationMs": { "type": "integer", "meaning": "How long the bank was open, in milliseconds." },
+                "durationMs": { "type": "integer", "meaning": "-" },
                 "netValue": { "type": "integer", "meaning": "Value of the changes in coins." },
                 "bankValue": { "type": "integer", "meaning": "Value of the whole bank in coins." }
             },
@@ -57,7 +57,7 @@
         },
         "bank_open": {
             "summary": "The player opened the bank. Sent with the Bank switch.",
-            "fields": { "items": { "type": "Item[]", "meaning": "The bank's contents at opening." } },
+            "fields": { "items": { "type": "Item[]", "meaning": "-" } },
             "example": {
                 "type": "bank_open",
                 "hash": "5e1f…",
@@ -79,7 +79,7 @@
                     "type": "string",
                     "meaning": "MESSAGE for a member's message, BROADCAST for a clan broadcast."
                 },
-                "world": { "type": "integer", "meaning": "The player's world." },
+                "world": { "type": "integer", "meaning": "World of the player whose plugin reports the message, not of its sender." },
                 "senderRsn": {
                     "type": "string or null",
                     "meaning": "The sender's name. A broadcast holds its category, such as Drop, Pet, Level or Broadcast. CLAN_NOTIF stands for a message without a name."
@@ -100,9 +100,9 @@
         "clan_roster": {
             "summary": "The clan's member list. Always sent, on login and on change.",
             "fields": {
-                "clanName": { "type": "string", "meaning": "The clan's name." },
+                "clanName": { "type": "string", "meaning": "-" },
                 "fingerprint": { "type": "string", "meaning": "Fingerprint of the list, to spot changes." },
-                "members": { "type": "ClanRosterMember[]", "meaning": "Every member as the game shows them." }
+                "members": { "type": "ClanRosterMember[]", "meaning": "-" }
             },
             "example": {
                 "type": "clan_roster",
@@ -114,7 +114,7 @@
         "clan_titles_snapshot": {
             "summary": "The clan's rank titles. Always sent, on login and on change.",
             "fields": {
-                "clanName": { "type": "string", "meaning": "The clan's name." },
+                "clanName": { "type": "string", "meaning": "-" },
                 "fingerprint": { "type": "string", "meaning": "Fingerprint of the titles, to spot changes." },
                 "titles": { "type": "ClanTitleEntry[]", "meaning": "Every rank that has a title." }
             },
@@ -154,9 +154,9 @@
         "clue_opened": {
             "summary": "The player read a clue scroll. Sent with the Clues switch.",
             "fields": {
-                "tier": { "type": "string", "meaning": "The clue's tier." },
-                "itemId": { "type": "integer", "meaning": "The clue scroll's item id." },
-                "itemName": { "type": "string", "meaning": "The clue scroll's name." }
+                "tier": { "type": "string", "meaning": "-" },
+                "itemId": { "type": "integer", "meaning": "-" },
+                "itemName": { "type": "string", "meaning": "-" }
             },
             "example": {
                 "type": "clue_opened",
@@ -180,9 +180,9 @@
                 "itemName": { "type": "string", "meaning": "The item's name from the game message." },
                 "itemId": {
                     "type": "integer or null",
-                    "meaning": "The item id. Null today: the game message carries the name only."
+                    "meaning": "Null today: the game message carries the name only."
                 },
-                "category": { "type": "string or null", "meaning": "The log category. Null today." },
+                "category": { "type": "string or null", "meaning": "Null today." },
                 "sourceKind": { "type": "string or null", "meaning": "What gave the item. Null today." }
             },
             "example": {
@@ -206,7 +206,7 @@
             "summary": "The full collection log, read when the player opens it. Sent with the Collection log switch.",
             "fields": {
                 "itemCount": { "type": "integer", "meaning": "Distinct items in the log." },
-                "items": { "type": "CollectionLogItem[]", "meaning": "Every item in the log." }
+                "items": { "type": "CollectionLogItem[]", "meaning": "-" }
             },
             "example": {
                 "type": "collection_log_snapshot",
@@ -220,14 +220,14 @@
         "combat_achievement_completed": {
             "summary": "The player completed a combat achievement task. Sent with the Combat achievements switch.",
             "fields": {
-                "taskId": { "type": "integer", "meaning": "The task id." },
-                "name": { "type": "string", "meaning": "The task name." },
+                "taskId": { "type": "integer", "meaning": "-" },
+                "name": { "type": "string", "meaning": "-" },
                 "tier": { "type": "string", "meaning": "EASY, MEDIUM, HARD, ELITE, MASTER or GRANDMASTER." },
-                "taskType": { "type": "string", "meaning": "The task's type, such as Kill Count or Speed." },
-                "points": { "type": "integer", "meaning": "Points the task gives." },
-                "bossId": { "type": "integer", "meaning": "The boss the task belongs to." },
-                "bossName": { "type": "string", "meaning": "The boss's name." },
-                "pointsBefore": { "type": "integer", "meaning": "The player's points before this task." }
+                "taskType": { "type": "string", "meaning": "Such as Kill Count or Speed." },
+                "points": { "type": "integer", "meaning": "-" },
+                "bossId": { "type": "integer", "meaning": "-" },
+                "bossName": { "type": "string", "meaning": "-" },
+                "pointsBefore": { "type": "integer", "meaning": "-" }
             },
             "example": {
                 "type": "combat_achievement_completed",
@@ -243,7 +243,7 @@
         },
         "combat_achievements_catalog": {
             "summary": "Every combat achievement task, sent once per session. Sent with the Combat achievements switch.",
-            "fields": { "tasks": { "type": "CatalogEntry[]", "meaning": "Every task in the game." } },
+            "fields": { "tasks": { "type": "CatalogEntry[]", "meaning": "-" } },
             "example": {
                 "type": "combat_achievements_catalog",
                 "hash": "e41d…",
@@ -265,8 +265,8 @@
             "summary": "The player's completed combat achievement tasks. Sent with the Combat achievements switch.",
             "fields": {
                 "tierCounts": { "type": "object", "meaning": "Completed tasks per tier, keyed EASY to GRANDMASTER." },
-                "totalCompleted": { "type": "integer", "meaning": "Completed tasks in all tiers." },
-                "completedTasks": { "type": "CompletedTask[]", "meaning": "Every completed task." }
+                "totalCompleted": { "type": "integer", "meaning": "-" },
+                "completedTasks": { "type": "CompletedTask[]", "meaning": "-" }
             },
             "example": {
                 "type": "combat_achievements_snapshot",
@@ -305,12 +305,12 @@
         "damage_dealt": {
             "summary": "A hit the player dealt. Sent with the Combat switch.",
             "fields": {
-                "amount": { "type": "integer", "meaning": "The damage." },
-                "hitsplatType": { "type": "integer", "meaning": "The game's hitsplat type id." },
-                "hitsplatName": { "type": "string or null", "meaning": "The hitsplat's name. Null today." },
+                "amount": { "type": "integer", "meaning": "-" },
+                "hitsplatType": { "type": "integer", "meaning": "-" },
+                "hitsplatName": { "type": "string or null", "meaning": "Null today." },
                 "targetKind": { "type": "string", "meaning": "NPC or PLAYER." },
-                "targetId": { "type": "integer or null", "meaning": "The NPC id. Null for a player." },
-                "targetName": { "type": "string or null", "meaning": "The NPC's name. Null for a player." },
+                "targetId": { "type": "integer or null", "meaning": "Null for a player." },
+                "targetName": { "type": "string or null", "meaning": "Null for a player." },
                 "attackStyle": { "type": "string", "meaning": "MELEE, RANGED, MAGIC or UNKNOWN." }
             },
             "example": {
@@ -327,9 +327,9 @@
         "damage_taken": {
             "summary": "A hit the player took. Sent with the Combat switch.",
             "fields": {
-                "amount": { "type": "integer", "meaning": "The damage." },
-                "hitsplatType": { "type": "integer", "meaning": "The game's hitsplat type id." },
-                "hitsplatName": { "type": "string or null", "meaning": "The hitsplat's name. Null today." },
+                "amount": { "type": "integer", "meaning": "-" },
+                "hitsplatType": { "type": "integer", "meaning": "-" },
+                "hitsplatName": { "type": "string or null", "meaning": "Null today." },
                 "sourceKind": {
                     "type": "string or null",
                     "meaning": "NPC, PLAYER or UNKNOWN, from the opponent the player last hit or the monster the player last turned to."
@@ -353,25 +353,25 @@
         "death": {
             "summary": "The player died and respawned. Sent with the Death switch.",
             "fields": {
-                "x": { "type": "integer", "meaning": "Death tile x." },
-                "y": { "type": "integer", "meaning": "Death tile y." },
-                "plane": { "type": "integer", "meaning": "Death tile plane." },
-                "regionId": { "type": "integer", "meaning": "Death region id." },
-                "regionName": { "type": "string or null", "meaning": "Death region name." },
-                "area": { "type": "string or null", "meaning": "Death area name." },
+                "x": { "type": "integer", "meaning": "-" },
+                "y": { "type": "integer", "meaning": "-" },
+                "plane": { "type": "integer", "meaning": "-" },
+                "regionId": { "type": "integer", "meaning": "-" },
+                "regionName": { "type": "string or null", "meaning": "-" },
+                "area": { "type": "string or null", "meaning": "-" },
                 "causeKind": { "type": "string or null", "meaning": "NPC, PLAYER or UNKNOWN." },
                 "causeId": { "type": "integer or null", "meaning": "The NPC id that killed the player, when known." },
                 "causeName": { "type": "string or null", "meaning": "The NPC's name, when known." },
                 "causeCategory": { "type": "string or null", "meaning": "pvp, pvm, instance or environment." },
                 "causeCombatLevel": { "type": "integer or null", "meaning": "The NPC's combat level, when known." },
                 "hpBefore": { "type": "integer or null", "meaning": "Hitpoints before the killing blow." },
-                "respawnX": { "type": "integer or null", "meaning": "Respawn tile x." },
-                "respawnY": { "type": "integer or null", "meaning": "Respawn tile y." },
-                "respawnPlane": { "type": "integer or null", "meaning": "Respawn tile plane." },
-                "respawnRegionId": { "type": "integer or null", "meaning": "Respawn region id." },
-                "respawnRegionName": { "type": "string or null", "meaning": "Respawn region name." },
-                "respawnArea": { "type": "string or null", "meaning": "Respawn area name." },
-                "world": { "type": "integer", "meaning": "The player's world." }
+                "respawnX": { "type": "integer or null", "meaning": "-" },
+                "respawnY": { "type": "integer or null", "meaning": "-" },
+                "respawnPlane": { "type": "integer or null", "meaning": "-" },
+                "respawnRegionId": { "type": "integer or null", "meaning": "-" },
+                "respawnRegionName": { "type": "string or null", "meaning": "-" },
+                "respawnArea": { "type": "string or null", "meaning": "-" },
+                "world": { "type": "integer", "meaning": "-" }
             },
             "example": {
                 "type": "death",
@@ -399,7 +399,7 @@
         "diaries": {
             "summary": "The player's achievement diary progress. Sent with the Diaries switch.",
             "fields": {
-                "diaries": { "type": "DiaryEntry[]", "meaning": "Every diary region and tier with its state." }
+                "diaries": { "type": "DiaryEntry[]", "meaning": "-" }
             },
             "example": {
                 "type": "diaries",
@@ -410,7 +410,7 @@
         "diary_completed": {
             "summary": "The player completed an achievement diary tier. Sent with the Diaries switch.",
             "fields": {
-                "region": { "type": "string", "meaning": "The diary region, such as ARDOUGNE or KOUREND." },
+                "region": { "type": "string", "meaning": "Such as ARDOUGNE or KOUREND." },
                 "tier": { "type": "string", "meaning": "EASY, MEDIUM, HARD or ELITE." },
                 "diariesCompletedBefore": {
                     "type": "integer",
@@ -436,7 +436,7 @@
         "farming_patch": {
             "summary": "A farming patch the player can see changed state. Sent with the Farming patches switch.",
             "fields": {
-                "varbitId": { "type": "integer", "meaning": "The patch's game varbit id." },
+                "varbitId": { "type": "integer", "meaning": "-" },
                 "value": { "type": "integer", "meaning": "The varbit's new value, which encodes the patch state." }
             },
             "example": {
@@ -466,16 +466,16 @@
                     "type": "string",
                     "meaning": "NORMAL, IRONMAN, ULTIMATE_IRONMAN, HARDCORE_IRONMAN, GROUP_IRONMAN, HARDCORE_GROUP_IRONMAN or UNRANKED_GROUP_IRONMAN."
                 },
-                "world": { "type": "integer", "meaning": "The player's world." },
-                "worldTypes": { "type": "string[]", "meaning": "The world's types, such as MEMBERS or PVP." },
+                "world": { "type": "integer", "meaning": "-" },
+                "worldTypes": { "type": "string[]", "meaning": "Such as MEMBERS or PVP." },
                 "activity": { "type": "string or null", "meaning": "The world's activity text from the world list." },
-                "clanName": { "type": "string or null", "meaning": "The player's clan, null outside a clan." },
+                "clanName": { "type": "string or null", "meaning": "Null outside a clan." },
                 "clanRank": { "type": "string or null", "meaning": "The player's rank title in the clan." },
-                "clanJoinedAt": { "type": "string or null", "meaning": "When the player joined the clan, ISO 8601." },
-                "clanMemberCount": { "type": "integer or null", "meaning": "Members in the clan." },
-                "clanOnlineCount": { "type": "integer or null", "meaning": "Members online now." },
+                "clanJoinedAt": { "type": "string or null", "meaning": "ISO 8601." },
+                "clanMemberCount": { "type": "integer or null", "meaning": "-" },
+                "clanOnlineCount": { "type": "integer or null", "meaning": "-" },
                 "sessionStart": { "type": "string", "meaning": "When this login session started, ISO 8601." },
-                "pluginVersion": { "type": "string", "meaning": "The plugin's version." },
+                "pluginVersion": { "type": "string", "meaning": "-" },
                 "schemaVersion": { "type": "integer", "meaning": "The plugin's protocol version." }
             },
             "example": {
@@ -500,18 +500,18 @@
             "summary": "The player started interacting with an NPC or another player. Sent with the Combat switch.",
             "fields": {
                 "targetKind": { "type": "string", "meaning": "NPC, PLAYER or UNKNOWN." },
-                "targetId": { "type": "integer or null", "meaning": "The NPC id. Null for a player." },
-                "targetName": { "type": "string or null", "meaning": "The NPC's name. Null for a player." }
+                "targetId": { "type": "integer or null", "meaning": "Null for a player." },
+                "targetName": { "type": "string or null", "meaning": "Null for a player." }
             },
             "example": { "type": "interacting", "targetKind": "NPC", "targetId": 8061, "targetName": "Vorkath" }
         },
         "level_up": {
             "summary": "The player gained a level. Sent with the Level-ups switch.",
             "fields": {
-                "skill": { "type": "string", "meaning": "The skill, such as ATTACK." },
-                "level": { "type": "integer", "meaning": "The new level." },
-                "levelBefore": { "type": "integer", "meaning": "The level before." },
-                "xpBefore": { "type": "integer", "meaning": "Total experience before." },
+                "skill": { "type": "string", "meaning": "Such as ATTACK." },
+                "level": { "type": "integer", "meaning": "-" },
+                "levelBefore": { "type": "integer", "meaning": "-" },
+                "xpBefore": { "type": "integer", "meaning": "-" },
                 "xpGained": { "type": "integer", "meaning": "Experience gained since the last reading." }
             },
             "example": {
@@ -535,12 +535,12 @@
         "location": {
             "summary": "The player's position. Sent with the Location switch.",
             "fields": {
-                "x": { "type": "integer", "meaning": "Tile x." },
-                "y": { "type": "integer", "meaning": "Tile y." },
-                "plane": { "type": "integer", "meaning": "Tile plane." },
-                "region": { "type": "integer", "meaning": "Region id." },
-                "regionName": { "type": "string or null", "meaning": "Region name." },
-                "area": { "type": "string or null", "meaning": "Area name, the same text as regionName." }
+                "x": { "type": "integer", "meaning": "-" },
+                "y": { "type": "integer", "meaning": "-" },
+                "plane": { "type": "integer", "meaning": "-" },
+                "region": { "type": "integer", "meaning": "-" },
+                "regionName": { "type": "string or null", "meaning": "-" },
+                "area": { "type": "string or null", "meaning": "The same text as regionName." }
             },
             "example": {
                 "type": "location",
@@ -565,7 +565,7 @@
                 "source": { "type": "string or null", "meaning": "The source's name. Null for loot from a player." },
                 "sourceLevel": { "type": "integer", "meaning": "The source's combat level, 0 when it has none." },
                 "kc": { "type": "integer or null", "meaning": "The player's kill count for that source, when known." },
-                "items": { "type": "Item[]", "meaning": "The items dropped." }
+                "items": { "type": "Item[]", "meaning": "-" }
             },
             "example": {
                 "type": "loot",
@@ -592,9 +592,9 @@
             "summary": "A menu option the player chose on an object, NPC, item or emote. Sent with the Menu actions switch.",
             "fields": {
                 "action": { "type": "string", "meaning": "The game's menu action type." },
-                "option": { "type": "string", "meaning": "The option text, such as Attack or Bank." },
+                "option": { "type": "string", "meaning": "Such as Attack or Bank." },
                 "target": { "type": "string", "meaning": "The target text without formatting tags." },
-                "id": { "type": "integer", "meaning": "The target's id." },
+                "id": { "type": "integer", "meaning": "-" },
                 "targetKind": {
                     "type": "string or null",
                     "meaning": "NPC, GAME_OBJECT, ITEM or EMOTE. Null for any other target."
@@ -617,8 +617,8 @@
                     "meaning": "FOLLOWING, SNEAKING or BAGGED: how the game delivered the pet."
                 },
                 "message": { "type": "string", "meaning": "The game message that announced it." },
-                "petName": { "type": "string or null", "meaning": "The pet's name." },
-                "petItemId": { "type": "integer or null", "meaning": "The pet's item id." },
+                "petName": { "type": "string or null", "meaning": "-" },
+                "petItemId": { "type": "integer or null", "meaning": "-" },
                 "sourceKind": { "type": "string or null", "meaning": "What the player was fighting, when known." },
                 "sourceId": { "type": "integer or null", "meaning": "That NPC's id, when known." },
                 "sourceName": { "type": "string or null", "meaning": "That NPC's name, when known." }
@@ -645,15 +645,15 @@
         },
         "prayers": {
             "summary": "The player's active prayers changed. Sent with the Prayer switch.",
-            "fields": { "active": { "type": "PrayerActive[]", "meaning": "Every prayer now active." } },
+            "fields": { "active": { "type": "PrayerActive[]", "meaning": "-" } },
             "example": { "type": "prayers", "hash": "30", "active": [{ "id": 26, "name": "RIGOUR" }] }
         },
         "quest_completed": {
             "summary": "The player completed a quest. Sent with the Quests switch.",
             "fields": {
-                "id": { "type": "integer", "meaning": "The quest id." },
-                "name": { "type": "string", "meaning": "The quest name." },
-                "questsCompletedBefore": { "type": "integer", "meaning": "Quests completed before this one." }
+                "id": { "type": "integer", "meaning": "-" },
+                "name": { "type": "string", "meaning": "-" },
+                "questsCompletedBefore": { "type": "integer", "meaning": "-" }
             },
             "example": {
                 "type": "quest_completed",
@@ -673,7 +673,7 @@
         },
         "quests": {
             "summary": "The player's quest list. Sent with the Quests switch.",
-            "fields": { "quests": { "type": "QuestEntry[]", "meaning": "Every quest with its state." } },
+            "fields": { "quests": { "type": "QuestEntry[]", "meaning": "-" } },
             "example": {
                 "type": "quests",
                 "hash": "8be2…",
@@ -695,16 +695,16 @@
                 "count": { "type": "integer", "meaning": "Kills left on the task." },
                 "countOriginal": { "type": "integer", "meaning": "Kills assigned." },
                 "target": { "type": "integer", "meaning": "The task's game id." },
-                "targetName": { "type": "string or null", "meaning": "The task's name." },
+                "targetName": { "type": "string or null", "meaning": "-" },
                 "area": { "type": "integer", "meaning": "The assigned area's game id, 0 for none." },
-                "areaName": { "type": "string or null", "meaning": "The assigned area's name." },
+                "areaName": { "type": "string or null", "meaning": "-" },
                 "master": { "type": "integer", "meaning": "The slayer master's game id." },
-                "masterName": { "type": "string or null", "meaning": "The slayer master's name." },
-                "points": { "type": "integer", "meaning": "Slayer points." },
+                "masterName": { "type": "string or null", "meaning": "-" },
+                "points": { "type": "integer", "meaning": "-" },
                 "tasksCompleted": { "type": "integer", "meaning": "Tasks completed in a row." },
-                "wildyTasksCompleted": { "type": "integer", "meaning": "Wilderness tasks completed." },
+                "wildyTasksCompleted": { "type": "integer", "meaning": "-" },
                 "bossId": { "type": "integer", "meaning": "The boss's game id on a boss task." },
-                "bossName": { "type": "string or null", "meaning": "The boss's name. Null today." }
+                "bossName": { "type": "string or null", "meaning": "Null today." }
             },
             "example": {
                 "type": "slayer",
@@ -726,7 +726,7 @@
         },
         "stats": {
             "summary": "The player's full skills table, after a login, a new connection or the switch turned on. A later change arrives as xp_gained or level_up. Sent with the Skills snapshot switch.",
-            "fields": { "skills": { "type": "SkillEntry[]", "meaning": "Every skill." } },
+            "fields": { "skills": { "type": "SkillEntry[]", "meaning": "-" } },
             "example": {
                 "type": "stats",
                 "hash": "f00d…",
@@ -760,9 +760,9 @@
                 "energy": { "type": "integer", "meaning": "Run energy, 0 to 100." },
                 "weight": { "type": "integer", "meaning": "Carried weight in kilograms." },
                 "spec": { "type": "integer", "meaning": "Special attack energy, 0 to 100." },
-                "hitpoints": { "type": "integer", "meaning": "Current hitpoints." },
+                "hitpoints": { "type": "integer", "meaning": "-" },
                 "maxHitpoints": { "type": "integer", "meaning": "Hitpoints level." },
-                "prayer": { "type": "integer", "meaning": "Current prayer points." },
+                "prayer": { "type": "integer", "meaning": "-" },
                 "maxPrayer": { "type": "integer", "meaning": "Prayer level." }
             },
             "example": {
@@ -779,17 +779,17 @@
         "world_hop": {
             "summary": "The player changed worlds. Sent with the Location switch.",
             "fields": {
-                "fromWorld": { "type": "integer", "meaning": "The world left." },
-                "toWorld": { "type": "integer", "meaning": "The world joined." }
+                "fromWorld": { "type": "integer", "meaning": "-" },
+                "toWorld": { "type": "integer", "meaning": "-" }
             },
             "example": { "type": "world_hop", "fromWorld": 302, "toWorld": 330 }
         },
         "xp_gained": {
             "summary": "The player gained experience. Sent with the XP gains switch.",
             "fields": {
-                "skill": { "type": "string", "meaning": "The skill, such as ATTACK." },
+                "skill": { "type": "string", "meaning": "Such as ATTACK." },
                 "xp": { "type": "integer", "meaning": "Total experience in the skill after the gain." },
-                "delta": { "type": "integer", "meaning": "Experience gained." }
+                "delta": { "type": "integer", "meaning": "-" }
             },
             "example": { "type": "xp_gained", "skill": "ATTACK", "xp": 13034431, "delta": 120 }
         }

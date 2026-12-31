@@ -52,11 +52,21 @@ type EventDocs struct {
 	Events map[string]EventDoc `json:"events"`
 }
 
-func (d EventDocs) Field(event, name string) (FieldDoc, bool) {
-	if f, ok := d.Events[event].Fields[name]; ok {
-		return f, true
+const SelfEvident = "-"
+
+func Told(text string) string {
+	if text == SelfEvident {
+		return ""
 	}
-	f, ok := d.Common[name]
+	return text
+}
+
+func (d EventDocs) Field(event, name string) (FieldDoc, bool) {
+	f, ok := d.Events[event].Fields[name]
+	if !ok {
+		f, ok = d.Common[name]
+	}
+	f.Meaning = Told(f.Meaning)
 	return f, ok
 }
 

@@ -38,6 +38,34 @@ func setOf(values []string) map[string]bool {
 	return set
 }
 
+func untold(fields map[string]types.FieldDoc) []string {
+	var names []string
+	for name, f := range fields {
+		if f.Meaning == "" {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+func TestAnEventFieldIsToldOrDeclaredSelfEvident(t *testing.T) {
+	planted := map[string]types.FieldDoc{
+		"told": {Type: "integer", Meaning: "a condition"}, "evident": {Type: "integer", Meaning: types.SelfEvident}, "missed": {Type: "integer"},
+	}
+	if got := untold(planted); len(got) != 1 || got[0] != "missed" {
+		t.Fatalf("the reading found %v in the plant", got)
+	}
+	if got := untold(testDocs(t).Common); len(got) != 0 {
+		t.Errorf("the common fields %v have no meaning", got)
+	}
+	docs := types.EventDocs{Events: map[string]types.EventDoc{"event": {Fields: planted}}}
+	for name, want := range map[string]string{"told": "a condition", "evident": ""} {
+		if f, ok := docs.Field("event", name); !ok || f.Meaning != want {
+			t.Errorf("field %q publishes %q, want %q", name, f.Meaning, want)
+		}
+	}
+}
+
 func TestEveryPluginEventIsDocumented(t *testing.T) {
 	wire, docs := testWire(t), testDocs(t)
 	inWire := make(map[string]bool, len(wire.Events))
@@ -53,9 +81,12 @@ func TestEveryPluginEventIsDocumented(t *testing.T) {
 		}
 		fields := setOf(m.Fields)
 		for _, name := range m.Fields {
-			if f, ok := docs.Field(m.Type, name); !ok || f.Type == "" || f.Meaning == "" {
-				t.Errorf("field %q of event %q has no type and meaning", name, m.Type)
+			if f, ok := docs.Field(m.Type, name); !ok || f.Type == "" {
+				t.Errorf("field %q of event %q has no type", name, m.Type)
 			}
+		}
+		for _, name := range untold(doc.Fields) {
+			t.Errorf("field %q of event %q has no meaning; write what its name leaves open, or %q", name, m.Type, types.SelfEvident)
 		}
 		for name := range doc.Fields {
 			if !fields[name] {
@@ -126,7 +157,7 @@ func TestEveryStatsFieldIsDescribedOrDeclaredSelfEvident(t *testing.T) {
 		t.Fatalf("the reading found %v in the plant", got)
 	}
 	for _, name := range undecided(reflect.TypeOf(types.Stats{})) {
-		t.Errorf("stats field %s has no desc tag; write what its name leaves open, or %q", name, selfEvident)
+		t.Errorf("stats field %s has no desc tag; write what its name leaves open, or %q", name, types.SelfEvident)
 	}
 }
 

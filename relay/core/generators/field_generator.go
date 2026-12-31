@@ -9,8 +9,6 @@ import (
 	"relay/core/types"
 )
 
-const selfEvident = "-"
-
 var rawJSON = reflect.TypeOf(json.RawMessage(nil))
 
 func SortedEvents(wire types.Wire) []types.WireMessage {
@@ -48,13 +46,6 @@ func wireType(t reflect.Type) string {
 	return t.String()
 }
 
-func meaning(f reflect.StructField) string {
-	if told := f.Tag.Get("desc"); told != selfEvident {
-		return told
-	}
-	return ""
-}
-
 func StatsFields(t reflect.Type, prefix string) []types.StatsField {
 	out := make([]types.StatsField, 0, t.NumField())
 	for i := 0; i < t.NumField(); i++ {
@@ -65,11 +56,11 @@ func StatsFields(t reflect.Type, prefix string) []types.StatsField {
 		}
 		path := prefix + name
 		if f.Type.Kind() == reflect.Struct {
-			out = append(out, types.StatsField{JSON: path, Type: "object", Note: meaning(f)})
+			out = append(out, types.StatsField{JSON: path, Type: "object", Note: types.Told(f.Tag.Get("desc"))})
 			out = append(out, StatsFields(f.Type, path+".")...)
 			continue
 		}
-		out = append(out, types.StatsField{JSON: path, Type: wireType(f.Type), Note: meaning(f)})
+		out = append(out, types.StatsField{JSON: path, Type: wireType(f.Type), Note: types.Told(f.Tag.Get("desc"))})
 	}
 	return out
 }

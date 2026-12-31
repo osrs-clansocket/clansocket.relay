@@ -466,7 +466,7 @@
         },
         "durationMs": {
           "type": "integer",
-          "meaning": "How long the bank was open, in milliseconds."
+          "meaning": ""
         },
         "hash": {
           "type": "string",
@@ -474,7 +474,7 @@
         },
         "items": {
           "type": "Item[]",
-          "meaning": "The bank's contents at closing."
+          "meaning": ""
         },
         "netValue": {
           "type": "integer",
@@ -530,7 +530,7 @@
         },
         "items": {
           "type": "Item[]",
-          "meaning": "The bank's contents at opening."
+          "meaning": ""
         }
       },
       "example": {
@@ -598,7 +598,7 @@
         },
         "world": {
           "type": "integer",
-          "meaning": "The player's world."
+          "meaning": "World of the player whose plugin reports the message, not of its sender."
         }
       },
       "example": {
@@ -617,7 +617,7 @@
       "fields": {
         "clanName": {
           "type": "string",
-          "meaning": "The clan's name."
+          "meaning": ""
         },
         "fingerprint": {
           "type": "string",
@@ -625,7 +625,7 @@
         },
         "members": {
           "type": "ClanRosterMember[]",
-          "meaning": "Every member as the game shows them."
+          "meaning": ""
         }
       },
       "example": {
@@ -647,7 +647,7 @@
       "fields": {
         "clanName": {
           "type": "string",
-          "meaning": "The clan's name."
+          "meaning": ""
         },
         "fingerprint": {
           "type": "string",
@@ -714,15 +714,15 @@
       "fields": {
         "itemId": {
           "type": "integer",
-          "meaning": "The clue scroll's item id."
+          "meaning": ""
         },
         "itemName": {
           "type": "string",
-          "meaning": "The clue scroll's name."
+          "meaning": ""
         },
         "tier": {
           "type": "string",
-          "meaning": "The clue's tier."
+          "meaning": ""
         },
         "where": {
           "type": "Where",
@@ -751,11 +751,11 @@
       "fields": {
         "category": {
           "type": "string or null",
-          "meaning": "The log category. Null today."
+          "meaning": "Null today."
         },
         "itemId": {
           "type": "integer or null",
-          "meaning": "The item id. Null today: the game message carries the name only."
+          "meaning": "Null today: the game message carries the name only."
         },
         "itemName": {
           "type": "string",
@@ -801,7 +801,7 @@
         },
         "items": {
           "type": "CollectionLogItem[]",
-          "meaning": "Every item in the log."
+          "meaning": ""
         }
       },
       "example": {
@@ -825,31 +825,31 @@
       "fields": {
         "bossId": {
           "type": "integer",
-          "meaning": "The boss the task belongs to."
+          "meaning": ""
         },
         "bossName": {
           "type": "string",
-          "meaning": "The boss's name."
+          "meaning": ""
         },
         "name": {
           "type": "string",
-          "meaning": "The task name."
+          "meaning": ""
         },
         "points": {
           "type": "integer",
-          "meaning": "Points the task gives."
+          "meaning": ""
         },
         "pointsBefore": {
           "type": "integer",
-          "meaning": "The player's points before this task."
+          "meaning": ""
         },
         "taskId": {
           "type": "integer",
-          "meaning": "The task id."
+          "meaning": ""
         },
         "taskType": {
           "type": "string",
-          "meaning": "The task's type, such as Kill Count or Speed."
+          "meaning": "Such as Kill Count or Speed."
         },
         "tier": {
           "type": "string",
@@ -878,7 +878,7 @@
         },
         "tasks": {
           "type": "CatalogEntry[]",
-          "meaning": "Every task in the game."
+          "meaning": ""
         }
       },
       "example": {
@@ -904,7 +904,7 @@
       "fields": {
         "completedTasks": {
           "type": "CompletedTask[]",
-          "meaning": "Every completed task."
+          "meaning": ""
         },
         "hash": {
           "type": "string",
@@ -916,7 +916,7 @@
         },
         "totalCompleted": {
           "type": "integer",
-          "meaning": "Completed tasks in all tiers."
+          "meaning": ""
         }
       },
       "example": {
@@ -1014,7 +1014,7 @@
       "fields": {
         "amount": {
           "type": "integer",
-          "meaning": "The damage."
+          "meaning": ""
         },
         "attackStyle": {
           "type": "string",
@@ -1022,15 +1022,15 @@
         },
         "hitsplatName": {
           "type": "string or null",
-          "meaning": "The hitsplat's name. Null today."
+          "meaning": "Null today."
         },
         "hitsplatType": {
           "type": "integer",
-          "meaning": "The game's hitsplat type id."
+          "meaning": ""
         },
         "targetId": {
           "type": "integer or null",
-          "meaning": "The NPC id. Null for a player."
+          "meaning": "Null for a player."
         },
         "targetKind": {
           "type": "string",
@@ -1038,7 +1038,7 @@
         },
         "targetName": {
           "type": "string or null",
-          "meaning": "The NPC's name. Null for a player."
+          "meaning": "Null for a player."
         }
       },
       "example": {
@@ -1058,15 +1058,15 @@
       "fields": {
         "amount": {
           "type": "integer",
-          "meaning": "The damage."
+          "meaning": ""
         },
         "hitsplatName": {
           "type": "string or null",
-          "meaning": "The hitsplat's name. Null today."
+          "meaning": "Null today."
         },
         "hitsplatType": {
           "type": "integer",
-          "meaning": "The game's hitsplat type id."
+          "meaning": ""
         },
         "sourceId": {
           "type": "integer or null",
@@ -1097,7 +1097,7 @@
       "fields": {
         "area": {
           "type": "string or null",
-          "meaning": "Death area name."
+          "meaning": ""
         },
         "causeCategory": {
           "type": "string or null",
@@ -1125,51 +1125,51 @@
         },
         "plane": {
           "type": "integer",
-          "meaning": "Death tile plane."
+          "meaning": ""
         },
         "regionId": {
           "type": "integer",
-          "meaning": "Death region id."
+          "meaning": ""
         },
         "regionName": {
           "type": "string or null",
-          "meaning": "Death region name."
+          "meaning": ""
         },
         "respawnArea": {
           "type": "string or null",
-          "meaning": "Respawn area name."
+          "meaning": ""
         },
         "respawnPlane": {
           "type": "integer or null",
-          "meaning": "Respawn tile plane."
+          "meaning": ""
         },
         "respawnRegionId": {
           "type": "integer or null",
-          "meaning": "Respawn region id."
+          "meaning": ""
         },
         "respawnRegionName": {
           "type": "string or null",
-          "meaning": "Respawn region name."
+          "meaning": ""
         },
         "respawnX": {
           "type": "integer or null",
-          "meaning": "Respawn tile x."
+          "meaning": ""
         },
         "respawnY": {
           "type": "integer or null",
-          "meaning": "Respawn tile y."
+          "meaning": ""
         },
         "world": {
           "type": "integer",
-          "meaning": "The player's world."
+          "meaning": ""
         },
         "x": {
           "type": "integer",
-          "meaning": "Death tile x."
+          "meaning": ""
         },
         "y": {
           "type": "integer",
-          "meaning": "Death tile y."
+          "meaning": ""
         }
       },
       "example": {
@@ -1201,7 +1201,7 @@
       "fields": {
         "diaries": {
           "type": "DiaryEntry[]",
-          "meaning": "Every diary region and tier with its state."
+          "meaning": ""
         },
         "hash": {
           "type": "string",
@@ -1230,7 +1230,7 @@
         },
         "region": {
           "type": "string",
-          "meaning": "The diary region, such as ARDOUGNE or KOUREND."
+          "meaning": "Such as ARDOUGNE or KOUREND."
         },
         "tier": {
           "type": "string",
@@ -1267,7 +1267,7 @@
         },
         "varbitId": {
           "type": "integer",
-          "meaning": "The patch's game varbit id."
+          "meaning": ""
         },
         "where": {
           "type": "Where",
@@ -1307,19 +1307,19 @@
         },
         "clanJoinedAt": {
           "type": "string or null",
-          "meaning": "When the player joined the clan, ISO 8601."
+          "meaning": "ISO 8601."
         },
         "clanMemberCount": {
           "type": "integer or null",
-          "meaning": "Members in the clan."
+          "meaning": ""
         },
         "clanName": {
           "type": "string or null",
-          "meaning": "The player's clan, null outside a clan."
+          "meaning": "Null outside a clan."
         },
         "clanOnlineCount": {
           "type": "integer or null",
-          "meaning": "Members online now."
+          "meaning": ""
         },
         "clanRank": {
           "type": "string or null",
@@ -1327,7 +1327,7 @@
         },
         "pluginVersion": {
           "type": "string",
-          "meaning": "The plugin's version."
+          "meaning": ""
         },
         "rsn": {
           "type": "string",
@@ -1343,11 +1343,11 @@
         },
         "world": {
           "type": "integer",
-          "meaning": "The player's world."
+          "meaning": ""
         },
         "worldTypes": {
           "type": "string[]",
-          "meaning": "The world's types, such as MEMBERS or PVP."
+          "meaning": "Such as MEMBERS or PVP."
         }
       },
       "example": {
@@ -1376,7 +1376,7 @@
       "fields": {
         "targetId": {
           "type": "integer or null",
-          "meaning": "The NPC id. Null for a player."
+          "meaning": "Null for a player."
         },
         "targetKind": {
           "type": "string",
@@ -1384,7 +1384,7 @@
         },
         "targetName": {
           "type": "string or null",
-          "meaning": "The NPC's name. Null for a player."
+          "meaning": "Null for a player."
         }
       },
       "example": {
@@ -1400,15 +1400,15 @@
       "fields": {
         "level": {
           "type": "integer",
-          "meaning": "The new level."
+          "meaning": ""
         },
         "levelBefore": {
           "type": "integer",
-          "meaning": "The level before."
+          "meaning": ""
         },
         "skill": {
           "type": "string",
-          "meaning": "The skill, such as ATTACK."
+          "meaning": "Such as ATTACK."
         },
         "where": {
           "type": "Where",
@@ -1416,7 +1416,7 @@
         },
         "xpBefore": {
           "type": "integer",
-          "meaning": "Total experience before."
+          "meaning": ""
         },
         "xpGained": {
           "type": "integer",
@@ -1447,27 +1447,27 @@
       "fields": {
         "area": {
           "type": "string or null",
-          "meaning": "Area name, the same text as regionName."
+          "meaning": "The same text as regionName."
         },
         "plane": {
           "type": "integer",
-          "meaning": "Tile plane."
+          "meaning": ""
         },
         "region": {
           "type": "integer",
-          "meaning": "Region id."
+          "meaning": ""
         },
         "regionName": {
           "type": "string or null",
-          "meaning": "Region name."
+          "meaning": ""
         },
         "x": {
           "type": "integer",
-          "meaning": "Tile x."
+          "meaning": ""
         },
         "y": {
           "type": "integer",
-          "meaning": "Tile y."
+          "meaning": ""
         }
       },
       "example": {
@@ -1500,7 +1500,7 @@
       "fields": {
         "items": {
           "type": "Item[]",
-          "meaning": "The items dropped."
+          "meaning": ""
         },
         "kc": {
           "type": "integer or null",
@@ -1565,11 +1565,11 @@
         },
         "id": {
           "type": "integer",
-          "meaning": "The target's id."
+          "meaning": ""
         },
         "option": {
           "type": "string",
-          "meaning": "The option text, such as Attack or Bank."
+          "meaning": "Such as Attack or Bank."
         },
         "target": {
           "type": "string",
@@ -1599,11 +1599,11 @@
         },
         "petItemId": {
           "type": "integer or null",
-          "meaning": "The pet's item id."
+          "meaning": ""
         },
         "petName": {
           "type": "string or null",
-          "meaning": "The pet's name."
+          "meaning": ""
         },
         "sourceId": {
           "type": "integer or null",
@@ -1652,7 +1652,7 @@
       "fields": {
         "active": {
           "type": "PrayerActive[]",
-          "meaning": "Every prayer now active."
+          "meaning": ""
         },
         "hash": {
           "type": "string",
@@ -1676,15 +1676,15 @@
       "fields": {
         "id": {
           "type": "integer",
-          "meaning": "The quest id."
+          "meaning": ""
         },
         "name": {
           "type": "string",
-          "meaning": "The quest name."
+          "meaning": ""
         },
         "questsCompletedBefore": {
           "type": "integer",
-          "meaning": "Quests completed before this one."
+          "meaning": ""
         },
         "where": {
           "type": "Where",
@@ -1717,7 +1717,7 @@
         },
         "quests": {
           "type": "QuestEntry[]",
-          "meaning": "Every quest with its state."
+          "meaning": ""
         }
       },
       "example": {
@@ -1769,7 +1769,7 @@
         },
         "areaName": {
           "type": "string or null",
-          "meaning": "The assigned area's name."
+          "meaning": ""
         },
         "bossId": {
           "type": "integer",
@@ -1777,7 +1777,7 @@
         },
         "bossName": {
           "type": "string or null",
-          "meaning": "The boss's name. Null today."
+          "meaning": "Null today."
         },
         "count": {
           "type": "integer",
@@ -1797,11 +1797,11 @@
         },
         "masterName": {
           "type": "string or null",
-          "meaning": "The slayer master's name."
+          "meaning": ""
         },
         "points": {
           "type": "integer",
-          "meaning": "Slayer points."
+          "meaning": ""
         },
         "target": {
           "type": "integer",
@@ -1809,7 +1809,7 @@
         },
         "targetName": {
           "type": "string or null",
-          "meaning": "The task's name."
+          "meaning": ""
         },
         "tasksCompleted": {
           "type": "integer",
@@ -1817,7 +1817,7 @@
         },
         "wildyTasksCompleted": {
           "type": "integer",
-          "meaning": "Wilderness tasks completed."
+          "meaning": ""
         }
       },
       "example": {
@@ -1848,7 +1848,7 @@
         },
         "skills": {
           "type": "SkillEntry[]",
-          "meaning": "Every skill."
+          "meaning": ""
         }
       },
       "example": {
@@ -1906,7 +1906,7 @@
         },
         "hitpoints": {
           "type": "integer",
-          "meaning": "Current hitpoints."
+          "meaning": ""
         },
         "maxHitpoints": {
           "type": "integer",
@@ -1918,7 +1918,7 @@
         },
         "prayer": {
           "type": "integer",
-          "meaning": "Current prayer points."
+          "meaning": ""
         },
         "spec": {
           "type": "integer",
@@ -1946,11 +1946,11 @@
       "fields": {
         "fromWorld": {
           "type": "integer",
-          "meaning": "The world left."
+          "meaning": ""
         },
         "toWorld": {
           "type": "integer",
-          "meaning": "The world joined."
+          "meaning": ""
         }
       },
       "example": {
@@ -1965,11 +1965,11 @@
       "fields": {
         "delta": {
           "type": "integer",
-          "meaning": "Experience gained."
+          "meaning": ""
         },
         "skill": {
           "type": "string",
-          "meaning": "The skill, such as ATTACK."
+          "meaning": "Such as ATTACK."
         },
         "xp": {
           "type": "integer",

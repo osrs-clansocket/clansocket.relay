@@ -103,9 +103,9 @@ The player closed the bank. Sent with the Bank switch.
 | --- | --- | --- |
 | `bankValue` | `integer` | Value of the whole bank in coins. |
 | `changes` | `ItemChange[]` | What changed while the bank was open. |
-| `durationMs` | `integer` | How long the bank was open, in milliseconds. |
+| `durationMs` | `integer` |  |
 | `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
-| `items` | `Item[]` | The bank's contents at closing. |
+| `items` | `Item[]` |  |
 | `netValue` | `integer` | Value of the changes in coins. |
 | `where` | `Where` | Where the player was when it happened. |
 
@@ -116,7 +116,7 @@ The player opened the bank. Sent with the Bank switch.
 | field | type | meaning |
 | --- | --- | --- |
 | `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
-| `items` | `Item[]` | The bank's contents at opening. |
+| `items` | `Item[]` |  |
 
 ### boosts
 
@@ -138,7 +138,7 @@ A message in the player's clan chat. Sent with the Clan chat switch.
 | `kind` | `string` | MESSAGE for a member's message, BROADCAST for a clan broadcast. |
 | `senderRsn` | `string or null` | The sender's name. A broadcast holds its category, such as Drop, Pet, Level or Broadcast. CLAN_NOTIF stands for a message without a name. |
 | `text` | `string` | The message text without formatting tags. |
-| `world` | `integer` | The player's world. |
+| `world` | `integer` | World of the player whose plugin reports the message, not of its sender. |
 
 ### clan_roster
 
@@ -146,9 +146,9 @@ The clan's member list. Always sent, on login and on change.
 
 | field | type | meaning |
 | --- | --- | --- |
-| `clanName` | `string` | The clan's name. |
+| `clanName` | `string` |  |
 | `fingerprint` | `string` | Fingerprint of the list, to spot changes. |
-| `members` | `ClanRosterMember[]` | Every member as the game shows them. |
+| `members` | `ClanRosterMember[]` |  |
 
 ### clan_titles_snapshot
 
@@ -156,7 +156,7 @@ The clan's rank titles. Always sent, on login and on change.
 
 | field | type | meaning |
 | --- | --- | --- |
-| `clanName` | `string` | The clan's name. |
+| `clanName` | `string` |  |
 | `fingerprint` | `string` | Fingerprint of the titles, to spot changes. |
 | `titles` | `ClanTitleEntry[]` | Every rank that has a title. |
 
@@ -177,9 +177,9 @@ The player read a clue scroll. Sent with the Clues switch.
 
 | field | type | meaning |
 | --- | --- | --- |
-| `itemId` | `integer` | The clue scroll's item id. |
-| `itemName` | `string` | The clue scroll's name. |
-| `tier` | `string` | The clue's tier. |
+| `itemId` | `integer` |  |
+| `itemName` | `string` |  |
+| `tier` | `string` |  |
 | `where` | `Where` | Where the player was when it happened. |
 
 ### collection_log_entry
@@ -188,8 +188,8 @@ A new item entered the collection log. Sent with the Collection log switch.
 
 | field | type | meaning |
 | --- | --- | --- |
-| `category` | `string or null` | The log category. Null today. |
-| `itemId` | `integer or null` | The item id. Null today: the game message carries the name only. |
+| `category` | `string or null` | Null today. |
+| `itemId` | `integer or null` | Null today: the game message carries the name only. |
 | `itemName` | `string` | The item's name from the game message. |
 | `sourceKind` | `string or null` | What gave the item. Null today. |
 | `where` | `Where` | Where the player was when it happened. |
@@ -202,7 +202,7 @@ The full collection log, read when the player opens it. Sent with the Collection
 | --- | --- | --- |
 | `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
 | `itemCount` | `integer` | Distinct items in the log. |
-| `items` | `CollectionLogItem[]` | Every item in the log. |
+| `items` | `CollectionLogItem[]` |  |
 
 ### combat_achievement_completed
 
@@ -210,13 +210,13 @@ The player completed a combat achievement task. Sent with the Combat achievement
 
 | field | type | meaning |
 | --- | --- | --- |
-| `bossId` | `integer` | The boss the task belongs to. |
-| `bossName` | `string` | The boss's name. |
-| `name` | `string` | The task name. |
-| `points` | `integer` | Points the task gives. |
-| `pointsBefore` | `integer` | The player's points before this task. |
-| `taskId` | `integer` | The task id. |
-| `taskType` | `string` | The task's type, such as Kill Count or Speed. |
+| `bossId` | `integer` |  |
+| `bossName` | `string` |  |
+| `name` | `string` |  |
+| `points` | `integer` |  |
+| `pointsBefore` | `integer` |  |
+| `taskId` | `integer` |  |
+| `taskType` | `string` | Such as Kill Count or Speed. |
 | `tier` | `string` | EASY, MEDIUM, HARD, ELITE, MASTER or GRANDMASTER. |
 
 ### combat_achievements_catalog
@@ -226,7 +226,7 @@ Every combat achievement task, sent once per session. Sent with the Combat achie
 | field | type | meaning |
 | --- | --- | --- |
 | `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
-| `tasks` | `CatalogEntry[]` | Every task in the game. |
+| `tasks` | `CatalogEntry[]` |  |
 
 ### combat_achievements_snapshot
 
@@ -234,10 +234,10 @@ The player's completed combat achievement tasks. Sent with the Combat achievemen
 
 | field | type | meaning |
 | --- | --- | --- |
-| `completedTasks` | `CompletedTask[]` | Every completed task. |
+| `completedTasks` | `CompletedTask[]` |  |
 | `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
 | `tierCounts` | `object` | Completed tasks per tier, keyed EASY to GRANDMASTER. |
-| `totalCompleted` | `integer` | Completed tasks in all tiers. |
+| `totalCompleted` | `integer` |  |
 
 ### container
 
@@ -265,13 +265,13 @@ A hit the player dealt. Sent with the Combat switch.
 
 | field | type | meaning |
 | --- | --- | --- |
-| `amount` | `integer` | The damage. |
+| `amount` | `integer` |  |
 | `attackStyle` | `string` | MELEE, RANGED, MAGIC or UNKNOWN. |
-| `hitsplatName` | `string or null` | The hitsplat's name. Null today. |
-| `hitsplatType` | `integer` | The game's hitsplat type id. |
-| `targetId` | `integer or null` | The NPC id. Null for a player. |
+| `hitsplatName` | `string or null` | Null today. |
+| `hitsplatType` | `integer` |  |
+| `targetId` | `integer or null` | Null for a player. |
 | `targetKind` | `string` | NPC or PLAYER. |
-| `targetName` | `string or null` | The NPC's name. Null for a player. |
+| `targetName` | `string or null` | Null for a player. |
 
 ### damage_taken
 
@@ -279,9 +279,9 @@ A hit the player took. Sent with the Combat switch.
 
 | field | type | meaning |
 | --- | --- | --- |
-| `amount` | `integer` | The damage. |
-| `hitsplatName` | `string or null` | The hitsplat's name. Null today. |
-| `hitsplatType` | `integer` | The game's hitsplat type id. |
+| `amount` | `integer` |  |
+| `hitsplatName` | `string or null` | Null today. |
+| `hitsplatType` | `integer` |  |
 | `sourceId` | `integer or null` | The NPC id, when known. |
 | `sourceKind` | `string or null` | NPC, PLAYER or UNKNOWN, from the opponent the player last hit or the monster the player last turned to. |
 | `sourceName` | `string or null` | The NPC's name, when known. Never another player's name. |
@@ -292,25 +292,25 @@ The player died and respawned. Sent with the Death switch.
 
 | field | type | meaning |
 | --- | --- | --- |
-| `area` | `string or null` | Death area name. |
+| `area` | `string or null` |  |
 | `causeCategory` | `string or null` | pvp, pvm, instance or environment. |
 | `causeCombatLevel` | `integer or null` | The NPC's combat level, when known. |
 | `causeId` | `integer or null` | The NPC id that killed the player, when known. |
 | `causeKind` | `string or null` | NPC, PLAYER or UNKNOWN. |
 | `causeName` | `string or null` | The NPC's name, when known. |
 | `hpBefore` | `integer or null` | Hitpoints before the killing blow. |
-| `plane` | `integer` | Death tile plane. |
-| `regionId` | `integer` | Death region id. |
-| `regionName` | `string or null` | Death region name. |
-| `respawnArea` | `string or null` | Respawn area name. |
-| `respawnPlane` | `integer or null` | Respawn tile plane. |
-| `respawnRegionId` | `integer or null` | Respawn region id. |
-| `respawnRegionName` | `string or null` | Respawn region name. |
-| `respawnX` | `integer or null` | Respawn tile x. |
-| `respawnY` | `integer or null` | Respawn tile y. |
-| `world` | `integer` | The player's world. |
-| `x` | `integer` | Death tile x. |
-| `y` | `integer` | Death tile y. |
+| `plane` | `integer` |  |
+| `regionId` | `integer` |  |
+| `regionName` | `string or null` |  |
+| `respawnArea` | `string or null` |  |
+| `respawnPlane` | `integer or null` |  |
+| `respawnRegionId` | `integer or null` |  |
+| `respawnRegionName` | `string or null` |  |
+| `respawnX` | `integer or null` |  |
+| `respawnY` | `integer or null` |  |
+| `world` | `integer` |  |
+| `x` | `integer` |  |
+| `y` | `integer` |  |
 
 ### diaries
 
@@ -318,7 +318,7 @@ The player's achievement diary progress. Sent with the Diaries switch.
 
 | field | type | meaning |
 | --- | --- | --- |
-| `diaries` | `DiaryEntry[]` | Every diary region and tier with its state. |
+| `diaries` | `DiaryEntry[]` |  |
 | `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
 
 ### diary_completed
@@ -328,7 +328,7 @@ The player completed an achievement diary tier. Sent with the Diaries switch.
 | field | type | meaning |
 | --- | --- | --- |
 | `diariesCompletedBefore` | `integer` | Diaries of that tier completed before this one. |
-| `region` | `string` | The diary region, such as ARDOUGNE or KOUREND. |
+| `region` | `string` | Such as ARDOUGNE or KOUREND. |
 | `tier` | `string` | EASY, MEDIUM, HARD or ELITE. |
 | `where` | `Where` | Where the player was when it happened. |
 
@@ -339,7 +339,7 @@ A farming patch the player can see changed state. Sent with the Farming patches 
 | field | type | meaning |
 | --- | --- | --- |
 | `value` | `integer` | The varbit's new value, which encodes the patch state. |
-| `varbitId` | `integer` | The patch's game varbit id. |
+| `varbitId` | `integer` |  |
 | `where` | `Where` | Where the player was when it happened. |
 
 ### identity
@@ -351,17 +351,17 @@ Who the player is and which clan they are in. Always sent, on login and when it 
 | `accountHash` | `string` | The account's stable id, an unsigned 64-bit number as text. It does not change with the name. |
 | `accountType` | `string` | NORMAL, IRONMAN, ULTIMATE_IRONMAN, HARDCORE_IRONMAN, GROUP_IRONMAN, HARDCORE_GROUP_IRONMAN or UNRANKED_GROUP_IRONMAN. |
 | `activity` | `string or null` | The world's activity text from the world list. |
-| `clanJoinedAt` | `string or null` | When the player joined the clan, ISO 8601. |
-| `clanMemberCount` | `integer or null` | Members in the clan. |
-| `clanName` | `string or null` | The player's clan, null outside a clan. |
-| `clanOnlineCount` | `integer or null` | Members online now. |
+| `clanJoinedAt` | `string or null` | ISO 8601. |
+| `clanMemberCount` | `integer or null` |  |
+| `clanName` | `string or null` | Null outside a clan. |
+| `clanOnlineCount` | `integer or null` |  |
 | `clanRank` | `string or null` | The player's rank title in the clan. |
-| `pluginVersion` | `string` | The plugin's version. |
+| `pluginVersion` | `string` |  |
 | `rsn` | `string` | The player's RuneScape name. |
 | `schemaVersion` | `integer` | The plugin's protocol version. |
 | `sessionStart` | `string` | When this login session started, ISO 8601. |
-| `world` | `integer` | The player's world. |
-| `worldTypes` | `string[]` | The world's types, such as MEMBERS or PVP. |
+| `world` | `integer` |  |
+| `worldTypes` | `string[]` | Such as MEMBERS or PVP. |
 
 ### interacting
 
@@ -369,9 +369,9 @@ The player started interacting with an NPC or another player. Sent with the Comb
 
 | field | type | meaning |
 | --- | --- | --- |
-| `targetId` | `integer or null` | The NPC id. Null for a player. |
+| `targetId` | `integer or null` | Null for a player. |
 | `targetKind` | `string` | NPC, PLAYER or UNKNOWN. |
-| `targetName` | `string or null` | The NPC's name. Null for a player. |
+| `targetName` | `string or null` | Null for a player. |
 
 ### level_up
 
@@ -379,11 +379,11 @@ The player gained a level. Sent with the Level-ups switch.
 
 | field | type | meaning |
 | --- | --- | --- |
-| `level` | `integer` | The new level. |
-| `levelBefore` | `integer` | The level before. |
-| `skill` | `string` | The skill, such as ATTACK. |
+| `level` | `integer` |  |
+| `levelBefore` | `integer` |  |
+| `skill` | `string` | Such as ATTACK. |
 | `where` | `Where` | Where the player was when it happened. |
-| `xpBefore` | `integer` | Total experience before. |
+| `xpBefore` | `integer` |  |
 | `xpGained` | `integer` | Experience gained since the last reading. |
 
 ### location
@@ -392,12 +392,12 @@ The player's position. Sent with the Location switch.
 
 | field | type | meaning |
 | --- | --- | --- |
-| `area` | `string or null` | Area name, the same text as regionName. |
-| `plane` | `integer` | Tile plane. |
-| `region` | `integer` | Region id. |
-| `regionName` | `string or null` | Region name. |
-| `x` | `integer` | Tile x. |
-| `y` | `integer` | Tile y. |
+| `area` | `string or null` | The same text as regionName. |
+| `plane` | `integer` |  |
+| `region` | `integer` |  |
+| `regionName` | `string or null` |  |
+| `x` | `integer` |  |
+| `y` | `integer` |  |
 
 ### login_state
 
@@ -413,7 +413,7 @@ Loot the player received. Sent with the Loot switch.
 
 | field | type | meaning |
 | --- | --- | --- |
-| `items` | `Item[]` | The items dropped. |
+| `items` | `Item[]` |  |
 | `kc` | `integer or null` | The player's kill count for that source, when known. |
 | `source` | `string or null` | The source's name. Null for loot from a player. |
 | `sourceId` | `integer or null` | The NPC id, when the source is an NPC. |
@@ -428,8 +428,8 @@ A menu option the player chose on an object, NPC, item or emote. Sent with the M
 | field | type | meaning |
 | --- | --- | --- |
 | `action` | `string` | The game's menu action type. |
-| `id` | `integer` | The target's id. |
-| `option` | `string` | The option text, such as Attack or Bank. |
+| `id` | `integer` |  |
+| `option` | `string` | Such as Attack or Bank. |
 | `target` | `string` | The target text without formatting tags. |
 | `targetKind` | `string or null` | NPC, GAME_OBJECT, ITEM or EMOTE. Null for any other target. |
 
@@ -440,8 +440,8 @@ The player received a pet. Sent with the Pet drops switch.
 | field | type | meaning |
 | --- | --- | --- |
 | `message` | `string` | The game message that announced it. |
-| `petItemId` | `integer or null` | The pet's item id. |
-| `petName` | `string or null` | The pet's name. |
+| `petItemId` | `integer or null` |  |
+| `petName` | `string or null` |  |
 | `sourceId` | `integer or null` | That NPC's id, when known. |
 | `sourceKind` | `string or null` | What the player was fighting, when known. |
 | `sourceName` | `string or null` | That NPC's name, when known. |
@@ -454,7 +454,7 @@ The player's active prayers changed. Sent with the Prayer switch.
 
 | field | type | meaning |
 | --- | --- | --- |
-| `active` | `PrayerActive[]` | Every prayer now active. |
+| `active` | `PrayerActive[]` |  |
 | `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
 
 ### quest_completed
@@ -463,9 +463,9 @@ The player completed a quest. Sent with the Quests switch.
 
 | field | type | meaning |
 | --- | --- | --- |
-| `id` | `integer` | The quest id. |
-| `name` | `string` | The quest name. |
-| `questsCompletedBefore` | `integer` | Quests completed before this one. |
+| `id` | `integer` |  |
+| `name` | `string` |  |
+| `questsCompletedBefore` | `integer` |  |
 | `where` | `Where` | Where the player was when it happened. |
 
 ### quests
@@ -475,7 +475,7 @@ The player's quest list. Sent with the Quests switch.
 | field | type | meaning |
 | --- | --- | --- |
 | `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
-| `quests` | `QuestEntry[]` | Every quest with its state. |
+| `quests` | `QuestEntry[]` |  |
 
 ### rune_pouch
 
@@ -493,19 +493,19 @@ The player's slayer task. Sent with the Slayer switch.
 | field | type | meaning |
 | --- | --- | --- |
 | `area` | `integer` | The assigned area's game id, 0 for none. |
-| `areaName` | `string or null` | The assigned area's name. |
+| `areaName` | `string or null` |  |
 | `bossId` | `integer` | The boss's game id on a boss task. |
-| `bossName` | `string or null` | The boss's name. Null today. |
+| `bossName` | `string or null` | Null today. |
 | `count` | `integer` | Kills left on the task. |
 | `countOriginal` | `integer` | Kills assigned. |
 | `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
 | `master` | `integer` | The slayer master's game id. |
-| `masterName` | `string or null` | The slayer master's name. |
-| `points` | `integer` | Slayer points. |
+| `masterName` | `string or null` |  |
+| `points` | `integer` |  |
 | `target` | `integer` | The task's game id. |
-| `targetName` | `string or null` | The task's name. |
+| `targetName` | `string or null` |  |
 | `tasksCompleted` | `integer` | Tasks completed in a row. |
-| `wildyTasksCompleted` | `integer` | Wilderness tasks completed. |
+| `wildyTasksCompleted` | `integer` |  |
 
 ### stats
 
@@ -514,7 +514,7 @@ The player's full skills table, after a login, a new connection or the switch tu
 | field | type | meaning |
 | --- | --- | --- |
 | `hash` | `string` | Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type. |
-| `skills` | `SkillEntry[]` | Every skill. |
+| `skills` | `SkillEntry[]` |  |
 
 ### status_effect
 
@@ -533,10 +533,10 @@ Hitpoints, prayer, run energy, weight or special attack changed. Sent with the V
 | field | type | meaning |
 | --- | --- | --- |
 | `energy` | `integer` | Run energy, 0 to 100. |
-| `hitpoints` | `integer` | Current hitpoints. |
+| `hitpoints` | `integer` |  |
 | `maxHitpoints` | `integer` | Hitpoints level. |
 | `maxPrayer` | `integer` | Prayer level. |
-| `prayer` | `integer` | Current prayer points. |
+| `prayer` | `integer` |  |
 | `spec` | `integer` | Special attack energy, 0 to 100. |
 | `weight` | `integer` | Carried weight in kilograms. |
 
@@ -546,8 +546,8 @@ The player changed worlds. Sent with the Location switch.
 
 | field | type | meaning |
 | --- | --- | --- |
-| `fromWorld` | `integer` | The world left. |
-| `toWorld` | `integer` | The world joined. |
+| `fromWorld` | `integer` |  |
+| `toWorld` | `integer` |  |
 
 ### xp_gained
 
@@ -555,8 +555,8 @@ The player gained experience. Sent with the XP gains switch.
 
 | field | type | meaning |
 | --- | --- | --- |
-| `delta` | `integer` | Experience gained. |
-| `skill` | `string` | The skill, such as ATTACK. |
+| `delta` | `integer` |  |
+| `skill` | `string` | Such as ATTACK. |
 | `xp` | `integer` | Total experience in the skill after the gain. |
 
 ## shapes
