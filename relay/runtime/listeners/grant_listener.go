@@ -54,6 +54,7 @@ func (l *ConsumerListener) authenticate(ctx context.Context, s *stream, clan str
 	if !timer.Stop() {
 		return policies.Grant{}, "", false
 	}
+	s.freed()
 	l.send(ctx, s, map[string]any{constants.FieldType: constants.TypeAuthOK})
 	return grant, grantID, true
 }

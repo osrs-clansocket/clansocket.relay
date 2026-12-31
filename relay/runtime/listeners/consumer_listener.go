@@ -94,11 +94,7 @@ func (l *ConsumerListener) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	conn.SetReadLimit(l.cfg.ReadLimit)
 	defer func() { _ = conn.CloseNow() }()
 
-	proven := func() {
-		release()
-		proved()
-	}
-	l.run(r.Context(), &stream{conn: conn, wire: wire, opened: time.Now(), client: client, proven: proven}, key)
+	l.run(r.Context(), &stream{conn: conn, wire: wire, opened: time.Now(), client: client, freed: release, proven: proved}, key)
 }
 
 func (l *ConsumerListener) Prune(now time.Time) {
@@ -113,6 +109,7 @@ type stream struct {
 	closing state.Closing
 	opened  time.Time
 	client  string
+	freed   func()
 	proven  func()
 }
 
