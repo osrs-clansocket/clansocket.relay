@@ -17,8 +17,8 @@
             </li>
         </ol>
         <figcaption id="privacy-flow-caption">
-            Data is stored only at the services your clan's Owner or Deputy Owner approved. A clan with no approved
-            service sends its events nowhere.
+            Data is stored only at the services you approved and the ones your clan's Owner or Deputy Owner approved.
+            With no approved service, your events go nowhere.
         </figcaption>
     </figure>
     <div class="grid grid--wide">
@@ -40,7 +40,8 @@
             <h3>At an approved service</h3>
             <p>
                 A service receives a clan's events only after an Owner or Deputy Owner of that clan confirms it in game.
-                From then on the service stores and uses the data under its own privacy policy. The approved services
+                It receives your own events only after you or your clan approved it, and an approval of your own leaves
+                out clan chat, the roster and the rank titles. From then on the service stores and uses the data under its own privacy policy. The approved services
                 are listed on the <a href="#consumers">Consumers</a> tab.
             </p>
         </div>
@@ -56,7 +57,7 @@
 
 <section aria-labelledby="policy-h">
     <h2 id="policy-h">Privacy policy</h2>
-    <p class="meta">Last updated 27 December 2026. A change to this policy appears here with a new date.</p>
+    <p class="meta">Last updated 31 December 2026. A change to this policy appears here with a new date.</p>
     <div class="grid grid--wide">
         <div class="card">
             <h3>Who runs the relay</h3>
@@ -78,8 +79,8 @@
         <div class="card">
             <h3>What the relay processes, and why</h3>
             <p>
-                The relay processes what the plugin sends for one purpose: delivering it live to the services a clan has
-                approved. It does not sell, share or analyse that data.
+                The relay processes what the plugin sends for one purpose: delivering it live to the services you or
+                your clan approved. It does not sell, share or analyse that data.
             </p>
             <p>
                 That data is your RuneScape name, your account hash, your clan, your rank, and the events of the streams
@@ -226,24 +227,27 @@
             <p>
                 To stop sending, turn off the streams you do not want in the plugin's side panel, or disable the plugin.
                 The skills snapshot has no switch in the panel: your skill table, sent after a login and after a new
-                connection. Disabling the plugin ends it. A stream you turn off stops at once. Plugin version 1.0.0 has
-                two exceptions, for Location and Inventory, which the <a href="#plugin">Plugin</a> tab states.
+                connection. Disabling the plugin ends it. A stream you turn off stops at once. A stream you turn on
+                starts with its present state where it has one, and never sends what happened while it was off. Plugin
+                version 1.0.0 has exceptions, for Location and Inventory, which the <a href="#plugin">Plugin</a> tab
+                states.
             </p>
             <p>
-                From plugin version 1.1.0 on, a service your clan approved can ask you for data, also of a stream you
+                From plugin version 1.1.0 on, a service you or your clan approved can ask you for data, also of a stream you
                 turned off. The game client shows you the request with the streams and the time it covers. It sends that
                 data only after you confirm, and Stop in the panel ends it.
             </p>
             <p>
                 A service keeps its access to your clan until its grant expires or it revokes the grant. Ask your clan's
-                Owner or Deputy Owner which services they approved.
+                Owner or Deputy Owner which services they approved. The side panel lists the services you approved
+                yourself, and Stop ends each one at any time.
             </p>
         </div>
         <div class="card">
             <h3>What the relay never does</h3>
             <p>
-                It never stores an event, never builds a profile, and never sends data to a service the clan did not
-                approve.
+                It never stores an event, never builds a profile, and never sends data to a service that neither you
+                nor your clan approved.
             </p>
             <p>It never sets a cookie. This page loads nothing from other sites.</p>
         </div>

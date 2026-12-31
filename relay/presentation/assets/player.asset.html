@@ -3,7 +3,8 @@
     <h2 id="plugin-h">Get the plugin</h2>
     <p class="lead">
         The ClanSocket plugin runs in RuneLite. It reads your own game state and sends it to this relay over one secure
-        connection. The relay passes it on, live, only to the services your clan's Owner or Deputy Owner has approved.
+        connection. The relay passes it on, live, only to the services you approved and the ones your clan's Owner or
+        Deputy Owner approved. You do not need a clan.
     </p>
     <div class="grid grid--wide">
         <div class="card">
@@ -13,7 +14,7 @@
                 <li>Open the Plugin Hub tab, search for <q>ClanSocket</q> and install it.</li>
                 <li>
                     Log in to Old School RuneScape. The plugin connects to <code>wss://ws.clansocket.com/data</code> and
-                    reports your account and your clan.
+                    reports your account, and your clan if you have one.
                 </li>
                 <li>Open the ClanSocket side panel to see the connection and your stream switches.</li>
             </ol>
@@ -22,8 +23,7 @@
             <h3>What the plugin never sends</h3>
             <p>
                 Names of other players you see. The exceptions are your clan's roster, the senders of clan chat
-                messages, and names inside those messages and the game's clan broadcasts. One known gap is being closed:
-                an inventory change caused by a menu click can carry the clicked name.
+                messages, and names inside those messages and the game's clan broadcasts.
             </p>
             <p>Anything that gives a game advantage. The plugin reads game state and never changes it.</p>
             <p>
@@ -44,14 +44,16 @@
     <h2 id="streams-h">What it sends</h2>
     <p class="lead">
         Every stream but the skills snapshot has its own switch in the side panel, and every switch starts on. A stream
-        you turn off stops sending at once, and only a data request you confirm can still ask for it. The skills
+        you turn off stops sending at once, and only a data request you confirm can still ask for it. A stream you turn
+        on starts with its present state where it has one, and never sends what happened while it was off. The skills
         snapshot has no card in the panel, and in Clan mode your clan's approved service can turn it off. Four kinds of
         data have no switch: the relay needs them to know who you are and which clan you belong to.
     </p>
     <p class="notice">
-        Two gaps of plugin version 1.0.0 are closed in the next version. With Location off, other events such as loot,
-        level-ups and deaths still carry the place they happened at. With Inventory off, worn items and the seed vault
-        are still sent. Until you have the next version, disable the plugin to stop both.
+        Version 1.2.0 closes three gaps of version 1.0.0. In 1.0.0, events such as loot, level-ups and deaths carry their
+        place with Location off, and worn items and the seed vault are sent with Inventory off. An inventory change can
+        carry the name of a player you clicked. The side panel shows your version. Until it shows 1.2.0, disable the
+        plugin to stop all three.
     </p>
     <div class="card">
         <h3>Always sent</h3>
@@ -99,8 +101,8 @@
 <section aria-labelledby="panel-h">
     <h2 id="panel-h">The side panel and its prompts</h2>
     <p class="lead">
-        The panel shows your connection and your switches. When a service asks your clan for access, asks to verify your
-        name or asks for your data, a banner appears at the top of the panel.
+        The panel shows your connection and your switches. When a service asks for your own data, asks your clan for
+        access or asks to verify your name, a banner appears at the top of the panel.
     </p>
     <div class="grid grid--wide">
         <figure class="mock" aria-labelledby="mock-caption">
@@ -142,6 +144,15 @@
                 </thead>
                 <tbody>
                     <tr>
+                        <td>Your own data</td>
+                        <td>You. It needs no clan, and plugin version 1.2.0 or later.</td>
+                        <td>
+                            Gives the named service each stream you leave on for
+                            <span data-k="relay.grantLifetimeSeconds" data-f="words">180 days</span>, without clan chat
+                            and your clan's member list. Stop in the panel ends it at any time.
+                        </td>
+                    </tr>
+                    <tr>
                         <td>Clan claim request</td>
                         <td>Every online member. Only a confirm from an Owner or Deputy Owner counts.</td>
                         <td>
@@ -160,8 +171,8 @@
                     <tr>
                         <td>Data request</td>
                         <td>
-                            You, when a service your clan approved asks for your data. It needs plugin version 1.1.0 or
-                            later.
+                            You, when a service you or your clan approved asks for your data. It needs plugin version
+                            1.1.0 or later.
                         </td>
                         <td>
                             Sends that service the streams the prompt names, as one snapshot or for up to
@@ -172,8 +183,9 @@
                     <tr>
                         <td>Enable Location sharing</td>
                         <td>
-                            You, when you turn Location back on after turning it off. From the next plugin version on, you
-                            are also asked when your clan's settings turn it on.
+                            You, when you select the Location card to turn it back on. From version 1.2.0 on, you are also
+                            asked when your clan's settings turn it on. A preset you load yourself turns it on without
+                            this prompt.
                         </td>
                         <td>Starts sending your position again.</td>
                     </tr>
