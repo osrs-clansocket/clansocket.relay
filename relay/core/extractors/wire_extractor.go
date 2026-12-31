@@ -121,15 +121,19 @@ func (s *scan) readPayloads(body string) error {
 			}
 			fields = append(fields, key)
 		}
-		target := s.events
-		if precededBySend(body, at) {
-			target = s.sends
-		}
 		for _, t := range frameTypes {
+			target := s.events
+			if s.isFrame(t) {
+				target = s.sends
+			}
 			record(target, t, fields)
 		}
 	}
 	return nil
+}
+
+func (s *scan) isFrame(messageType string) bool {
+	return slices.Contains(s.constantValues(typePrefix), messageType)
 }
 
 func (s *scan) readTypeOnlySends(body string) error {
