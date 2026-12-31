@@ -1,7 +1,7 @@
 {
     "schema": 1,
     "shapes": {
-        "Item": "{ id: item id, qty: quantity, name: item name, price: value of one item in coins, slot: container slot, bankTab: bank tab number or null }",
+        "Item": "{ id: item id, qty: quantity, name: item name, price: value of one item in coins, slot: container slot, or -1 for loot, bankTab: bank tab number or null }",
         "ItemChange": "{ id: item id, qty: change in quantity, positive when gained and negative when lost, name: item name, price: value of one item in coins }",
         "Where": "{ world, x, y, plane, regionId, regionName, area }, each null when unknown",
         "ItemCause": "{ action: the menu action type, option: the menu option, target: the menu target, empty for another player, id: the target id }",
@@ -575,7 +575,7 @@
                 "sourceLevel": 732,
                 "kc": 418,
                 "items": [
-                    { "id": 11286, "qty": 1, "name": "Draconic visage", "price": 3800000, "slot": 0, "bankTab": null }
+                    { "id": 11286, "qty": 1, "name": "Draconic visage", "price": 3800000, "slot": -1, "bankTab": null }
                 ],
                 "where": {
                     "world": 302,

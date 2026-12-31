@@ -570,7 +570,7 @@ The player gained experience. Sent with the XP gains switch.
 | `CollectionLogItem` | { itemId, quantity, name, price, category or null } |
 | `CompletedTask` | { taskId: task id, name: task name or null } |
 | `DiaryEntry` | { region: diary region, tier: diary tier, complete: true when done } |
-| `Item` | { id: item id, qty: quantity, name: item name, price: value of one item in coins, slot: container slot, bankTab: bank tab number or null } |
+| `Item` | { id: item id, qty: quantity, name: item name, price: value of one item in coins, slot: container slot, or -1 for loot, bankTab: bank tab number or null } |
 | `ItemCause` | { action: the menu action type, option: the menu option, target: the menu target, empty for another player, id: the target id } |
 | `ItemChange` | { id: item id, qty: change in quantity, positive when gained and negative when lost, name: item name, price: value of one item in coins } |
 | `PrayerActive` | { id: prayer id, name: prayer name } |

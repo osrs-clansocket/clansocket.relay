@@ -8,7 +8,9 @@ SERVED="relay/presentation/assets/dist"
 
 case "${1:-}" in
 target)
-	rustup target add "$TARGET"
+	if [ ! -d "$(rustc --print target-libdir --target "$TARGET")" ]; then
+		rustup target add "$TARGET"
+	fi
 	;;
 bind)
 	if [ ! -x "$BINDER" ]; then
