@@ -1,6 +1,6 @@
 <!doctype html>
 <section aria-labelledby="data-h">
-    <h2 id="data-h">What happens to your data</h2>
+    <h2 id="data-h">Data flow</h2>
     <figure class="flow flow--privacy" aria-labelledby="privacy-flow-caption">
         <ol class="flow__lanes">
             <li class="flow__node">
@@ -17,40 +17,46 @@
             </li>
         </ol>
         <figcaption id="privacy-flow-caption">
-            Data is stored only at the services you approved and the ones your clan's Owner or Deputy Owner approved.
-            With no approved service, your events go nowhere.
+            Events are stored only by services that you, or your clan's Owner or Deputy Owner, approved. The relay
+            discards an event that has no approved recipient.
         </figcaption>
     </figure>
     <div class="grid grid--wide">
         <div class="card">
             <h3>In the relay</h3>
             <p>
-                The relay takes the account and the clan that a plugin reports. It writes each event to the streams of
-                the services that this player or this clan approved. It has no way to ask the game whether the report is
-                true. The event exists in memory only while it is being delivered.
+                The relay routes each event by the account and clan the plugin reports, which it cannot verify with the
+                game. Events exist in its memory only during delivery and are never written to disk, logged or queued
+                for a later attempt.
             </p>
             <p>
-                The answer to a data request you confirmed is the exception. The relay collects it in memory for up to
-                <span data-k="relay.limits.dataRequestSecondsMax" data-f="words">5 minutes</span>, hands it to the
-                service that asked and drops it.
+                Data requests are the one exception. The relay collects the data you agreed to send in memory for up to
+                <span data-k="relay.limits.dataRequestSecondsMax" data-f="words">5 minutes</span>, returns it to the
+                requesting service in one response and then discards it.
             </p>
-            <p>The relay writes no event to disk. It keeps no log of events, no retry queue and no copy for later.</p>
+            <p>
+                Connection details, rate-limit records and a shortened web access log are kept for the periods in the
+                <strong>Retention</strong> table below.
+            </p>
         </div>
         <div class="card">
             <h3>At an approved service</h3>
             <p>
-                A service receives a clan's events only after an Owner or Deputy Owner of that clan confirms it in game.
-                It receives your own events only after you or your clan approved it, and an approval of your own leaves
-                out clan chat, the roster and the rank titles. From then on the service stores and uses the data under
-                its own privacy policy. The side panel lists the services you approved yourself. The
-                <a href="#consumers">Consumers</a> tab lists only the services that asked to be shown there.
+                A clan approval, confirmed in game by the Owner or a Deputy Owner, covers the enabled streams of members
+                who run the plugin, together with clan chat, the roster and rank titles. A personal approval covers your
+                enabled streams alone. It excludes those three, but your identity still names your clan, rank and join
+                date.
+            </p>
+            <p>
+                The service stores and uses what it receives under its own privacy policy. The side panel lists your
+                personal approvals. The <a href="#consumers">Consumers</a> tab lists only services that asked to appear
+                there, not every service with access.
             </p>
         </div>
         <div class="card">
             <h3>On this page</h3>
             <p>
-                This page shows counts across the whole relay. It never shows a clan name, a player name, an account or
-                the content of an event.
+                The public statistics aggregate the whole relay and contain no clan, player, account or event content.
             </p>
         </div>
     </div>
@@ -88,9 +94,8 @@
                 you leave on. The full list is on the <a href="#plugin">Plugin</a> tab.
             </p>
             <p>
-                Your clan's roster and its rank titles are sent as well. The roster holds each member's name, rank and
-                join date. Both leave when you log in and when they change, and no stream switch covers them. Disabling
-                the plugin stops them.
+                Your clan's roster, with each member's name, rank and join date, and its rank titles are transmitted at
+                login and whenever they change. No stream switch covers them, so only disabling the plugin stops them.
             </p>
             <p>
                 The legal basis is your consent under Article 6(1)(a) of the GDPR. You give it by installing the plugin
@@ -107,7 +112,7 @@
         </div>
     </div>
     <div class="card">
-        <h3>What is kept, and for how long</h3>
+        <h3>Retention</h3>
         <table class="facts">
             <thead>
                 <tr>
@@ -179,7 +184,8 @@
                 <tr>
                     <td>
                         Events not yet delivered while your connection is down: up to 2,000 waiting batches, and up to
-                        2,000 sent ones the relay has not confirmed
+                        2,000 sent ones the relay has not confirmed. Batches the relay asked to have sent again are kept
+                        beside them, without a fixed limit
                     </td>
                     <td>Your RuneLite's memory</td>
                     <td>Until the relay confirms them, or until RuneLite closes</td>
@@ -227,37 +233,37 @@
         <div class="card">
             <h3>Your rights and choices</h3>
             <p>
-                The relay holds no stored copy of your data, so it has nothing to show you, export or delete. A service
-                you were streamed to holds its own copy. Ask that service to see, export or delete it.
+                <strong>Access, export and deletion.</strong> The relay stores no game events, so it has no event history
+                to show, export or delete. The records it does hold are the ones in the Retention table. Services keep
+                their own copies of what they received, and requests about those go to the service.
             </p>
             <p>
-                To stop sending, turn off the streams you do not want in the plugin's side panel, or disable the plugin.
-                The skills snapshot has no switch in the panel: your skill table, sent after a login and after a new
-                connection. Disabling the plugin ends it. A stream you turn off stops at once. A stream you turn on
-                starts with its present state where it has one, and never sends what happened while it was off. Plugin
-                version 1.0.0 has exceptions, for Location and Inventory, which the <a href="#plugin">Plugin</a> tab
-                states.
+                <strong>Stopping telemetry.</strong> The side panel controls each stream, and disabling the plugin stops
+                everything, including the skills snapshot, which has no switch there. Events already queued when you
+                disable a stream are still sent. The <a href="#plugin">Plugin</a> tab describes each stream and the
+                exceptions of version 1.0.0.
             </p>
             <p>
-                From plugin version 1.1.0 on, a service you or your clan approved can ask you for data, also of a stream you
-                turned off. The game client shows you the request with the streams and the time it covers. It sends that
-                data only after you confirm, and Stop in the panel ends it.
+                <strong>Data requests.</strong> An approved service can ask for specific streams, disabled ones
+                included. The prompt states the streams and the duration, and nothing is sent unless you confirm. Stop
+                ends the sharing, though an item already queued can still be sent.
             </p>
             <p>
-                A service keeps its access to your clan until its grant expires or it revokes the grant. Ask your clan's
-                Owner or Deputy Owner which services they approved. The side panel lists the services you approved
-                yourself, and Stop ends each one at any time.
+                <strong>Withdrawing access.</strong> Stop in the side panel ends a personal approval at any time. A clan
+                approval lasts until it expires or the service revokes it, and your clan's Owner or Deputy Owner can
+                tell you which services hold one. Until then, your own switches decide what your client contributes.
             </p>
         </div>
         <div class="card">
-            <h3>What the relay never does</h3>
+            <h3>Profiling, cookies and third parties</h3>
             <p>
-                It never stores an event, never builds a profile, and never sends data to a service that neither you
-                nor your clan approved.
+                The relay builds no player profiles and forwards events to no service that neither you nor your clan
+                approved.
             </p>
             <p>
-                It never sets a cookie. This page loads nothing from other sites. The web server fetches the public
-                commits of the <a href="#commits">Commits</a> tab from GitHub, and GitHub learns nothing about you.
+                This site sets no cookies and loads nothing from other sites. The commits on the
+                <a href="#commits">Commits</a> tab are fetched from GitHub by the web server, so GitHub does not see
+                your visit.
             </p>
         </div>
     </div>

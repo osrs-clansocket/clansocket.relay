@@ -63,7 +63,7 @@ fn hint_rows(root: &Element, panel: &Panel) {
 }
 
 fn hint_tables(root: &Element, panel: &Panel) {
-    for body in all::<Element>(root, "tbody[data-map]") {
+    for body in all::<Element>(root, "tbody[data-map]:not([data-bare])") {
         let card = body.closest(".card").ok().flatten();
         let Some(heading) = card.and_then(|card| one::<Element>(&card, "h3")) else {
             continue;

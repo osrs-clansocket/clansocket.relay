@@ -102,11 +102,42 @@ func TestEveryEventNamesItsSwitchOrIsAlwaysSent(t *testing.T) {
 	}
 }
 
-func TestEveryStatsFieldIsDescribed(t *testing.T) {
-	for _, f := range StatsFields(reflect.TypeOf(types.Stats{}), "") {
-		if f.Note == "" {
-			t.Errorf("stats field %q has no desc tag", f.JSON)
+func undecided(of reflect.Type) []string {
+	var names []string
+	for i := 0; i < of.NumField(); i++ {
+		f := of.Field(i)
+		if f.Tag.Get("desc") == "" {
+			names = append(names, of.Name()+"."+f.Name)
 		}
+		if f.Type.Kind() == reflect.Struct {
+			names = append(names, undecided(f.Type)...)
+		}
+	}
+	return names
+}
+
+func TestEveryStatsFieldIsDescribedOrDeclaredSelfEvident(t *testing.T) {
+	type planted struct {
+		Told    int `desc:"a condition"`
+		Evident int `desc:"-"`
+		Missed  int
+	}
+	if got := undecided(reflect.TypeOf(planted{})); len(got) != 1 || got[0] != "planted.Missed" {
+		t.Fatalf("the reading found %v in the plant", got)
+	}
+	for _, name := range undecided(reflect.TypeOf(types.Stats{})) {
+		t.Errorf("stats field %s has no desc tag; write what its name leaves open, or %q", name, selfEvident)
+	}
+}
+
+func TestASelfEvidentFieldPublishesNoMeaning(t *testing.T) {
+	type planted struct {
+		Told    int `json:"told" desc:"a condition"`
+		Evident int `json:"evident" desc:"-"`
+	}
+	fields := StatsFields(reflect.TypeOf(planted{}), "")
+	if len(fields) != 2 || fields[0].Note != "a condition" || fields[1].Note != "" {
+		t.Fatalf("the fields read %+v", fields)
 	}
 }
 

@@ -57,27 +57,14 @@ q {
     overflow-wrap: anywhere;
 }
 
-.points,
-.checklist {
+.points {
     margin: var(--space-3) 0;
     max-width: var(--measure);
     padding-left: var(--space-6);
 }
 
-.points li,
-.checklist li {
+.points li {
     margin-bottom: var(--space-2);
-}
-
-.checklist {
-    border-top: var(--border-subtle);
-    list-style: none;
-    padding: var(--space-3) 0 0;
-}
-
-.checklist li::before {
-    color: var(--color-live);
-    content: "\2713\00a0\00a0";
 }
 
 .guide {
@@ -861,6 +848,10 @@ q {
     .api__index {
         flex-direction: column;
         overflow: visible;
+    }
+
+    .guide__item {
+        white-space: normal;
     }
 
     .api {

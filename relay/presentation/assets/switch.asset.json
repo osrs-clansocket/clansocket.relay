@@ -107,7 +107,7 @@
             "group": "Items",
             "name": "Bank",
             "key": "streamBank",
-            "sends": "Your bank's contents while it is open, and its value. This shows your wealth.",
+            "sends": "The contents and total value of your bank, sent while it is open.",
             "events": ["bank_open", "bank_close"]
         },
         {

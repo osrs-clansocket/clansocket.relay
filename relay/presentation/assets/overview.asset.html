@@ -6,7 +6,7 @@
             <h2 id="home-h">ClanSocket relay</h2>
             <p class="home__line">
                 The relay carries live game events from the ClanSocket RuneLite plugin to the sites and services that a
-                player or a clan approved. It forwards each event the moment it arrives and keeps none of them.
+                player or a clan approved. Events are forwarded as they arrive and are never written to disk.
             </p>
             <dl class="home__facts">
                 <div>
@@ -36,7 +36,7 @@
                 >Install the plugin, choose what it sends, and approve the sites you want. You do not need a clan.</span
             ></a
         >
-        <a class="card home__link" href="#plugin"
+        <a class="card home__link" href="https://github.com/osrs-clansocket/clansocket-plugin/wiki/Claim-Your-Clan"
             ><span class="home__title">I lead a clan</span
             ><span class="home__text"
                 >Approve the sites your clan uses with one in-game prompt, and see what they receive.</span
@@ -61,7 +61,7 @@
             <li class="flow__node">
                 <span class="flow__name">Relay</span
                 ><span class="flow__figure"><span data-k="live.clansLive" data-f="count">-</span> clans live</span
-                ><span class="flow__note">keeps nothing</span>
+                ><span class="flow__note">no event storage</span>
             </li>
             <li class="flow__node flow__node--store">
                 <span class="flow__name">Approved services</span
@@ -70,42 +70,26 @@
             </li>
         </ol>
         <figcaption id="flow-caption">
-            Game events travel from the plugin through the relay to the services that each player or clan approved. A dot
-            moves along a link when events pass.
+            Event flow from the plugins to approved services. Rates are averages over the last ten seconds. One event can
+            go out to several services, or to none.
         </figcaption>
     </figure>
 
     <div class="grid home__live" aria-label="Live figures">
         <div class="card">
-            <span class="card__label">Plugins online</span
-            ><span class="card__value" data-k="live.pluginsOnline" data-f="count">-</span>
-        </div>
-        <div class="card">
-            <span class="card__label">Clans live</span
-            ><span class="card__value" data-k="live.clansLive" data-f="count">-</span>
-        </div>
-        <div class="card">
-            <span class="card__label">Open streams</span
-            ><span class="card__value" data-k="live.streamsOpen" data-f="count">-</span>
-        </div>
-        <div class="card">
             <span class="card__label">Consumers online</span
             ><span class="card__value" data-k="live.consumersOnline" data-f="count">-</span>
-        </div>
-        <div class="card">
-            <span class="card__label">Events in</span
-            ><span class="card__value" data-k="live.eventsInPerSecond" data-f="rate">-</span>
         </div>
         <div class="card">
             <span class="card__label">Data in</span
             ><span class="card__value" data-k="live.bytesInPerSecond" data-f="byterate">-</span>
         </div>
         <div class="card">
-            <span class="card__label">Plugin ping p50</span
+            <span class="card__label">Median plugin ping</span
             ><span class="card__value" data-k="latency.pluginPingP50Ms" data-f="ms">-</span>
         </div>
         <div class="card">
-            <span class="card__label">Events relayed</span
+            <span class="card__label">Events accepted</span
             ><span class="card__value" data-k="totals.eventsAccepted" data-f="count">-</span>
         </div>
     </div>
@@ -138,9 +122,9 @@
             ><span class="home__figure">Protocol <span data-k="relay.protocolVersion">-</span></span></a
         >
         <a class="card home__link" href="#plugin"
-            ><span class="home__title">Get the plugin</span
+            ><span class="home__title">Plugin</span
             ><span class="home__text"
-                >Install from the RuneLite Plugin Hub, and what the plugin sends and never sends.</span
+                >Installation, each telemetry stream with its events, and what every prompt grants.</span
             ><span class="home__figure">RuneLite Plugin Hub</span></a
         >
         <a class="card home__link" href="#consumers"
@@ -155,8 +139,8 @@
             ><span class="home__figure">Generated reference</span></a
         >
         <a class="card home__link" href="#privacy"
-            ><span class="home__title">Your data</span
-            ><span class="home__text">What happens to the data the plugin sends, and the privacy policy.</span
+            ><span class="home__title">Privacy</span
+            ><span class="home__text">Where data goes, what is retained and for how long, and the privacy policy.</span
             ><span class="home__figure">No events stored</span></a
         >
     </nav>

@@ -3,8 +3,8 @@
     <h2 id="health-h">Health</h2>
     <p class="lead">
         What the relay refused, dropped or closed, and why, since
-        <span data-k="sinceMs" data-f="time">-</span>. Latency and session lengths count from the relay's last start. A
-        dash means no reading yet: latency appears after the first ping, and session lengths after the first close.
+        <span data-k="sinceMs" data-f="time">-</span>. Latency and session lengths cover the time since the
+        relay's last start and are rounded up to a histogram bucket. A dash means that nothing has been measured yet.
     </p>
     <div class="grid">
         <div class="card">
@@ -12,7 +12,7 @@
             ><span class="card__value" data-k="health.duplicates" data-f="count">-</span>
         </div>
         <div class="card">
-            <span class="card__label">Rate-limited frames</span
+            <span class="card__label">Rate-limited messages</span
             ><span class="card__value" data-k="health.throttled" data-f="count">-</span>
         </div>
         <div class="card">
@@ -54,11 +54,11 @@
             >
         </div>
         <div class="card">
-            <span class="card__label">Plugin session p50</span
+            <span class="card__label">Median plugin session</span
             ><span class="card__value" data-k="latency.pluginSessionP50Seconds" data-f="duration">-</span>
         </div>
         <div class="card">
-            <span class="card__label">Stream session p50</span
+            <span class="card__label">Median stream session</span
             ><span class="card__value" data-k="latency.streamSessionP50Seconds" data-f="duration">-</span>
         </div>
     </div>
@@ -95,6 +95,7 @@
                 </thead>
                 <tbody
                     data-map="health.pluginDisconnects"
+                    data-bare
                     data-empty="No plugin has disconnected yet. Each closed plugin connection counts here by cause."
                 ></tbody>
             </table>
@@ -113,6 +114,7 @@
                 </thead>
                 <tbody
                     data-map="health.streamDisconnects"
+                    data-bare
                     data-empty="No stream has closed yet. Each closed service stream counts here by cause."
                 ></tbody>
             </table>
@@ -131,6 +133,7 @@
                 </thead>
                 <tbody
                     data-map="health.streamAuthFailures"
+                    data-bare
                     data-empty="No handshake refused. A refused grant or proof counts here by reason."
                 ></tbody>
             </table>

@@ -52,6 +52,40 @@ fn each_kind_shows_its_unit() {
 }
 
 #[test]
+fn a_rate_below_one_a_second_never_reads_as_zero() {
+    let figures = plain_figures();
+    let cases = [
+        (0.0, "0/s"),
+        (0.1, "0.1/s"),
+        (1.0 / 3.0, "1 per 3 seconds"),
+        (1.0 / 30.0, "1 per 30 seconds"),
+        (1.0 / 120.0, "1 per 2 minutes"),
+        (0.021, "0.021/s"),
+        (12.34, "12.3/s"),
+    ];
+    for (value, told) in cases {
+        assert_eq!(figures.show(value, Kind::Rate), told, "{value}");
+    }
+}
+
+#[test]
+fn a_rounded_portion_hides_no_failure_and_no_occurrence() {
+    let figures = plain_figures();
+    let cases = [
+        (1.0, "100%"),
+        (0.999_999, ">99.99%"),
+        (0.999_9, "99.99%"),
+        (0.000_001, "<0.01%"),
+        (0.0, "0%"),
+    ];
+    for (value, told) in cases {
+        assert_eq!(figures.show(value, Kind::Ratio), told, "{value}");
+    }
+    let shares = [1.0, 0.999_9, 0.5, 0.000_1, 0.0].map(|value| figures.share(value));
+    assert_eq!(shares, ["100%", ">99.9%", "50%", "<0.1%", "0%"]);
+}
+
+#[test]
 fn a_missing_or_empty_value_shows_a_hyphen() {
     let figures = plain_figures();
     let stats = json(r#"{"none": null, "empty": "", "name": "dev", "count": 7, "on": true}"#);

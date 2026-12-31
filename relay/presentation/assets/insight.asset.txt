@@ -4,10 +4,10 @@
 
 This text is for an agent that helps someone build a service on ClanSocket.
 
-- There is no sign-up and no API key. A service makes its own Ed25519 key pair and asks for a grant.
+- A service identifies itself with its own Ed25519 key pair, without registration or an API key, and requests a grant bound to that key.
 - A grant covers one player or one clan. A player approves their own events and needs no clan. The Owner or a Deputy Owner approves for a clan.
 - The person who approves has to be online with the plugin while the service asks. A player's own approval needs plugin version 1.2.0 or later.
-- The relay keeps no event. One that a service missed is not sent again.
+- Delivery is best effort. The relay stores no events and does not replay one a service missed.
 - A service stores and shows the data under its own privacy policy.
 
 ## Build a service
@@ -18,7 +18,7 @@ This text is for an agent that helps someone build a service on ClanSocket.
 
 ## Figures
 
-- [Present state](https://clansocket.com/v1/stats): counts over the whole relay, with no clan, player or event content.
+- [Current state](https://clansocket.com/v1/stats): counts over the whole relay, with no clan, player or event content.
 - [History](https://clansocket.com/v1/history?range=30d): uptime and peaks. The range is 24h, 7d, 30d or 90d.
 
 ## Source

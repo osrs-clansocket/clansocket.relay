@@ -2,17 +2,17 @@
 <section aria-labelledby="traffic-h">
     <h2 id="traffic-h">Traffic</h2>
     <p class="lead">
-        The first two figures are the plugins connected at this moment. All others are sums since
-        <span data-k="sinceMs" data-f="time">-</span>, kept across restarts of the relay. A client or a service that
-        connects again adds one more to its sum. None of the sums counts players or installs.
+        Open connections come first. Every other figure is a cumulative count since
+        <span data-k="sinceMs" data-f="time">-</span> that survives relay restarts. Reconnecting clients add to these
+        counts, so they measure neither unique players nor installs.
     </p>
     <div class="grid">
         <div class="card">
-            <span class="card__label">Plugins online now</span
+            <span class="card__label">Plugins online</span
             ><span class="card__value" data-k="live.pluginsOnline" data-f="count">-</span>
         </div>
         <div class="card">
-            <span class="card__label">Players identified now</span
+            <span class="card__label">Identified plugins</span
             ><span class="card__value" data-k="live.pluginsAuthenticated" data-f="count">-</span>
         </div>
     </div>
@@ -22,7 +22,7 @@
             ><span class="card__value" data-k="totals.pluginConnections" data-f="count">-</span>
         </div>
         <div class="card">
-            <span class="card__label">Connections identified</span
+            <span class="card__label">Plugin identifications</span
             ><span class="card__value" data-k="totals.pluginAuthentications" data-f="count">-</span>
         </div>
         <div class="card">
@@ -30,11 +30,11 @@
             ><span class="card__value" data-k="totals.streamConnections" data-f="count">-</span>
         </div>
         <div class="card">
-            <span class="card__label">Streams authorized</span
+            <span class="card__label">Stream authentications</span
             ><span class="card__value" data-k="totals.streamAuthentications" data-f="count">-</span>
         </div>
         <div class="card">
-            <span class="card__label">Events relayed</span
+            <span class="card__label">Events accepted</span
             ><span class="card__value" data-k="totals.eventsAccepted" data-f="count">-</span>
         </div>
         <div class="card">
@@ -50,11 +50,11 @@
             ><span class="card__value" data-k="totals.bytesOut" data-f="bytes">-</span>
         </div>
         <div class="card">
-            <span class="card__label">Command frames sent</span
+            <span class="card__label">Command deliveries</span
             ><span class="card__value" data-k="totals.commandFramesSent" data-f="count">-</span>
         </div>
         <div class="card">
-            <span class="card__label">Streams closed by revoke</span
+            <span class="card__label">Streams revoked</span
             ><span class="card__value" data-k="totals.streamsRevoked" data-f="count">-</span>
         </div>
     </div>
@@ -188,7 +188,7 @@
     </div>
     <div class="card">
         <h3>Event mix</h3>
-        <p class="mix__note">Accepted events by type, relay-wide, with each type's share of all events.</p>
+        <p class="mix__note">Share of all accepted events by type.</p>
         <ul class="mix" data-mix="mix" aria-label="Accepted events by type"></ul>
     </div>
 </section>

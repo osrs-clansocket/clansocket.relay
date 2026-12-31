@@ -2,15 +2,14 @@
 <section aria-labelledby="relay-h">
     <h2 id="relay-h">Relay</h2>
     <p class="lead">
-        What this relay is and how it is configured. The signing key lets a service check a grant without asking the
-        relay.
+        Build, grant signing key, operating limits and process state of the relay behind this page.
     </p>
     <div class="grid grid--wide">
         <div class="card">
             <h3>Build</h3>
             <table>
                 <caption class="skip">
-                    Build facts
+                    Build information
                 </caption>
                 <tbody>
                     <tr>
@@ -48,7 +47,7 @@
             <h3>Grants</h3>
             <table>
                 <caption class="skip">
-                    Grant facts
+                    Grant signing and lifetime
                 </caption>
                 <tbody>
                     <tr>
@@ -70,12 +69,12 @@
                 </tbody>
             </table>
             <p>
-                A grant carries its own signature. Check it against this key in your own code, or paste it into the
-                grant reader in step 4 of the <a href="#step-grant">consumer guide</a>.
+                The relay signs every grant with this key, so a service can verify one offline. Step 4 of the
+                <a href="#step-grant">consumer guide</a> has the code and a grant reader.
             </p>
         </div>
         <div class="card">
-            <h3>What the limits mean for a service</h3>
+            <h3>Limits for services</h3>
             <table class="facts">
                 <caption class="skip">
                     Limits that affect a service
@@ -160,7 +159,7 @@
                         <td data-k="process.memoryBytes" data-f="bytes">-</td>
                     </tr>
                     <tr>
-                        <th scope="row">Live heap</th>
+                        <th scope="row">Allocated heap</th>
                         <td data-k="process.heapBytes" data-f="bytes">-</td>
                     </tr>
                     <tr>

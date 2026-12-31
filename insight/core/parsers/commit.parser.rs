@@ -24,10 +24,10 @@ fn place(line: &str) -> Option<(u32, u32)> {
     Some((start(parts.next()?, '-')?, start(parts.next()?, '+')?))
 }
 
-fn counted(number: &mut u32) -> Option<u32> {
+fn counted(number: &mut u32) -> u32 {
     let own = *number;
     *number = own.saturating_add(1);
-    Some(own)
+    own
 }
 
 pub fn rows(patch: &str) -> Vec<Row<'_>> {
@@ -52,8 +52,8 @@ pub fn rows(patch: &str) -> Vec<Row<'_>> {
         let is_new = matches!(change, Change::Added | Change::Kept);
         Row {
             change,
-            before: is_old.then(|| counted(&mut old)).flatten(),
-            after: is_new.then(|| counted(&mut new)).flatten(),
+            before: is_old.then(|| counted(&mut old)),
+            after: is_new.then(|| counted(&mut new)),
             text: text.unwrap_or_default(),
         }
     };

@@ -769,104 +769,104 @@ The body of `GET /v1/stats` and of each `event: stats` frame on `GET /v1/stats/s
 | field | type | meaning |
 | --- | --- | --- |
 | `schema` | `int` | payload schema version; fields are only ever added |
-| `relay` | `object` | what this relay is and how it is configured |
-| `relay.version` | `string` | release version |
-| `relay.commit` | `string` | source revision |
-| `relay.builtAt` | `string` | source revision time |
-| `relay.goVersion` | `string` | Go toolchain |
-| `relay.protocolVersion` | `int` | plugin protocol version |
-| `relay.contractSha256` | `string` | sha256 of the generated wire contract |
-| `relay.startedAtMs` | `int64` | start of the relay, kept across a handover, unix ms |
-| `relay.serverTimeMs` | `int64` | time of this snapshot, unix ms |
-| `relay.signingKey` | `string` | grant signing public key, base64url ed25519 |
-| `relay.signingKeyFingerprint` | `string` | sha256 of the signing public key, hex |
-| `relay.grantLifetimeSeconds` | `int64` | lifetime of a claimed grant |
-| `relay.limits` | `object` | operating limits |
-| `relay.limits.identityFreshnessSeconds` | `int64` | age after which a plugin must identify again |
-| `relay.limits.unauthedBurst` | `float64` | frames an unidentified socket may send at once |
-| `relay.limits.unauthedRefillPerSecond` | `float64` | frame refill rate before identity |
-| `relay.limits.authedBurst` | `float64` | frames an identified socket may send at once |
-| `relay.limits.authedRefillPerSecond` | `float64` | frame refill rate after identity |
-| `relay.limits.socketsPerAccount` | `int` | plugin sockets one account may hold |
-| `relay.limits.pluginFrameBytesMax` | `int64` | largest plugin frame |
-| `relay.limits.streamFrameBytesMax` | `int64` | largest consumer stream frame |
-| `relay.limits.streamBufferEvents` | `int` | events held for a slow stream before drops |
-| `relay.limits.identityTimeoutSeconds` | `int64` | time a plugin has to identify |
-| `relay.limits.pluginPingIntervalSeconds` | `int64` | plugin ping interval |
-| `relay.limits.pluginPongTimeoutSeconds` | `int64` | plugin pong deadline |
-| `relay.limits.streamAuthTimeoutSeconds` | `int64` | time a stream has to prove its grant |
-| `relay.limits.streamPingIntervalSeconds` | `int64` | stream ping interval |
-| `relay.limits.streamPongTimeoutSeconds` | `int64` | stream pong deadline |
-| `relay.limits.consentWaitSeconds` | `int64` | time a claim, verify or data request prompt waits for the player |
-| `relay.limits.upgradeBurst` | `float64` | plugin connections one address may open at once |
-| `relay.limits.upgradeRefillPerSecond` | `float64` | plugin connection refill rate per address |
-| `relay.limits.consentBurst` | `float64` | prompts one clan, or one member for a data request, may receive at once |
-| `relay.limits.consentRefillPerSecond` | `float64` | prompt refill rate per clan and per member |
-| `relay.limits.promptBurst` | `float64` | claim and verify prompts one address may send at once to one clan or player |
-| `relay.limits.promptRefillPerSecond` | `float64` | claim and verify prompt refill rate per address and clan or player |
-| `relay.limits.dataRequestSecondsMax` | `int64` | longest wait for a snapshot, or longest window, of one data request |
-| `relay.limits.dataRequestBytesMax` | `int64` | event bytes one data request collects before it answers |
-| `live` | `object` | the relay at this moment |
-| `live.pluginsOnline` | `int` | plugins connected at this moment, with and without an identity |
-| `live.pluginsAuthenticated` | `int` | connected plugins whose game client reported a player |
-| `live.streamsOpen` | `int` | open consumer streams |
-| `live.consumersOnline` | `int` | distinct consumer keys holding a stream |
-| `live.clansLive` | `int` | clans with at least one identified plugin, as a count |
-| `live.clansStreamed` | `int` | clans with at least one open stream, as a count |
-| `live.playersStreamed` | `int` | players with at least one open stream of their own, as a count |
-| `live.revocationsHeld` | `int` | revoked grants held until their expiry |
-| `live.eventsInPerSecond` | `float64` | events accepted per second, 10 s window |
-| `live.eventsOutPerSecond` | `float64` | events delivered per second, 10 s window |
-| `live.bytesInPerSecond` | `float64` | bytes received per second, 10 s window |
-| `live.bytesOutPerSecond` | `float64` | bytes sent per second, 10 s window |
-| `totals` | `object` | counts since the relay started |
-| `totals.pluginConnections` | `uint64` | connections plugins opened; a client that connects again counts again |
-| `totals.pluginAuthentications` | `uint64` | plugin connections that reported a player |
-| `totals.streamConnections` | `uint64` | streams services opened; a service that connects again counts again |
-| `totals.streamAuthentications` | `uint64` | streams that proved their grant |
-| `totals.eventsAccepted` | `uint64` | plugin events accepted |
-| `totals.eventsDelivered` | `uint64` | event frames written to consumer streams |
-| `totals.bytesIn` | `uint64` | bytes received from plugins and consumers |
-| `totals.bytesOut` | `uint64` | bytes sent to plugins and consumers |
-| `totals.claims` | `map[string]uint64` | clan claims by outcome |
-| `totals.playerClaims` | `map[string]uint64` | requests for one player's own data by outcome |
-| `totals.verifies` | `map[string]uint64` | name verifications by outcome |
-| `totals.dataRequests` | `map[string]uint64` | one-time member data requests by outcome |
-| `totals.commandRequests` | `map[string]uint64` | command requests by outcome |
-| `totals.commands` | `map[string]uint64` | accepted commands by type |
-| `totals.commandFramesSent` | `uint64` | command frames written to plugin sockets |
-| `totals.revokes` | `map[string]uint64` | revoke requests by outcome |
-| `totals.streamsRevoked` | `uint64` | streams closed by a revoke |
-| `latency` | `object` | round trips and session lengths |
-| `latency.pluginPingP50Ms` | `float64 or null` | plugin ping round trip, median bucket bound; null before the first ping |
-| `latency.pluginPingP95Ms` | `float64 or null` | plugin ping round trip, 95th percentile bucket bound; null before the first ping |
-| `latency.pluginPingP99Ms` | `float64 or null` | plugin ping round trip, 99th percentile bucket bound; null before the first ping |
-| `latency.streamPingP50Ms` | `float64 or null` | stream ping round trip, median bucket bound; null before the first pong |
-| `latency.streamPingP95Ms` | `float64 or null` | stream ping round trip, 95th percentile bucket bound; null before the first pong |
-| `latency.streamPingP99Ms` | `float64 or null` | stream ping round trip, 99th percentile bucket bound; null before the first pong |
-| `latency.pluginSessionP50Seconds` | `float64 or null` | closed plugin session length, median bucket bound; null before the first close |
-| `latency.streamSessionP50Seconds` | `float64 or null` | closed stream length, median bucket bound; null before the first close |
-| `health` | `object` | refusals, drops and disconnects |
-| `health.refusals` | `map[string]uint64` | plugin telemetry refused, by reason |
-| `health.pluginDisconnects` | `map[string]uint64` | plugin sockets closed, by cause |
-| `health.streamDisconnects` | `map[string]uint64` | consumer streams closed, by cause |
-| `health.streamAuthFailures` | `map[string]uint64` | stream handshakes refused, by reason |
-| `health.duplicates` | `uint64` | replayed batches and repeated snapshots dropped |
-| `health.throttled` | `uint64` | frames refused by a rate limit |
-| `health.slowConsumerDrops` | `uint64` | events dropped for a full stream buffer |
-| `health.protocolRefusals` | `uint64` | plugins refused for another protocol version |
-| `health.identityTimeouts` | `uint64` | plugin connections closed with no player reported in time, as at the login screen or with no clan |
-| `health.dedupRatio` | `float64 or null` | duplicates over accepted plus duplicates; null before the first event |
-| `health.deliveryRatio` | `float64 or null` | delivered over delivered plus dropped; null before the first delivery |
-| `health.fanOutRatio` | `float64 or null` | events delivered per event accepted; null before the first event |
-| `mix` | `map[string]uint64` | accepted events per plugin event type, relay-wide; unknown types count as other |
-| `process` | `object` | the relay process |
-| `process.memoryBytes` | `uint64` | memory obtained from the system |
-| `process.heapBytes` | `uint64` | live heap |
-| `process.goroutines` | `int` | running goroutines |
-| `process.gcCycles` | `uint32` | completed garbage collections |
-| `process.gcPauseMs` | `float64` | last garbage collection pause |
-| `process.openFiles` | `int` | open file descriptors |
+| `relay` | `object` |  |
+| `relay.version` | `string` | relay release, numbered apart from the plugin's versions |
+| `relay.commit` | `string` |  |
+| `relay.builtAt` | `string` | commit time of the revision, not the time of the build |
+| `relay.goVersion` | `string` |  |
+| `relay.protocolVersion` | `int` | plugins that announce another version are refused |
+| `relay.contractSha256` | `string` | digest of the generated wire contract |
+| `relay.startedAtMs` | `int64` | kept across a handover to a new release |
+| `relay.serverTimeMs` | `int64` | time of this snapshot |
+| `relay.signingKey` | `string` | Ed25519 public key that verifies grants, base64url |
+| `relay.signingKeyFingerprint` | `string` | first 16 bytes of the key's SHA-256, hex |
+| `relay.grantLifetimeSeconds` | `int64` | counted from the in-game approval |
+| `relay.limits` | `object` | connection, message, authentication and rate limits |
+| `relay.limits.identityFreshnessSeconds` | `int64` | telemetry is refused once the last identity is older |
+| `relay.limits.unauthedBurst` | `float64` | token-bucket capacity before identification; a message costs one token, and each event in it one more |
+| `relay.limits.unauthedRefillPerSecond` | `float64` |  |
+| `relay.limits.authedBurst` | `float64` | token-bucket capacity after identification; a batch with more events is refused |
+| `relay.limits.authedRefillPerSecond` | `float64` |  |
+| `relay.limits.socketsPerAccount` | `int` |  |
+| `relay.limits.pluginFrameBytesMax` | `int64` |  |
+| `relay.limits.streamFrameBytesMax` | `int64` | applies to frames a consumer sends, not to events it receives |
+| `relay.limits.streamBufferEvents` | `int` | unsent events held per stream; further ones are dropped |
+| `relay.limits.identityTimeoutSeconds` | `int64` | a plugin connection without an identity is then closed |
+| `relay.limits.pluginPingIntervalSeconds` | `int64` |  |
+| `relay.limits.pluginPongTimeoutSeconds` | `int64` | counted from an unanswered ping; the connection is then closed |
+| `relay.limits.streamAuthTimeoutSeconds` | `int64` | covers the grant and the signed challenge |
+| `relay.limits.streamPingIntervalSeconds` | `int64` |  |
+| `relay.limits.streamPongTimeoutSeconds` | `int64` | counted from an unanswered ping; the stream is then closed |
+| `relay.limits.consentWaitSeconds` | `int64` | an unanswered in-game prompt then expires |
+| `relay.limits.upgradeBurst` | `float64` | token-bucket capacity for connection attempts per address; it does not limit open connections |
+| `relay.limits.upgradeRefillPerSecond` | `float64` |  |
+| `relay.limits.consentBurst` | `float64` | token-bucket capacity for prompts to one clan or player, across all services |
+| `relay.limits.consentRefillPerSecond` | `float64` |  |
+| `relay.limits.promptBurst` | `float64` | token-bucket capacity for claim and verification prompts from one address to one clan or player |
+| `relay.limits.promptRefillPerSecond` | `float64` |  |
+| `relay.limits.dataRequestSecondsMax` | `int64` | applies to the wait for a snapshot and to the length of a window |
+| `relay.limits.dataRequestBytesMax` | `int64` | event data collected for one request |
+| `live` | `object` | current connections, and rates averaged over the last 10 s |
+| `live.pluginsOnline` | `int` | includes connections that have not identified a player |
+| `live.pluginsAuthenticated` | `int` | connections that identified a player; two clients on one account count twice |
+| `live.streamsOpen` | `int` | authenticated connections; a consumer opens one for each clan or player |
+| `live.consumersOnline` | `int` | distinct consumer keys, regardless of their number of streams |
+| `live.clansLive` | `int` | clans with at least one identified plugin |
+| `live.clansStreamed` | `int` | clans with at least one open stream |
+| `live.playersStreamed` | `int` | players with a personal stream; streams of their clans are not included |
+| `live.revocationsHeld` | `int` | a revoked grant is held until its expiry |
+| `live.eventsInPerSecond` | `float64` | accepted events, 10 s average |
+| `live.eventsOutPerSecond` | `float64` | delivered events, 10 s average |
+| `live.bytesInPerSecond` | `float64` | 10 s average |
+| `live.bytesOutPerSecond` | `float64` | 10 s average |
+| `totals` | `object` | counts since the relay started, kept across a handover |
+| `totals.pluginConnections` | `uint64` | every reconnect counts |
+| `totals.pluginAuthentications` | `uint64` | connections that identified a player, each counted once |
+| `totals.streamConnections` | `uint64` | every reconnect counts |
+| `totals.streamAuthentications` | `uint64` | connections with a valid grant and proof of its private key |
+| `totals.eventsAccepted` | `uint64` | includes events without a connected consumer |
+| `totals.eventsDelivered` | `uint64` | counted once per receiving stream |
+| `totals.bytesIn` | `uint64` | plugin and consumer messages, without protocol overhead |
+| `totals.bytesOut` | `uint64` | plugin and consumer messages, without protocol overhead |
+| `totals.claims` | `map[string]uint64` | clan authorization requests by outcome |
+| `totals.playerClaims` | `map[string]uint64` | player authorization requests by outcome |
+| `totals.verifies` | `map[string]uint64` | requests to confirm a player's name and account, by outcome |
+| `totals.dataRequests` | `map[string]uint64` | snapshots and time-limited windows requested by authorized services, by outcome |
+| `totals.commandRequests` | `map[string]uint64` | command submissions by outcome, including rejected ones |
+| `totals.commands` | `map[string]uint64` | commands accepted for delivery, by type |
+| `totals.commandFramesSent` | `uint64` | counted once per receiving plugin connection |
+| `totals.revokes` | `map[string]uint64` | consumer-initiated grant revocations by outcome |
+| `totals.streamsRevoked` | `uint64` | streams closed by consumer-initiated revocations |
+| `latency` | `object` | percentiles are upper bounds of histogram buckets; null before the first measurement |
+| `latency.pluginPingP50Ms` | `float64 or null` |  |
+| `latency.pluginPingP95Ms` | `float64 or null` |  |
+| `latency.pluginPingP99Ms` | `float64 or null` |  |
+| `latency.streamPingP50Ms` | `float64 or null` |  |
+| `latency.streamPingP95Ms` | `float64 or null` |  |
+| `latency.streamPingP99Ms` | `float64 or null` |  |
+| `latency.pluginSessionP50Seconds` | `float64 or null` | closed connections only |
+| `latency.streamSessionP50Seconds` | `float64 or null` | closed streams only |
+| `health` | `object` |  |
+| `health.refusals` | `map[string]uint64` | refused telemetry by reason; a batch counts once |
+| `health.pluginDisconnects` | `map[string]uint64` | by cause |
+| `health.streamDisconnects` | `map[string]uint64` | by cause |
+| `health.streamAuthFailures` | `map[string]uint64` | by reason |
+| `health.duplicates` | `uint64` | repeated batches and unchanged snapshots |
+| `health.throttled` | `uint64` | includes batches above the size limit; a batch counts once |
+| `health.slowConsumerDrops` | `uint64` | events discarded because a stream's buffer was full |
+| `health.protocolRefusals` | `uint64` |  |
+| `health.identityTimeouts` | `uint64` | plugin 1.0.0 causes these at the login screen and without a clan |
+| `health.dedupRatio` | `float64 or null` | duplicates / (accepted + duplicates) |
+| `health.deliveryRatio` | `float64 or null` | delivered / (delivered + slow-consumer drops) |
+| `health.fanOutRatio` | `float64 or null` | delivered / accepted; events without a connected consumer lower it |
+| `mix` | `map[string]uint64` | accepted events by type; unknown types count as other |
+| `process` | `object` |  |
+| `process.memoryBytes` | `uint64` | obtained by the Go runtime, including free pages |
+| `process.heapBytes` | `uint64` | includes garbage not yet collected |
+| `process.goroutines` | `int` |  |
+| `process.gcCycles` | `uint32` |  |
+| `process.gcPauseMs` | `float64` |  |
+| `process.openFiles` | `int` | includes network connections |
 
 ## actions and states
 

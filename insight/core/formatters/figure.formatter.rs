@@ -21,6 +21,10 @@ const UNIT_SUFFIXES: [(&str, Kind); 3] = [
 ];
 const NUMBER_FRACTION: u32 = 3;
 const NOTHING: &str = "-";
+const RATIO_STEP: f64 = 0.0001;
+const SHARE_STEP: f64 = 0.001;
+const TENTHS: f64 = 10.0;
+const EXACT_WITHIN: f64 = 1e-6;
 
 pub fn duration(seconds: f64) -> String {
     let total = seconds.floor().max(0.0);
@@ -91,7 +95,7 @@ impl Figures {
     }
 
     pub fn share(&self, value: f64) -> String {
-        self.language.percent(value, 1)
+        self.portion(value, 1, SHARE_STEP)
     }
 
     pub fn moment(&self, at_ms: f64) -> String {
@@ -115,8 +119,8 @@ impl Figures {
             Kind::Factor => format!("{}x", self.decimal(value)),
             Kind::Interval if value > 0.0 => self.words(1.0 / value),
             Kind::Milliseconds => format!("{} ms", self.decimal(value)),
-            Kind::Rate => format!("{}/s", self.decimal(value)),
-            Kind::Ratio => self.language.percent(value, 2),
+            Kind::Rate => self.rate(value),
+            Kind::Ratio => self.portion(value, 2, RATIO_STEP),
             Kind::Time if value > 0.0 => self.moment(value),
             Kind::Interval | Kind::Time => NOTHING.to_owned(),
             Kind::Whole => self.number((value + 0.5).floor()),
@@ -141,6 +145,29 @@ impl Figures {
 
     pub fn plain_label(&self, key: &str) -> String {
         self.label(unit_of(key).map_or(key, |(name, _)| name))
+    }
+
+    fn rate(&self, value: f64) -> String {
+        let is_whole = |number: f64| (number - number.round()).abs() < EXACT_WITHIN;
+        if value <= 0.0 || value >= 1.0 || is_whole(value * TENTHS) {
+            return format!("{}/s", self.decimal(value));
+        }
+        let seconds = 1.0 / value;
+        if is_whole(seconds) {
+            return format!("1 per {}", self.words(seconds));
+        }
+        format!("{}/s", self.number(value))
+    }
+
+    fn portion(&self, value: f64, fraction: u32, step: f64) -> String {
+        let half = step / 2.0;
+        if value > 0.0 && value < half {
+            return format!("<{}", self.language.percent(step, fraction));
+        }
+        if value < 1.0 && value >= 1.0 - half {
+            return format!(">{}", self.language.percent(1.0 - step, fraction));
+        }
+        self.language.percent(value, fraction)
     }
 
     fn decimal(&self, value: f64) -> String {

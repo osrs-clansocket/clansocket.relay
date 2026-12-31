@@ -2,8 +2,9 @@
 <section aria-labelledby="consumers-h">
     <h2 id="consumers-h">Consumers</h2>
     <p class="lead">
-        A consumer is a site or service that receives live events. A player approves it for their own events, and a
-        clan's Owner or Deputy Owner approves it for the clan's events. The consumer stores, shows and decides what to do with the data. The relay only delivers it.
+        A consumer is an application that connects to the relay. Its grants determine what it may read: one player's
+        events, approved by that player, or a clan's events, approved by the Owner or a Deputy Owner. The relay delivers
+        them, while storage, presentation and access rules are the consumer's responsibility.
     </p>
     <div class="grid grid--wide" data-consumers="directory">
         <p class="notice">Loading the consumer directory.</p>
@@ -20,9 +21,10 @@
 <section aria-labelledby="become-h">
     <h2 id="become-h">Become a consumer</h2>
     <p class="lead">
-        Any service can build on the relay. There is no sign-up and no API key. A player, or a clan's Owner or Deputy
-        Owner, approves your service in game, and the relay gives you a signed grant for that player or clan. Steps 3 to
-        9 use a clan as their example. Step 10 states what differs for a single player. Every example has a copy button, and the values you replace are highlighted.
+        Applications identify themselves with an Ed25519 key pair, without registration or an API key. An in-game
+        approval yields a signed grant bound to that key and to one clan or player. The application presents the grant
+        when it opens a WebSocket stream and proves possession of the private key by signing a challenge. Steps 3 to 9
+        use a clan, and step 10 covers what differs for a single player.
     </p>
 
     <div class="guide" data-guide>
@@ -34,8 +36,8 @@
                 <h3>1. How it fits together</h3>
                 <p>
                     The plugin in each player's RuneLite client sends game events to the relay. Your server holds one
-                    connection per clan or player and receives those events as they happen. The relay keeps nothing: you
-                    store, filter and show the data.
+                    connection per clan or player and receives those events as they happen. Delivery is best effort. The
+                    relay stores no events and replays none, so your application maintains its own state.
                 </p>
                 <table class="facts">
                     <tbody>
@@ -75,18 +77,17 @@
                     </tbody>
                 </table>
                 <p>
-                    What you need: a server that can keep a WebSocket open, an Ed25519 library, and a person in the
-                    game with the plugin who agrees to your service. For a clan, that person is its Owner or a Deputy
-                    Owner.
+                    Requirements: a server that can hold a WebSocket open, an Ed25519 library, and an approver who is
+                    logged in with the plugin when you send the claim.
                 </p>
             </article>
 
-            <article class="guide__step" id="step-key" data-step="key" data-title="Make your key pair">
-                <h3>2. Make your key pair</h3>
+            <article class="guide__step" id="step-key" data-step="key" data-title="Generate a key pair">
+                <h3>2. Generate a key pair</h3>
                 <p>
-                    Your key pair identifies your service to every clan and player. The public key goes into each claim. The
-                    private key signs your stream proofs and requests, and never leaves your server. Make one pair for
-                    the service and keep it for as long as you hold grants: a new key needs a new claim for each of them.
+                    One key pair identifies your service across all clans and players. Each claim carries the public key.
+                    The private key signs stream challenges and requests, and must stay on your server. Every grant is
+                    bound to this key, so replacing it means claiming each clan and player again.
                 </p>
                 <div class="code" data-code>
                     <pre data-lang="shell"><code># Private key, kept on your server
@@ -125,12 +126,12 @@ consumerKey := base64.RawURLEncoding.EncodeToString(publicKey)
 _ = privateKey // keep on your server</code></pre>
                 </div>
                 <div class="tool" data-tool="keygen">
-                    <h4>Make a test key in this browser</h4>
+                    <h4>Test key</h4>
                     <p>
-                        For trying the steps only. The key exists in this tab alone, and the examples on this page fill
-                        in its public half. Use a key made on your server for real grants.
+                        Generates a key pair that exists only in this tab and fills its public key into the examples.
+                        Real grants need a key generated on your server.
                     </p>
-                    <button type="button" class="button" data-keygen>Make a test key</button>
+                    <button type="button" class="button" data-keygen>Generate a test key</button>
                     <dl class="tool__out" data-keygen-out hidden>
                         <dt>Public key</dt>
                         <dd><code class="key" data-fill="consumerKey"></code></dd>
@@ -144,9 +145,8 @@ _ = privateKey // keep on your server</code></pre>
             <article class="guide__step" id="step-claim" data-step="claim" data-title="Claim a clan">
                 <h3>3. Claim a clan</h3>
                 <p>
-                    The claim asks the clan to approve your service. The relay shows a prompt in the plugin of every
-                    online member of that clan. An Owner or Deputy Owner confirms it there, and the relay answers your
-                    request with a grant.
+                    A claim requests access to a clan's events. The relay prompts every online member of the clan and
+                    holds your HTTP request open until an Owner or Deputy Owner confirms, then responds with the grant.
                 </p>
                 <figure class="seq" data-seq aria-labelledby="seq-claim-caption">
                     <svg class="seq__plot" viewBox="0 0 640 330" role="img" aria-labelledby="seq-claim-caption">
@@ -199,7 +199,7 @@ _ = privateKey // keep on your server</code></pre>
                         </g>
                     </svg>
                     <figcaption id="seq-claim-caption">
-                        The claim: your request waits while the relay asks the clan in game, then returns the grant.
+                        Claim sequence from the HTTP request to the signed grant.
                     </figcaption>
                 </figure>
                 <table class="facts">
@@ -346,29 +346,57 @@ err = json.NewDecoder(res.Body).Decode(&amp;answer)</code></pre>
                     <code>clan_titles_snapshot</code> payloads. You can use it to seed your member list.
                 </p>
                 <p>
-                    The name, clan and rank in an answer are the ones the player's own client reports. The game gives the
-                    relay no way to check them. Before a claim gives anyone rights in your service, compare it with what
-                    you know of the clan from its other members.
+                    The name, clan and rank in a response are self-reported by the player's client, and the relay cannot
+                    verify them with the game. Account identity and clan membership are therefore claims, not proof.
+                    Compare them with what other members' clients report before a claim confers rights in your service.
                 </p>
             </article>
 
-            <article class="guide__step" id="step-grant" data-step="grant" data-title="Keep the grant">
-                <h3>4. Keep the grant</h3>
+            <article class="guide__step" id="step-grant" data-step="grant" data-title="Store and verify the grant">
+                <h3>4. Store and verify the grant</h3>
                 <p>
-                    The grant is your authority for one clan. The relay keeps no copy, so store it with the clan in your
-                    database. It has two base64url parts joined by a dot: a payload and the relay's signature over the
-                    payload.
+                    A grant authorizes your key for one clan. The relay keeps no copy, so a lost grant requires a new
+                    claim. It consists of two base64url parts joined by a dot: the payload and the relay's signature over
+                    it.
                 </p>
+                <figure class="flow flow--privacy" aria-labelledby="grant-life-caption">
+                    <ol class="flow__lanes">
+                        <li class="flow__node">
+                            <span class="flow__name">Requested</span
+                            ><span class="flow__note"
+                                >The prompt is open for up to
+                                <span data-k="relay.limits.consentWaitSeconds" data-f="words">60 seconds</span></span
+                            >
+                        </li>
+                        <li class="flow__node">
+                            <span class="flow__name">Active</span
+                            ><span class="flow__note"
+                                >Valid for
+                                <span data-k="relay.grantLifetimeSeconds" data-f="words">180 days</span> from
+                                approval</span
+                            >
+                        </li>
+                        <li class="flow__node flow__node--store">
+                            <span class="flow__name">Ended</span
+                            ><span class="flow__note"
+                                >By expiry, by your revocation, or by the player for a personal approval</span
+                            >
+                        </li>
+                    </ol>
+                    <figcaption id="grant-life-caption">
+                        Grant lifecycle. There is no renewal: a new claim yields a new grant.
+                    </figcaption>
+                </figure>
                 <pre
                     class="code__single"
                     data-lang="text"
                 ><code>payload = clan name \n consumer key \n issued at (unix ms) \n expires at (unix ms)
 grant   = base64url(payload) . base64url(signature)</code></pre>
                 <p>
-                    You can check a grant without asking the relay. The relay's signing key is on the
-                    <a href="#relay">Relay</a> tab and in <code>/v1/stats</code> as <code>relay.signingKey</code>. A
-                    grant is valid while its expiry is in the future and your service has not revoked it. Claim again before
-                    the expiry to keep the stream.
+                    A grant can be verified offline with the relay's signing key, published on the
+                    <a href="#relay">Relay</a> tab and in <code>/v1/stats</code> as <code>relay.signingKey</code>. The
+                    signature and expiry do not reveal a revocation, which only the relay knows. Claim again before the
+                    expiry to avoid an interruption.
                 </p>
                 <div class="code" data-code>
                     <pre data-lang="node"><code>import { createPublicKey, verify } from "node:crypto";
@@ -401,10 +429,10 @@ valid := ed25519.Verify(ed25519.PublicKey(relayKey), payload, signature)
 fields := strings.Split(string(payload), "\n") // clan, consumer key, issued at, expires at</code></pre>
                 </div>
                 <div class="tool" data-tool="grant">
-                    <h4>Read a grant</h4>
+                    <h4>Grant reader</h4>
                     <p>
-                        Paste a grant to see its clan, key and dates, and to check its signature against this relay's
-                        key. The grant stays in this tab.
+                        Decodes a grant and verifies its signature against this relay's key. The grant never leaves this
+                        tab.
                     </p>
                     <label class="tool__label" for="grant-input">Grant</label>
                     <textarea
@@ -422,9 +450,10 @@ fields := strings.Split(string(payload), "\n") // clan, consumer key, issued at,
             <article class="guide__step" id="step-stream" data-step="stream" data-title="Open the stream">
                 <h3>5. Open the stream</h3>
                 <p>
-                    Open one WebSocket per clan. You have
-                    <span data-k="relay.limits.streamAuthTimeoutSeconds" data-f="words">5 seconds</span> to send the
-                    grant and prove you hold its key.
+                    Each clan has its own WebSocket. After connecting you have
+                    <span data-k="relay.limits.streamAuthTimeoutSeconds" data-f="words">5 seconds</span> to present the
+                    grant and sign the relay's challenge. The signature proves possession of the private key, which makes
+                    a leaked grant useless on its own.
                 </p>
                 <figure class="seq" data-seq aria-labelledby="seq-stream-caption">
                     <svg class="seq__plot" viewBox="0 0 640 370" role="img" aria-labelledby="seq-stream-caption">
@@ -470,7 +499,7 @@ fields := strings.Split(string(payload), "\n") // clan, consumer key, issued at,
                         </g>
                     </svg>
                     <figcaption id="seq-stream-caption">
-                        The handshake: send the grant, sign the challenge, then receive events.
+                        Challenge-response handshake, followed by live events and heartbeats.
                     </figcaption>
                 </figure>
                 <table class="facts">
@@ -519,9 +548,8 @@ fields := strings.Split(string(payload), "\n") // clan, consumer key, issued at,
                 <p>
                     The relay sends a WebSocket ping control frame every
                     <span data-k="relay.limits.streamPingIntervalSeconds" data-f="words">30 seconds</span>. Your
-                    WebSocket client answers it with a pong by itself, so your code sends nothing. Most clients answer
-                    only while they read the socket, so keep reading. The relay also answers pings that your client
-                    sends.
+                    WebSocket client answers with a pong automatically, but most clients do so only while they are
+                    reading. A blocked read loop therefore ends the connection.
                 </p>
                 <table class="facts">
                     <thead>
@@ -630,10 +658,10 @@ for {
 }</code></pre>
                 </div>
                 <div class="tool" data-tool="proof">
-                    <h4>Check a proof</h4>
+                    <h4>Proof checker</h4>
                     <p>
-                        Paste a public key, the nonce from a challenge and your signature to see whether the relay would
-                        accept the proof. With a test key from step 2, the second button signs a nonce for you.
+                        Verifies a challenge signature the way the relay does. With a test key from step 2 it can also
+                        sign a nonce.
                     </p>
                     <label class="tool__label" for="proof-key">Public key</label>
                     <input id="proof-key" class="tool__input" spellcheck="false" autocomplete="off" data-proof="key" />
@@ -688,20 +716,20 @@ for {
                 ><code>{ "type": "subscribe", "events": ["xp_gained", "level_up", "loot", "chat"] }</code></pre>
                 <ul class="points">
                     <li>
-                        <strong>Delivery is live only.</strong> Events sent while your stream is down are lost. The
-                        relay has no replay.
+                        <strong>Best-effort delivery.</strong> Events that occur while your stream is down are lost to
+                        your service, because the relay does not replay them.
                     </li>
                     <li>
-                        <strong>Rebuild from snapshots.</strong> Events with a <code>hash</code> field, such as
+                        <strong>State reconstruction.</strong> Events with a <code>hash</code> field, such as
                         <code>stats</code>, <code>quests</code>, <code>container</code> and <code>clan_roster</code>,
-                        carry a player's full state. The plugin sends them when the player logs in, when the state
-                        changes and after the plugin reconnects. Your own reconnect does not bring them back, so keep
-                        the last one you received.
+                        are complete snapshots that replace the state you stored. Other events report a single
+                        occurrence or change. The plugin sends snapshots at login, on change and after it reconnects. Your own reconnect to a clan's stream does not trigger them, so persist the last
+                        one.
                     </li>
                     <li>
-                        <strong>Read fast.</strong> The relay holds up to
-                        <span data-k="relay.limits.streamBufferEvents" data-f="count">256</span> events for a slow
-                        stream and drops the rest. Hand events to a queue rather than processing them on the socket.
+                        <strong>Backpressure.</strong> The relay buffers up to
+                        <span data-k="relay.limits.streamBufferEvents" data-f="count">256</span> events per stream and
+                        drops what exceeds that. Move events to a queue instead of processing them on the socket.
                     </li>
                     <li>
                         <strong>Reconnect with backoff.</strong> On a close other than 1008, wait one second and double
@@ -1121,7 +1149,7 @@ const ws = new WebSocket(`wss://ws.clansocket.com/v1/players/${data.accountHash}
                             <td><code>POST /v1/players/{accountHash}/data-requests</code></td>
                         </tr>
                         <tr>
-                            <td>Give up the access</td>
+                            <td>Revoke the grant</td>
                             <td><code>POST /v1/clans/{clanId}/revoke</code></td>
                             <td><code>POST /v1/players/{accountHash}/revoke</code></td>
                         </tr>
@@ -1182,8 +1210,8 @@ const ws = new WebSocket(`wss://ws.clansocket.com/v1/players/${data.accountHash}
                 </table>
             </article>
 
-            <article class="guide__step" id="step-revoke" data-step="revoke" data-title="Revoke and your duties">
-                <h3>11. Revoke, and what your service owns</h3>
+            <article class="guide__step" id="step-revoke" data-step="revoke" data-title="Revocation and responsibilities">
+                <h3>11. Revocation and responsibilities</h3>
                 <p>
                     To end access to a clan, send a signed <code>POST /v1/clans/{clanId}/revoke</code> with the body
                     <code>{}</code>, using the same headers as a command. The relay closes your open streams for that
@@ -1198,7 +1226,7 @@ const { data } = await res.json(); // data.revoked, data.closed: streams closed<
                         data-lang="go"
                     ><code>res, err := signedPost(clan, "revoke", grant, privateKey, map[string]any{})</code></pre>
                 </div>
-                <p>The relay sends you every event of the clan and decides nothing else. Your service owns:</p>
+                <p>The relay's responsibility ends at delivery. Your service is responsible for:</p>
                 <ul class="points">
                     <li>your users' accounts and sign-in;</li>
                     <li>which of your users may see which clan's data, and each member's consent to being shown;</li>
@@ -1211,13 +1239,6 @@ const { data } = await res.json(); // data.revoked, data.closed: streams closed<
                     new version comes, <code>/v1/</code> runs beside it for at least 180 days after this page announces
                     its end.
                 </p>
-                <ol class="checklist">
-                    <li>You keep an Ed25519 private key on your server.</li>
-                    <li>A clan confirmed your claim and you stored its grant.</li>
-                    <li>Your stream answers the challenge and keeps reading, so your client answers the pings.</li>
-                    <li>Your events go to a queue, and you reconnect with backoff.</li>
-                    <li>Your signed requests return <code>200</code>.</li>
-                </ol>
             </article>
         </div>
     </div>

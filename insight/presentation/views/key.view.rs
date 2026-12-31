@@ -152,7 +152,7 @@ async fn signed(key: &TestKey, input: &HtmlInputElement) -> Result<String, JsVal
 async fn sign_proof(root: Element, panel: Rc<Panel>) {
     let held = panel.key.borrow().clone();
     let Some(key) = held else {
-        let told = "Make a test key in step 2 first.";
+        let told = "Generate a test key in step 2 first.";
         note(&root, "[data-proof-result]", told, Mark::Plain);
         return;
     };

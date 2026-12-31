@@ -4,125 +4,125 @@ const StatsSchema = 1
 
 type Stats struct {
 	Schema  int               `json:"schema" desc:"payload schema version; fields are only ever added"`
-	Relay   RelayFacts        `json:"relay" desc:"what this relay is and how it is configured"`
-	Live    LiveFigures       `json:"live" desc:"the relay at this moment"`
-	Totals  Totals            `json:"totals" desc:"counts since the relay started"`
-	Latency Latency           `json:"latency" desc:"round trips and session lengths"`
-	Health  Health            `json:"health" desc:"refusals, drops and disconnects"`
-	Mix     map[string]uint64 `json:"mix" desc:"accepted events per plugin event type, relay-wide; unknown types count as other"`
-	Process Process           `json:"process" desc:"the relay process"`
+	Relay   RelayFacts        `json:"relay" desc:"-"`
+	Live    LiveFigures       `json:"live" desc:"current connections, and rates averaged over the last 10 s"`
+	Totals  Totals            `json:"totals" desc:"counts since the relay started, kept across a handover"`
+	Latency Latency           `json:"latency" desc:"percentiles are upper bounds of histogram buckets; null before the first measurement"`
+	Health  Health            `json:"health" desc:"-"`
+	Mix     map[string]uint64 `json:"mix" desc:"accepted events by type; unknown types count as other"`
+	Process Process           `json:"process" desc:"-"`
 }
 
 type RelayFacts struct {
-	Version               string `json:"version" desc:"release version"`
-	Commit                string `json:"commit" desc:"source revision"`
-	BuiltAt               string `json:"builtAt" desc:"source revision time"`
-	GoVersion             string `json:"goVersion" desc:"Go toolchain"`
-	ProtocolVersion       int    `json:"protocolVersion" desc:"plugin protocol version"`
-	ContractSha256        string `json:"contractSha256" desc:"sha256 of the generated wire contract"`
-	StartedAtMs           int64  `json:"startedAtMs" desc:"start of the relay, kept across a handover, unix ms"`
-	ServerTimeMs          int64  `json:"serverTimeMs" desc:"time of this snapshot, unix ms"`
-	SigningKey            string `json:"signingKey" desc:"grant signing public key, base64url ed25519"`
-	SigningKeyFingerprint string `json:"signingKeyFingerprint" desc:"sha256 of the signing public key, hex"`
-	GrantLifetimeSeconds  int64  `json:"grantLifetimeSeconds" desc:"lifetime of a claimed grant"`
-	Limits                Limits `json:"limits" desc:"operating limits"`
+	Version               string `json:"version" desc:"relay release, numbered apart from the plugin's versions"`
+	Commit                string `json:"commit" desc:"-"`
+	BuiltAt               string `json:"builtAt" desc:"commit time of the revision, not the time of the build"`
+	GoVersion             string `json:"goVersion" desc:"-"`
+	ProtocolVersion       int    `json:"protocolVersion" desc:"plugins that announce another version are refused"`
+	ContractSha256        string `json:"contractSha256" desc:"digest of the generated wire contract"`
+	StartedAtMs           int64  `json:"startedAtMs" desc:"kept across a handover to a new release"`
+	ServerTimeMs          int64  `json:"serverTimeMs" desc:"time of this snapshot"`
+	SigningKey            string `json:"signingKey" desc:"Ed25519 public key that verifies grants, base64url"`
+	SigningKeyFingerprint string `json:"signingKeyFingerprint" desc:"first 16 bytes of the key's SHA-256, hex"`
+	GrantLifetimeSeconds  int64  `json:"grantLifetimeSeconds" desc:"counted from the in-game approval"`
+	Limits                Limits `json:"limits" desc:"connection, message, authentication and rate limits"`
 }
 
 type Limits struct {
-	IdentityFreshnessSeconds  int64   `json:"identityFreshnessSeconds" desc:"age after which a plugin must identify again"`
-	UnauthedBurst             float64 `json:"unauthedBurst" desc:"frames an unidentified socket may send at once"`
-	UnauthedRefillPerSecond   float64 `json:"unauthedRefillPerSecond" desc:"frame refill rate before identity"`
-	AuthedBurst               float64 `json:"authedBurst" desc:"frames an identified socket may send at once"`
-	AuthedRefillPerSecond     float64 `json:"authedRefillPerSecond" desc:"frame refill rate after identity"`
-	SocketsPerAccount         int     `json:"socketsPerAccount" desc:"plugin sockets one account may hold"`
-	PluginFrameBytesMax       int64   `json:"pluginFrameBytesMax" desc:"largest plugin frame"`
-	StreamFrameBytesMax       int64   `json:"streamFrameBytesMax" desc:"largest consumer stream frame"`
-	StreamBufferEvents        int     `json:"streamBufferEvents" desc:"events held for a slow stream before drops"`
-	IdentityTimeoutSeconds    int64   `json:"identityTimeoutSeconds" desc:"time a plugin has to identify"`
-	PluginPingIntervalSeconds int64   `json:"pluginPingIntervalSeconds" desc:"plugin ping interval"`
-	PluginPongTimeoutSeconds  int64   `json:"pluginPongTimeoutSeconds" desc:"plugin pong deadline"`
-	StreamAuthTimeoutSeconds  int64   `json:"streamAuthTimeoutSeconds" desc:"time a stream has to prove its grant"`
-	StreamPingIntervalSeconds int64   `json:"streamPingIntervalSeconds" desc:"stream ping interval"`
-	StreamPongTimeoutSeconds  int64   `json:"streamPongTimeoutSeconds" desc:"stream pong deadline"`
-	ConsentWaitSeconds        int64   `json:"consentWaitSeconds" desc:"time a claim, verify or data request prompt waits for the player"`
-	UpgradeBurst              float64 `json:"upgradeBurst" desc:"plugin connections one address may open at once"`
-	UpgradeRefillPerSecond    float64 `json:"upgradeRefillPerSecond" desc:"plugin connection refill rate per address"`
-	ConsentBurst              float64 `json:"consentBurst" desc:"prompts one clan, or one member for a data request, may receive at once"`
-	ConsentRefillPerSecond    float64 `json:"consentRefillPerSecond" desc:"prompt refill rate per clan and per member"`
-	PromptBurst               float64 `json:"promptBurst" desc:"claim and verify prompts one address may send at once to one clan or player"`
-	PromptRefillPerSecond     float64 `json:"promptRefillPerSecond" desc:"claim and verify prompt refill rate per address and clan or player"`
-	DataRequestSecondsMax     int64   `json:"dataRequestSecondsMax" desc:"longest wait for a snapshot, or longest window, of one data request"`
-	DataRequestBytesMax       int64   `json:"dataRequestBytesMax" desc:"event bytes one data request collects before it answers"`
+	IdentityFreshnessSeconds  int64   `json:"identityFreshnessSeconds" desc:"telemetry is refused once the last identity is older"`
+	UnauthedBurst             float64 `json:"unauthedBurst" desc:"token-bucket capacity before identification; a message costs one token, and each event in it one more"`
+	UnauthedRefillPerSecond   float64 `json:"unauthedRefillPerSecond" desc:"-"`
+	AuthedBurst               float64 `json:"authedBurst" desc:"token-bucket capacity after identification; a batch with more events is refused"`
+	AuthedRefillPerSecond     float64 `json:"authedRefillPerSecond" desc:"-"`
+	SocketsPerAccount         int     `json:"socketsPerAccount" desc:"-"`
+	PluginFrameBytesMax       int64   `json:"pluginFrameBytesMax" desc:"-"`
+	StreamFrameBytesMax       int64   `json:"streamFrameBytesMax" desc:"applies to frames a consumer sends, not to events it receives"`
+	StreamBufferEvents        int     `json:"streamBufferEvents" desc:"unsent events held per stream; further ones are dropped"`
+	IdentityTimeoutSeconds    int64   `json:"identityTimeoutSeconds" desc:"a plugin connection without an identity is then closed"`
+	PluginPingIntervalSeconds int64   `json:"pluginPingIntervalSeconds" desc:"-"`
+	PluginPongTimeoutSeconds  int64   `json:"pluginPongTimeoutSeconds" desc:"counted from an unanswered ping; the connection is then closed"`
+	StreamAuthTimeoutSeconds  int64   `json:"streamAuthTimeoutSeconds" desc:"covers the grant and the signed challenge"`
+	StreamPingIntervalSeconds int64   `json:"streamPingIntervalSeconds" desc:"-"`
+	StreamPongTimeoutSeconds  int64   `json:"streamPongTimeoutSeconds" desc:"counted from an unanswered ping; the stream is then closed"`
+	ConsentWaitSeconds        int64   `json:"consentWaitSeconds" desc:"an unanswered in-game prompt then expires"`
+	UpgradeBurst              float64 `json:"upgradeBurst" desc:"token-bucket capacity for connection attempts per address; it does not limit open connections"`
+	UpgradeRefillPerSecond    float64 `json:"upgradeRefillPerSecond" desc:"-"`
+	ConsentBurst              float64 `json:"consentBurst" desc:"token-bucket capacity for prompts to one clan or player, across all services"`
+	ConsentRefillPerSecond    float64 `json:"consentRefillPerSecond" desc:"-"`
+	PromptBurst               float64 `json:"promptBurst" desc:"token-bucket capacity for claim and verification prompts from one address to one clan or player"`
+	PromptRefillPerSecond     float64 `json:"promptRefillPerSecond" desc:"-"`
+	DataRequestSecondsMax     int64   `json:"dataRequestSecondsMax" desc:"applies to the wait for a snapshot and to the length of a window"`
+	DataRequestBytesMax       int64   `json:"dataRequestBytesMax" desc:"event data collected for one request"`
 }
 
 type LiveFigures struct {
-	PluginsOnline        int     `json:"pluginsOnline" desc:"plugins connected at this moment, with and without an identity"`
-	PluginsAuthenticated int     `json:"pluginsAuthenticated" desc:"connected plugins whose game client reported a player"`
-	StreamsOpen          int     `json:"streamsOpen" desc:"open consumer streams"`
-	ConsumersOnline      int     `json:"consumersOnline" desc:"distinct consumer keys holding a stream"`
-	ClansLive            int     `json:"clansLive" desc:"clans with at least one identified plugin, as a count"`
-	ClansStreamed        int     `json:"clansStreamed" desc:"clans with at least one open stream, as a count"`
-	PlayersStreamed      int     `json:"playersStreamed" desc:"players with at least one open stream of their own, as a count"`
-	RevocationsHeld      int     `json:"revocationsHeld" desc:"revoked grants held until their expiry"`
-	EventsInPerSecond    float64 `json:"eventsInPerSecond" desc:"events accepted per second, 10 s window"`
-	EventsOutPerSecond   float64 `json:"eventsOutPerSecond" desc:"events delivered per second, 10 s window"`
-	BytesInPerSecond     float64 `json:"bytesInPerSecond" desc:"bytes received per second, 10 s window"`
-	BytesOutPerSecond    float64 `json:"bytesOutPerSecond" desc:"bytes sent per second, 10 s window"`
+	PluginsOnline        int     `json:"pluginsOnline" desc:"includes connections that have not identified a player"`
+	PluginsAuthenticated int     `json:"pluginsAuthenticated" desc:"connections that identified a player; two clients on one account count twice"`
+	StreamsOpen          int     `json:"streamsOpen" desc:"authenticated connections; a consumer opens one for each clan or player"`
+	ConsumersOnline      int     `json:"consumersOnline" desc:"distinct consumer keys, regardless of their number of streams"`
+	ClansLive            int     `json:"clansLive" desc:"clans with at least one identified plugin"`
+	ClansStreamed        int     `json:"clansStreamed" desc:"clans with at least one open stream"`
+	PlayersStreamed      int     `json:"playersStreamed" desc:"players with a personal stream; streams of their clans are not included"`
+	RevocationsHeld      int     `json:"revocationsHeld" desc:"a revoked grant is held until its expiry"`
+	EventsInPerSecond    float64 `json:"eventsInPerSecond" desc:"accepted events, 10 s average"`
+	EventsOutPerSecond   float64 `json:"eventsOutPerSecond" desc:"delivered events, 10 s average"`
+	BytesInPerSecond     float64 `json:"bytesInPerSecond" desc:"10 s average"`
+	BytesOutPerSecond    float64 `json:"bytesOutPerSecond" desc:"10 s average"`
 }
 
 type Totals struct {
-	PluginConnections     uint64            `json:"pluginConnections" desc:"connections plugins opened; a client that connects again counts again"`
-	PluginAuthentications uint64            `json:"pluginAuthentications" desc:"plugin connections that reported a player"`
-	StreamConnections     uint64            `json:"streamConnections" desc:"streams services opened; a service that connects again counts again"`
-	StreamAuthentications uint64            `json:"streamAuthentications" desc:"streams that proved their grant"`
-	EventsAccepted        uint64            `json:"eventsAccepted" desc:"plugin events accepted"`
-	EventsDelivered       uint64            `json:"eventsDelivered" desc:"event frames written to consumer streams"`
-	BytesIn               uint64            `json:"bytesIn" desc:"bytes received from plugins and consumers"`
-	BytesOut              uint64            `json:"bytesOut" desc:"bytes sent to plugins and consumers"`
-	Claims                map[string]uint64 `json:"claims" desc:"clan claims by outcome"`
-	PlayerClaims          map[string]uint64 `json:"playerClaims" desc:"requests for one player's own data by outcome"`
-	Verifies              map[string]uint64 `json:"verifies" desc:"name verifications by outcome"`
-	DataRequests          map[string]uint64 `json:"dataRequests" desc:"one-time member data requests by outcome"`
-	CommandRequests       map[string]uint64 `json:"commandRequests" desc:"command requests by outcome"`
-	Commands              map[string]uint64 `json:"commands" desc:"accepted commands by type"`
-	CommandFramesSent     uint64            `json:"commandFramesSent" desc:"command frames written to plugin sockets"`
-	Revokes               map[string]uint64 `json:"revokes" desc:"revoke requests by outcome"`
-	StreamsRevoked        uint64            `json:"streamsRevoked" desc:"streams closed by a revoke"`
+	PluginConnections     uint64            `json:"pluginConnections" desc:"every reconnect counts"`
+	PluginAuthentications uint64            `json:"pluginAuthentications" desc:"connections that identified a player, each counted once"`
+	StreamConnections     uint64            `json:"streamConnections" desc:"every reconnect counts"`
+	StreamAuthentications uint64            `json:"streamAuthentications" desc:"connections with a valid grant and proof of its private key"`
+	EventsAccepted        uint64            `json:"eventsAccepted" desc:"includes events without a connected consumer"`
+	EventsDelivered       uint64            `json:"eventsDelivered" desc:"counted once per receiving stream"`
+	BytesIn               uint64            `json:"bytesIn" desc:"plugin and consumer messages, without protocol overhead"`
+	BytesOut              uint64            `json:"bytesOut" desc:"plugin and consumer messages, without protocol overhead"`
+	Claims                map[string]uint64 `json:"claims" desc:"clan authorization requests by outcome"`
+	PlayerClaims          map[string]uint64 `json:"playerClaims" desc:"player authorization requests by outcome"`
+	Verifies              map[string]uint64 `json:"verifies" desc:"requests to confirm a player's name and account, by outcome"`
+	DataRequests          map[string]uint64 `json:"dataRequests" desc:"snapshots and time-limited windows requested by authorized services, by outcome"`
+	CommandRequests       map[string]uint64 `json:"commandRequests" desc:"command submissions by outcome, including rejected ones"`
+	Commands              map[string]uint64 `json:"commands" desc:"commands accepted for delivery, by type"`
+	CommandFramesSent     uint64            `json:"commandFramesSent" desc:"counted once per receiving plugin connection"`
+	Revokes               map[string]uint64 `json:"revokes" desc:"consumer-initiated grant revocations by outcome"`
+	StreamsRevoked        uint64            `json:"streamsRevoked" desc:"streams closed by consumer-initiated revocations"`
 }
 
 type Latency struct {
-	PluginPingP50Ms        *float64 `json:"pluginPingP50Ms" desc:"plugin ping round trip, median bucket bound; null before the first ping"`
-	PluginPingP95Ms        *float64 `json:"pluginPingP95Ms" desc:"plugin ping round trip, 95th percentile bucket bound; null before the first ping"`
-	PluginPingP99Ms        *float64 `json:"pluginPingP99Ms" desc:"plugin ping round trip, 99th percentile bucket bound; null before the first ping"`
-	StreamPingP50Ms        *float64 `json:"streamPingP50Ms" desc:"stream ping round trip, median bucket bound; null before the first pong"`
-	StreamPingP95Ms        *float64 `json:"streamPingP95Ms" desc:"stream ping round trip, 95th percentile bucket bound; null before the first pong"`
-	StreamPingP99Ms        *float64 `json:"streamPingP99Ms" desc:"stream ping round trip, 99th percentile bucket bound; null before the first pong"`
-	PluginSessionP50Second *float64 `json:"pluginSessionP50Seconds" desc:"closed plugin session length, median bucket bound; null before the first close"`
-	StreamSessionP50Second *float64 `json:"streamSessionP50Seconds" desc:"closed stream length, median bucket bound; null before the first close"`
+	PluginPingP50Ms        *float64 `json:"pluginPingP50Ms" desc:"-"`
+	PluginPingP95Ms        *float64 `json:"pluginPingP95Ms" desc:"-"`
+	PluginPingP99Ms        *float64 `json:"pluginPingP99Ms" desc:"-"`
+	StreamPingP50Ms        *float64 `json:"streamPingP50Ms" desc:"-"`
+	StreamPingP95Ms        *float64 `json:"streamPingP95Ms" desc:"-"`
+	StreamPingP99Ms        *float64 `json:"streamPingP99Ms" desc:"-"`
+	PluginSessionP50Second *float64 `json:"pluginSessionP50Seconds" desc:"closed connections only"`
+	StreamSessionP50Second *float64 `json:"streamSessionP50Seconds" desc:"closed streams only"`
 }
 
 type Health struct {
-	Refusals           map[string]uint64 `json:"refusals" desc:"plugin telemetry refused, by reason"`
-	PluginDisconnects  map[string]uint64 `json:"pluginDisconnects" desc:"plugin sockets closed, by cause"`
-	StreamDisconnects  map[string]uint64 `json:"streamDisconnects" desc:"consumer streams closed, by cause"`
-	StreamAuthFailures map[string]uint64 `json:"streamAuthFailures" desc:"stream handshakes refused, by reason"`
-	Duplicates         uint64            `json:"duplicates" desc:"replayed batches and repeated snapshots dropped"`
-	Throttled          uint64            `json:"throttled" desc:"frames refused by a rate limit"`
-	SlowConsumerDrops  uint64            `json:"slowConsumerDrops" desc:"events dropped for a full stream buffer"`
-	ProtocolRefusals   uint64            `json:"protocolRefusals" desc:"plugins refused for another protocol version"`
-	IdentityTimeouts   uint64            `json:"identityTimeouts" desc:"plugin connections closed with no player reported in time, as at the login screen or with no clan"`
-	DedupRatio         *float64          `json:"dedupRatio" desc:"duplicates over accepted plus duplicates; null before the first event"`
-	DeliveryRatio      *float64          `json:"deliveryRatio" desc:"delivered over delivered plus dropped; null before the first delivery"`
-	FanOutRatio        *float64          `json:"fanOutRatio" desc:"events delivered per event accepted; null before the first event"`
+	Refusals           map[string]uint64 `json:"refusals" desc:"refused telemetry by reason; a batch counts once"`
+	PluginDisconnects  map[string]uint64 `json:"pluginDisconnects" desc:"by cause"`
+	StreamDisconnects  map[string]uint64 `json:"streamDisconnects" desc:"by cause"`
+	StreamAuthFailures map[string]uint64 `json:"streamAuthFailures" desc:"by reason"`
+	Duplicates         uint64            `json:"duplicates" desc:"repeated batches and unchanged snapshots"`
+	Throttled          uint64            `json:"throttled" desc:"includes batches above the size limit; a batch counts once"`
+	SlowConsumerDrops  uint64            `json:"slowConsumerDrops" desc:"events discarded because a stream's buffer was full"`
+	ProtocolRefusals   uint64            `json:"protocolRefusals" desc:"-"`
+	IdentityTimeouts   uint64            `json:"identityTimeouts" desc:"plugin 1.0.0 causes these at the login screen and without a clan"`
+	DedupRatio         *float64          `json:"dedupRatio" desc:"duplicates / (accepted + duplicates)"`
+	DeliveryRatio      *float64          `json:"deliveryRatio" desc:"delivered / (delivered + slow-consumer drops)"`
+	FanOutRatio        *float64          `json:"fanOutRatio" desc:"delivered / accepted; events without a connected consumer lower it"`
 }
 
 type Process struct {
-	MemoryBytes uint64  `json:"memoryBytes" desc:"memory obtained from the system"`
-	HeapBytes   uint64  `json:"heapBytes" desc:"live heap"`
-	Goroutines  int     `json:"goroutines" desc:"running goroutines"`
-	GCCycles    uint32  `json:"gcCycles" desc:"completed garbage collections"`
-	GCPauseMs   float64 `json:"gcPauseMs" desc:"last garbage collection pause"`
-	OpenFiles   int     `json:"openFiles" desc:"open file descriptors"`
+	MemoryBytes uint64  `json:"memoryBytes" desc:"obtained by the Go runtime, including free pages"`
+	HeapBytes   uint64  `json:"heapBytes" desc:"includes garbage not yet collected"`
+	Goroutines  int     `json:"goroutines" desc:"-"`
+	GCCycles    uint32  `json:"gcCycles" desc:"-"`
+	GCPauseMs   float64 `json:"gcPauseMs" desc:"-"`
+	OpenFiles   int     `json:"openFiles" desc:"includes network connections"`
 }
 
 type SocketReading struct {

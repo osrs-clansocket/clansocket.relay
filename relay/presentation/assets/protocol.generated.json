@@ -2010,492 +2010,492 @@
     {
       "field": "relay",
       "type": "object",
-      "meaning": "what this relay is and how it is configured"
+      "meaning": ""
     },
     {
       "field": "relay.version",
       "type": "string",
-      "meaning": "release version"
+      "meaning": "relay release, numbered apart from the plugin's versions"
     },
     {
       "field": "relay.commit",
       "type": "string",
-      "meaning": "source revision"
+      "meaning": ""
     },
     {
       "field": "relay.builtAt",
       "type": "string",
-      "meaning": "source revision time"
+      "meaning": "commit time of the revision, not the time of the build"
     },
     {
       "field": "relay.goVersion",
       "type": "string",
-      "meaning": "Go toolchain"
+      "meaning": ""
     },
     {
       "field": "relay.protocolVersion",
       "type": "int",
-      "meaning": "plugin protocol version"
+      "meaning": "plugins that announce another version are refused"
     },
     {
       "field": "relay.contractSha256",
       "type": "string",
-      "meaning": "sha256 of the generated wire contract"
+      "meaning": "digest of the generated wire contract"
     },
     {
       "field": "relay.startedAtMs",
       "type": "int64",
-      "meaning": "start of the relay, kept across a handover, unix ms"
+      "meaning": "kept across a handover to a new release"
     },
     {
       "field": "relay.serverTimeMs",
       "type": "int64",
-      "meaning": "time of this snapshot, unix ms"
+      "meaning": "time of this snapshot"
     },
     {
       "field": "relay.signingKey",
       "type": "string",
-      "meaning": "grant signing public key, base64url ed25519"
+      "meaning": "Ed25519 public key that verifies grants, base64url"
     },
     {
       "field": "relay.signingKeyFingerprint",
       "type": "string",
-      "meaning": "sha256 of the signing public key, hex"
+      "meaning": "first 16 bytes of the key's SHA-256, hex"
     },
     {
       "field": "relay.grantLifetimeSeconds",
       "type": "int64",
-      "meaning": "lifetime of a claimed grant"
+      "meaning": "counted from the in-game approval"
     },
     {
       "field": "relay.limits",
       "type": "object",
-      "meaning": "operating limits"
+      "meaning": "connection, message, authentication and rate limits"
     },
     {
       "field": "relay.limits.identityFreshnessSeconds",
       "type": "int64",
-      "meaning": "age after which a plugin must identify again"
+      "meaning": "telemetry is refused once the last identity is older"
     },
     {
       "field": "relay.limits.unauthedBurst",
       "type": "float64",
-      "meaning": "frames an unidentified socket may send at once"
+      "meaning": "token-bucket capacity before identification; a message costs one token, and each event in it one more"
     },
     {
       "field": "relay.limits.unauthedRefillPerSecond",
       "type": "float64",
-      "meaning": "frame refill rate before identity"
+      "meaning": ""
     },
     {
       "field": "relay.limits.authedBurst",
       "type": "float64",
-      "meaning": "frames an identified socket may send at once"
+      "meaning": "token-bucket capacity after identification; a batch with more events is refused"
     },
     {
       "field": "relay.limits.authedRefillPerSecond",
       "type": "float64",
-      "meaning": "frame refill rate after identity"
+      "meaning": ""
     },
     {
       "field": "relay.limits.socketsPerAccount",
       "type": "int",
-      "meaning": "plugin sockets one account may hold"
+      "meaning": ""
     },
     {
       "field": "relay.limits.pluginFrameBytesMax",
       "type": "int64",
-      "meaning": "largest plugin frame"
+      "meaning": ""
     },
     {
       "field": "relay.limits.streamFrameBytesMax",
       "type": "int64",
-      "meaning": "largest consumer stream frame"
+      "meaning": "applies to frames a consumer sends, not to events it receives"
     },
     {
       "field": "relay.limits.streamBufferEvents",
       "type": "int",
-      "meaning": "events held for a slow stream before drops"
+      "meaning": "unsent events held per stream; further ones are dropped"
     },
     {
       "field": "relay.limits.identityTimeoutSeconds",
       "type": "int64",
-      "meaning": "time a plugin has to identify"
+      "meaning": "a plugin connection without an identity is then closed"
     },
     {
       "field": "relay.limits.pluginPingIntervalSeconds",
       "type": "int64",
-      "meaning": "plugin ping interval"
+      "meaning": ""
     },
     {
       "field": "relay.limits.pluginPongTimeoutSeconds",
       "type": "int64",
-      "meaning": "plugin pong deadline"
+      "meaning": "counted from an unanswered ping; the connection is then closed"
     },
     {
       "field": "relay.limits.streamAuthTimeoutSeconds",
       "type": "int64",
-      "meaning": "time a stream has to prove its grant"
+      "meaning": "covers the grant and the signed challenge"
     },
     {
       "field": "relay.limits.streamPingIntervalSeconds",
       "type": "int64",
-      "meaning": "stream ping interval"
+      "meaning": ""
     },
     {
       "field": "relay.limits.streamPongTimeoutSeconds",
       "type": "int64",
-      "meaning": "stream pong deadline"
+      "meaning": "counted from an unanswered ping; the stream is then closed"
     },
     {
       "field": "relay.limits.consentWaitSeconds",
       "type": "int64",
-      "meaning": "time a claim, verify or data request prompt waits for the player"
+      "meaning": "an unanswered in-game prompt then expires"
     },
     {
       "field": "relay.limits.upgradeBurst",
       "type": "float64",
-      "meaning": "plugin connections one address may open at once"
+      "meaning": "token-bucket capacity for connection attempts per address; it does not limit open connections"
     },
     {
       "field": "relay.limits.upgradeRefillPerSecond",
       "type": "float64",
-      "meaning": "plugin connection refill rate per address"
+      "meaning": ""
     },
     {
       "field": "relay.limits.consentBurst",
       "type": "float64",
-      "meaning": "prompts one clan, or one member for a data request, may receive at once"
+      "meaning": "token-bucket capacity for prompts to one clan or player, across all services"
     },
     {
       "field": "relay.limits.consentRefillPerSecond",
       "type": "float64",
-      "meaning": "prompt refill rate per clan and per member"
+      "meaning": ""
     },
     {
       "field": "relay.limits.promptBurst",
       "type": "float64",
-      "meaning": "claim and verify prompts one address may send at once to one clan or player"
+      "meaning": "token-bucket capacity for claim and verification prompts from one address to one clan or player"
     },
     {
       "field": "relay.limits.promptRefillPerSecond",
       "type": "float64",
-      "meaning": "claim and verify prompt refill rate per address and clan or player"
+      "meaning": ""
     },
     {
       "field": "relay.limits.dataRequestSecondsMax",
       "type": "int64",
-      "meaning": "longest wait for a snapshot, or longest window, of one data request"
+      "meaning": "applies to the wait for a snapshot and to the length of a window"
     },
     {
       "field": "relay.limits.dataRequestBytesMax",
       "type": "int64",
-      "meaning": "event bytes one data request collects before it answers"
+      "meaning": "event data collected for one request"
     },
     {
       "field": "live",
       "type": "object",
-      "meaning": "the relay at this moment"
+      "meaning": "current connections, and rates averaged over the last 10 s"
     },
     {
       "field": "live.pluginsOnline",
       "type": "int",
-      "meaning": "plugins connected at this moment, with and without an identity"
+      "meaning": "includes connections that have not identified a player"
     },
     {
       "field": "live.pluginsAuthenticated",
       "type": "int",
-      "meaning": "connected plugins whose game client reported a player"
+      "meaning": "connections that identified a player; two clients on one account count twice"
     },
     {
       "field": "live.streamsOpen",
       "type": "int",
-      "meaning": "open consumer streams"
+      "meaning": "authenticated connections; a consumer opens one for each clan or player"
     },
     {
       "field": "live.consumersOnline",
       "type": "int",
-      "meaning": "distinct consumer keys holding a stream"
+      "meaning": "distinct consumer keys, regardless of their number of streams"
     },
     {
       "field": "live.clansLive",
       "type": "int",
-      "meaning": "clans with at least one identified plugin, as a count"
+      "meaning": "clans with at least one identified plugin"
     },
     {
       "field": "live.clansStreamed",
       "type": "int",
-      "meaning": "clans with at least one open stream, as a count"
+      "meaning": "clans with at least one open stream"
     },
     {
       "field": "live.playersStreamed",
       "type": "int",
-      "meaning": "players with at least one open stream of their own, as a count"
+      "meaning": "players with a personal stream; streams of their clans are not included"
     },
     {
       "field": "live.revocationsHeld",
       "type": "int",
-      "meaning": "revoked grants held until their expiry"
+      "meaning": "a revoked grant is held until its expiry"
     },
     {
       "field": "live.eventsInPerSecond",
       "type": "float64",
-      "meaning": "events accepted per second, 10 s window"
+      "meaning": "accepted events, 10 s average"
     },
     {
       "field": "live.eventsOutPerSecond",
       "type": "float64",
-      "meaning": "events delivered per second, 10 s window"
+      "meaning": "delivered events, 10 s average"
     },
     {
       "field": "live.bytesInPerSecond",
       "type": "float64",
-      "meaning": "bytes received per second, 10 s window"
+      "meaning": "10 s average"
     },
     {
       "field": "live.bytesOutPerSecond",
       "type": "float64",
-      "meaning": "bytes sent per second, 10 s window"
+      "meaning": "10 s average"
     },
     {
       "field": "totals",
       "type": "object",
-      "meaning": "counts since the relay started"
+      "meaning": "counts since the relay started, kept across a handover"
     },
     {
       "field": "totals.pluginConnections",
       "type": "uint64",
-      "meaning": "connections plugins opened; a client that connects again counts again"
+      "meaning": "every reconnect counts"
     },
     {
       "field": "totals.pluginAuthentications",
       "type": "uint64",
-      "meaning": "plugin connections that reported a player"
+      "meaning": "connections that identified a player, each counted once"
     },
     {
       "field": "totals.streamConnections",
       "type": "uint64",
-      "meaning": "streams services opened; a service that connects again counts again"
+      "meaning": "every reconnect counts"
     },
     {
       "field": "totals.streamAuthentications",
       "type": "uint64",
-      "meaning": "streams that proved their grant"
+      "meaning": "connections with a valid grant and proof of its private key"
     },
     {
       "field": "totals.eventsAccepted",
       "type": "uint64",
-      "meaning": "plugin events accepted"
+      "meaning": "includes events without a connected consumer"
     },
     {
       "field": "totals.eventsDelivered",
       "type": "uint64",
-      "meaning": "event frames written to consumer streams"
+      "meaning": "counted once per receiving stream"
     },
     {
       "field": "totals.bytesIn",
       "type": "uint64",
-      "meaning": "bytes received from plugins and consumers"
+      "meaning": "plugin and consumer messages, without protocol overhead"
     },
     {
       "field": "totals.bytesOut",
       "type": "uint64",
-      "meaning": "bytes sent to plugins and consumers"
+      "meaning": "plugin and consumer messages, without protocol overhead"
     },
     {
       "field": "totals.claims",
       "type": "map[string]uint64",
-      "meaning": "clan claims by outcome"
+      "meaning": "clan authorization requests by outcome"
     },
     {
       "field": "totals.playerClaims",
       "type": "map[string]uint64",
-      "meaning": "requests for one player's own data by outcome"
+      "meaning": "player authorization requests by outcome"
     },
     {
       "field": "totals.verifies",
       "type": "map[string]uint64",
-      "meaning": "name verifications by outcome"
+      "meaning": "requests to confirm a player's name and account, by outcome"
     },
     {
       "field": "totals.dataRequests",
       "type": "map[string]uint64",
-      "meaning": "one-time member data requests by outcome"
+      "meaning": "snapshots and time-limited windows requested by authorized services, by outcome"
     },
     {
       "field": "totals.commandRequests",
       "type": "map[string]uint64",
-      "meaning": "command requests by outcome"
+      "meaning": "command submissions by outcome, including rejected ones"
     },
     {
       "field": "totals.commands",
       "type": "map[string]uint64",
-      "meaning": "accepted commands by type"
+      "meaning": "commands accepted for delivery, by type"
     },
     {
       "field": "totals.commandFramesSent",
       "type": "uint64",
-      "meaning": "command frames written to plugin sockets"
+      "meaning": "counted once per receiving plugin connection"
     },
     {
       "field": "totals.revokes",
       "type": "map[string]uint64",
-      "meaning": "revoke requests by outcome"
+      "meaning": "consumer-initiated grant revocations by outcome"
     },
     {
       "field": "totals.streamsRevoked",
       "type": "uint64",
-      "meaning": "streams closed by a revoke"
+      "meaning": "streams closed by consumer-initiated revocations"
     },
     {
       "field": "latency",
       "type": "object",
-      "meaning": "round trips and session lengths"
+      "meaning": "percentiles are upper bounds of histogram buckets; null before the first measurement"
     },
     {
       "field": "latency.pluginPingP50Ms",
       "type": "float64 or null",
-      "meaning": "plugin ping round trip, median bucket bound; null before the first ping"
+      "meaning": ""
     },
     {
       "field": "latency.pluginPingP95Ms",
       "type": "float64 or null",
-      "meaning": "plugin ping round trip, 95th percentile bucket bound; null before the first ping"
+      "meaning": ""
     },
     {
       "field": "latency.pluginPingP99Ms",
       "type": "float64 or null",
-      "meaning": "plugin ping round trip, 99th percentile bucket bound; null before the first ping"
+      "meaning": ""
     },
     {
       "field": "latency.streamPingP50Ms",
       "type": "float64 or null",
-      "meaning": "stream ping round trip, median bucket bound; null before the first pong"
+      "meaning": ""
     },
     {
       "field": "latency.streamPingP95Ms",
       "type": "float64 or null",
-      "meaning": "stream ping round trip, 95th percentile bucket bound; null before the first pong"
+      "meaning": ""
     },
     {
       "field": "latency.streamPingP99Ms",
       "type": "float64 or null",
-      "meaning": "stream ping round trip, 99th percentile bucket bound; null before the first pong"
+      "meaning": ""
     },
     {
       "field": "latency.pluginSessionP50Seconds",
       "type": "float64 or null",
-      "meaning": "closed plugin session length, median bucket bound; null before the first close"
+      "meaning": "closed connections only"
     },
     {
       "field": "latency.streamSessionP50Seconds",
       "type": "float64 or null",
-      "meaning": "closed stream length, median bucket bound; null before the first close"
+      "meaning": "closed streams only"
     },
     {
       "field": "health",
       "type": "object",
-      "meaning": "refusals, drops and disconnects"
+      "meaning": ""
     },
     {
       "field": "health.refusals",
       "type": "map[string]uint64",
-      "meaning": "plugin telemetry refused, by reason"
+      "meaning": "refused telemetry by reason; a batch counts once"
     },
     {
       "field": "health.pluginDisconnects",
       "type": "map[string]uint64",
-      "meaning": "plugin sockets closed, by cause"
+      "meaning": "by cause"
     },
     {
       "field": "health.streamDisconnects",
       "type": "map[string]uint64",
-      "meaning": "consumer streams closed, by cause"
+      "meaning": "by cause"
     },
     {
       "field": "health.streamAuthFailures",
       "type": "map[string]uint64",
-      "meaning": "stream handshakes refused, by reason"
+      "meaning": "by reason"
     },
     {
       "field": "health.duplicates",
       "type": "uint64",
-      "meaning": "replayed batches and repeated snapshots dropped"
+      "meaning": "repeated batches and unchanged snapshots"
     },
     {
       "field": "health.throttled",
       "type": "uint64",
-      "meaning": "frames refused by a rate limit"
+      "meaning": "includes batches above the size limit; a batch counts once"
     },
     {
       "field": "health.slowConsumerDrops",
       "type": "uint64",
-      "meaning": "events dropped for a full stream buffer"
+      "meaning": "events discarded because a stream's buffer was full"
     },
     {
       "field": "health.protocolRefusals",
       "type": "uint64",
-      "meaning": "plugins refused for another protocol version"
+      "meaning": ""
     },
     {
       "field": "health.identityTimeouts",
       "type": "uint64",
-      "meaning": "plugin connections closed with no player reported in time, as at the login screen or with no clan"
+      "meaning": "plugin 1.0.0 causes these at the login screen and without a clan"
     },
     {
       "field": "health.dedupRatio",
       "type": "float64 or null",
-      "meaning": "duplicates over accepted plus duplicates; null before the first event"
+      "meaning": "duplicates / (accepted + duplicates)"
     },
     {
       "field": "health.deliveryRatio",
       "type": "float64 or null",
-      "meaning": "delivered over delivered plus dropped; null before the first delivery"
+      "meaning": "delivered / (delivered + slow-consumer drops)"
     },
     {
       "field": "health.fanOutRatio",
       "type": "float64 or null",
-      "meaning": "events delivered per event accepted; null before the first event"
+      "meaning": "delivered / accepted; events without a connected consumer lower it"
     },
     {
       "field": "mix",
       "type": "map[string]uint64",
-      "meaning": "accepted events per plugin event type, relay-wide; unknown types count as other"
+      "meaning": "accepted events by type; unknown types count as other"
     },
     {
       "field": "process",
       "type": "object",
-      "meaning": "the relay process"
+      "meaning": ""
     },
     {
       "field": "process.memoryBytes",
       "type": "uint64",
-      "meaning": "memory obtained from the system"
+      "meaning": "obtained by the Go runtime, including free pages"
     },
     {
       "field": "process.heapBytes",
       "type": "uint64",
-      "meaning": "live heap"
+      "meaning": "includes garbage not yet collected"
     },
     {
       "field": "process.goroutines",
       "type": "int",
-      "meaning": "running goroutines"
+      "meaning": ""
     },
     {
       "field": "process.gcCycles",
       "type": "uint32",
-      "meaning": "completed garbage collections"
+      "meaning": ""
     },
     {
       "field": "process.gcPauseMs",
       "type": "float64",
-      "meaning": "last garbage collection pause"
+      "meaning": ""
     },
     {
       "field": "process.openFiles",
       "type": "int",
-      "meaning": "open file descriptors"
+      "meaning": "includes network connections"
     }
   ],
   "words": [
