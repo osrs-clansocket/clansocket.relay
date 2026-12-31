@@ -1,0 +1,28 @@
+[package]
+name = "insight"
+version = "0.1.0"
+edition = "2024"
+description = "Runs the ClanSocket relay's page in the browser: figures, charts, sections and tools."
+publish = false
+autobins = false
+
+[[bin]]
+name = "insight"
+path = "presentation/entrypoints/insight.entrypoint.rs"
+
+[dependencies]
+js-sys = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+wasm-bindgen = { workspace = true }
+web-sys = { workspace = true, features = [
+    "AbortSignal", "Clipboard", "Crypto", "CryptoKey", "CssStyleDeclaration", "Document", "DomException", "DomParser",
+    "DomRect", "DomTokenList", "Element", "Event", "EventSource", "EventTarget", "History", "HtmlButtonElement",
+    "HtmlDetailsElement", "HtmlElement", "HtmlInputElement", "HtmlTextAreaElement", "KeyboardEvent", "Location",
+    "MessageEvent", "Navigator", "Node", "NodeList", "RequestInit", "Response", "ScrollBehavior",
+    "ScrollIntoViewOptions", "ScrollLogicalPosition", "ScrollToOptions", "SubtleCrypto", "SupportedType", "Text",
+    "UrlSearchParams", "Window",
+] }
+
+[lints]
+workspace = true

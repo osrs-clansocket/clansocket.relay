@@ -1,0 +1,185 @@
+<!doctype html>
+<section aria-labelledby="relay-h">
+    <h2 id="relay-h">Relay</h2>
+    <p class="lead">
+        Build, grant signing key, operating limits and process state of the relay behind this page.
+    </p>
+    <div class="grid grid--wide">
+        <div class="card">
+            <h3>Build</h3>
+            <table>
+                <caption class="skip">
+                    Build information
+                </caption>
+                <tbody>
+                    <tr>
+                        <th scope="row">Version</th>
+                        <td data-k="relay.version">-</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Commit</th>
+                        <td class="key"><code data-k="relay.commit" data-copy="commit">-</code></td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Built</th>
+                        <td data-k="relay.builtAt">-</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Go</th>
+                        <td data-k="relay.goVersion">-</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Plugin protocol</th>
+                        <td data-k="relay.protocolVersion">-</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Contract sha256</th>
+                        <td class="key"><code data-k="relay.contractSha256" data-copy="contract hash">-</code></td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Started</th>
+                        <td data-k="relay.startedAtMs" data-f="time">-</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card">
+            <h3>Grants</h3>
+            <table>
+                <caption class="skip">
+                    Grant signing and lifetime
+                </caption>
+                <tbody>
+                    <tr>
+                        <th scope="row">Signing key</th>
+                        <td class="key"><code data-k="relay.signingKey" data-copy="signing key">-</code></td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Fingerprint</th>
+                        <td class="key"><code data-k="relay.signingKeyFingerprint" data-copy="fingerprint">-</code></td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Grant lifetime</th>
+                        <td data-k="relay.grantLifetimeSeconds" data-f="words">-</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Revoked grants held</th>
+                        <td data-k="live.revocationsHeld" data-f="count">-</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                The relay signs every grant with this key, so a service can verify one offline. Step 4 of the
+                <a href="#step-grant">consumer guide</a> has the code and a grant reader.
+            </p>
+        </div>
+        <div class="card">
+            <h3>Limits for services</h3>
+            <table class="facts">
+                <caption class="skip">
+                    Limits that affect a service
+                </caption>
+                <tbody>
+                    <tr>
+                        <th scope="row">Stream auth window</th>
+                        <td>
+                            <span data-k="relay.limits.streamAuthTimeoutSeconds" data-f="words">-</span> to send the
+                            grant and the proof, or the stream closes with 4001.
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Stream buffer</th>
+                        <td>
+                            <span data-k="relay.limits.streamBufferEvents" data-f="count">-</span> events wait for a
+                            slow reader. Events past that are dropped and counted on the Health tab.
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Stream frame</th>
+                        <td>
+                            A frame you send on the stream may be up to
+                            <span data-k="relay.limits.streamFrameBytesMax" data-f="bytes">-</span>.
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Ping and pong</th>
+                        <td>
+                            A ping every <span data-k="relay.limits.streamPingIntervalSeconds" data-f="words">-</span>.
+                            No pong for
+                            <span data-k="relay.limits.streamPongTimeoutSeconds" data-f="words">-</span> closes the
+                            stream.
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Consent wait</th>
+                        <td>
+                            A claim or verify request stays open for
+                            <span data-k="relay.limits.consentWaitSeconds" data-f="words">-</span> before it ends with
+                            504. The prompt of a data request waits as long, and ends with 403.
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Prompts per clan or player</th>
+                        <td>
+                            <span data-k="relay.limits.consentBurst" data-f="count">-</span> at once, then one every
+                            <span data-k="relay.limits.consentRefillPerSecond" data-f="interval">-</span>. More return
+                            429.
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Prompts per address</th>
+                        <td>
+                            <span data-k="relay.limits.promptBurst" data-f="count">-</span> claims or verifies at once
+                            for one clan or player, then one every
+                            <span data-k="relay.limits.promptRefillPerSecond" data-f="interval">-</span>.
+                            More return 429.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card">
+            <h3>All operating limits</h3>
+            <table>
+                <caption class="skip">
+                    Operating limits
+                </caption>
+                <tbody data-map="relay.limits" data-plain="units"></tbody>
+            </table>
+        </div>
+        <div class="card">
+            <h3>Process</h3>
+            <table>
+                <caption class="skip">
+                    Process figures
+                </caption>
+                <tbody>
+                    <tr>
+                        <th scope="row">Memory</th>
+                        <td data-k="process.memoryBytes" data-f="bytes">-</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Allocated heap</th>
+                        <td data-k="process.heapBytes" data-f="bytes">-</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Goroutines</th>
+                        <td data-k="process.goroutines" data-f="count">-</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Garbage collections</th>
+                        <td data-k="process.gcCycles" data-f="count">-</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Last GC pause</th>
+                        <td data-k="process.gcPauseMs" data-f="ms">-</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Open files</th>
+                        <td data-k="process.openFiles" data-f="count">-</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>

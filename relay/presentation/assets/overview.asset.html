@@ -1,0 +1,165 @@
+<!doctype html>
+<section class="home" aria-labelledby="home-h">
+    <div class="home__intro card">
+        <img class="home__badge" src="/assets/badge.asset.png" width="160" height="160" alt="" />
+        <div>
+            <h2 id="home-h">ClanSocket</h2>
+            <p class="home__line">
+                The relay carries live game events from the ClanSocket RuneLite plugin to the sites and services that a
+                player or a clan approved. Events are forwarded as they arrive and are never written to disk.
+            </p>
+            <dl class="home__facts">
+                <div>
+                    <dt>Uptime, 24 hours</dt>
+                    <dd data-home-uptime="24h">-</dd>
+                </div>
+                <div>
+                    <dt>Incidents, 90 days</dt>
+                    <dd data-home-incidents="90d">-</dd>
+                </div>
+                <div>
+                    <dt>Started</dt>
+                    <dd data-k="relay.startedAtMs" data-f="time">-</dd>
+                </div>
+                <div>
+                    <dt>Version</dt>
+                    <dd data-k="relay.version">-</dd>
+                </div>
+            </dl>
+        </div>
+    </div>
+
+    <nav class="home__audience" aria-label="Start here">
+        <a class="card home__link" href="#plugin"
+            ><span class="home__title">I play the game</span
+            ><span class="home__text"
+                >Install the plugin, choose what it sends, and approve the sites you want. You do not need a clan.</span
+            ></a
+        >
+        <a class="card home__link" href="https://github.com/osrs-clansocket/clansocket-plugin/wiki/Claim-Your-Clan"
+            ><span class="home__title">I lead a clan</span
+            ><span class="home__text"
+                >Approve the sites your clan uses with one in-game prompt, and see what they receive.</span
+            ></a
+        >
+        <a class="card home__link" href="#step-overview"
+            ><span class="home__title">I build a site</span
+            ><span class="home__text"
+                >Ask a player or a clan for approval, open the stream and send commands, step by step with
+                examples.</span
+            ></a
+        >
+    </nav>
+
+    <figure class="flow" data-flow="live" aria-labelledby="flow-caption">
+        <ol class="flow__lanes">
+            <li class="flow__node">
+                <span class="flow__name">Plugins in RuneLite</span
+                ><span class="flow__figure"><span data-k="live.pluginsOnline" data-f="count">-</span> online</span
+                ><span class="flow__note"><span data-k="live.eventsInPerSecond" data-f="rate">-</span> in</span>
+            </li>
+            <li class="flow__node">
+                <span class="flow__name">Relay</span
+                ><span class="flow__figure"><span data-k="live.clansLive" data-f="count">-</span> clans live</span
+                ><span class="flow__note">no event storage</span>
+            </li>
+            <li class="flow__node flow__node--store">
+                <span class="flow__name">Approved services</span
+                ><span class="flow__figure"><span data-k="live.streamsOpen" data-f="count">-</span> streams</span
+                ><span class="flow__note"><span data-k="live.eventsOutPerSecond" data-f="rate">-</span> out</span>
+            </li>
+        </ol>
+        <figcaption id="flow-caption">
+            Event flow from the plugins to approved services. Rates are averages over the last ten seconds. One event can
+            go out to several services, or to none.
+        </figcaption>
+    </figure>
+
+    <div class="grid home__live" aria-label="Live figures">
+        <div class="card">
+            <span class="card__label">Consumers online</span
+            ><span class="card__value" data-k="live.consumersOnline" data-f="count">-</span>
+        </div>
+        <div class="card">
+            <span class="card__label">Data in</span
+            ><span class="card__value" data-k="live.bytesInPerSecond" data-f="byterate">-</span>
+        </div>
+        <div class="card">
+            <span class="card__label">Median plugin ping</span
+            ><span class="card__value" data-k="latency.pluginPingP50Ms" data-f="ms">-</span>
+        </div>
+        <div class="card">
+            <span class="card__label">Events accepted</span
+            ><span class="card__value" data-k="totals.eventsAccepted" data-f="count">-</span>
+        </div>
+    </div>
+
+    <div class="grid grid--wide" data-home-trends="24h" hidden="hidden"></div>
+
+    <nav class="home__index" aria-label="Sections">
+        <a class="card home__link" href="#traffic"
+            ><span class="home__title">Traffic</span
+            ><span class="home__text"
+                >Connections, events and data, claims, commands and the event mix, kept across restarts.</span
+            ><span class="home__figure"><span data-k="totals.bytesIn" data-f="bytes">-</span> received</span></a
+        >
+        <a class="card home__link" href="#stability"
+            ><span class="home__title">Stability</span
+            ><span class="home__text">Uptime over 24 hours to 90 days, trend charts and every incident.</span
+            ><span class="home__figure"><span data-home-uptime-short="24h">-</span> uptime, 24 hours</span></a
+        >
+        <a class="card home__link" href="#health"
+            ><span class="home__title">Health</span
+            ><span class="home__text"
+                >What the relay refused, dropped or closed, and why, with ping and session lengths.</span
+            ><span class="home__figure"
+                ><span data-k="health.slowConsumerDrops" data-f="count">-</span> slow-consumer drops</span
+            ></a
+        >
+        <a class="card home__link" href="#relay"
+            ><span class="home__title">Relay</span
+            ><span class="home__text">Build, grant signing key, operating limits and the process.</span
+            ><span class="home__figure">Protocol <span data-k="relay.protocolVersion">-</span></span></a
+        >
+        <a class="card home__link" href="#plugin"
+            ><span class="home__title">Plugin</span
+            ><span class="home__text"
+                >Installation, each telemetry stream with its events, and what every prompt grants.</span
+            ><span class="home__figure">RuneLite Plugin Hub</span></a
+        >
+        <a class="card home__link" href="#consumers"
+            ><span class="home__title">Consumers</span
+            ><span class="home__text">The sites built on the relay, and how a service becomes one.</span
+            ><span class="home__figure"><span data-home-consumers="count">-</span> listed</span></a
+        >
+        <a class="card home__link" href="#api"
+            ><span class="home__title">API</span
+            ><span class="home__text"
+                >Every route, command, frame, plugin event and stats field, generated from the relay's types.</span
+            ><span class="home__figure">Generated reference</span></a
+        >
+        <a class="card home__link" href="#privacy"
+            ><span class="home__title">Privacy</span
+            ><span class="home__text">Where data goes, what is retained and for how long, and the privacy policy.</span
+            ><span class="home__figure">No events stored</span></a
+        >
+    </nav>
+
+    <div class="card" data-home-recent="incidents" hidden="hidden">
+        <h3>Recent incidents</h3>
+        <table>
+            <caption class="skip">
+                Recent incidents
+            </caption>
+            <thead>
+                <tr>
+                    <th scope="col">Started</th>
+                    <th scope="col">Length</th>
+                    <th scope="col">Cause</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+        <p><a href="#stability">All incidents</a></p>
+    </div>
+</section>

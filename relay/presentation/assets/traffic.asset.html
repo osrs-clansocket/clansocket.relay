@@ -1,0 +1,194 @@
+<!doctype html>
+<section aria-labelledby="traffic-h">
+    <h2 id="traffic-h">Traffic</h2>
+    <p class="lead">
+        Open connections come first. Every other figure is a cumulative count since
+        <span data-k="sinceMs" data-f="time">-</span> that survives relay restarts. Reconnecting clients add to these
+        counts, so they measure neither unique players nor installs.
+    </p>
+    <div class="grid">
+        <div class="card">
+            <span class="card__label">Plugins online</span
+            ><span class="card__value" data-k="live.pluginsOnline" data-f="count">-</span>
+        </div>
+        <div class="card">
+            <span class="card__label">Identified plugins</span
+            ><span class="card__value" data-k="live.pluginsAuthenticated" data-f="count">-</span>
+        </div>
+    </div>
+    <div class="grid">
+        <div class="card">
+            <span class="card__label">Plugin connections opened</span
+            ><span class="card__value" data-k="totals.pluginConnections" data-f="count">-</span>
+        </div>
+        <div class="card">
+            <span class="card__label">Plugin identifications</span
+            ><span class="card__value" data-k="totals.pluginAuthentications" data-f="count">-</span>
+        </div>
+        <div class="card">
+            <span class="card__label">Stream connections opened</span
+            ><span class="card__value" data-k="totals.streamConnections" data-f="count">-</span>
+        </div>
+        <div class="card">
+            <span class="card__label">Stream authentications</span
+            ><span class="card__value" data-k="totals.streamAuthentications" data-f="count">-</span>
+        </div>
+        <div class="card">
+            <span class="card__label">Events accepted</span
+            ><span class="card__value" data-k="totals.eventsAccepted" data-f="count">-</span>
+        </div>
+        <div class="card">
+            <span class="card__label">Events delivered</span
+            ><span class="card__value" data-k="totals.eventsDelivered" data-f="count">-</span>
+        </div>
+        <div class="card">
+            <span class="card__label">Data received</span
+            ><span class="card__value" data-k="totals.bytesIn" data-f="bytes">-</span>
+        </div>
+        <div class="card">
+            <span class="card__label">Data sent</span
+            ><span class="card__value" data-k="totals.bytesOut" data-f="bytes">-</span>
+        </div>
+        <div class="card">
+            <span class="card__label">Command deliveries</span
+            ><span class="card__value" data-k="totals.commandFramesSent" data-f="count">-</span>
+        </div>
+        <div class="card">
+            <span class="card__label">Streams revoked</span
+            ><span class="card__value" data-k="totals.streamsRevoked" data-f="count">-</span>
+        </div>
+    </div>
+    <div class="grid grid--wide">
+        <div class="card">
+            <h3>Clan claims</h3>
+            <table>
+                <caption class="skip">
+                    Clan claims by outcome
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Outcome</th>
+                        <th scope="col">Count</th>
+                    </tr>
+                </thead>
+                <tbody
+                    data-map="totals.claims"
+                    data-empty="No claims yet. Outcomes appear here: completed, no plugin online, timed out, withdrawn, rate-limited, bad request."
+                ></tbody>
+            </table>
+        </div>
+        <div class="card">
+            <h3>Player claims</h3>
+            <table>
+                <caption class="skip">
+                    Player claims by outcome
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Outcome</th>
+                        <th scope="col">Count</th>
+                    </tr>
+                </thead>
+                <tbody
+                    data-map="totals.playerClaims"
+                    data-empty="No service has asked a single player yet. Outcomes appear here with the same names as claims."
+                ></tbody>
+            </table>
+        </div>
+        <div class="card">
+            <h3>Name verifications</h3>
+            <table>
+                <caption class="skip">
+                    Name verifications by outcome
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Outcome</th>
+                        <th scope="col">Count</th>
+                    </tr>
+                </thead>
+                <tbody
+                    data-map="totals.verifies"
+                    data-empty="No name verifications yet. Outcomes appear here with the same names as claims."
+                ></tbody>
+            </table>
+        </div>
+        <div class="card">
+            <h3>Data requests</h3>
+            <table>
+                <caption class="skip">
+                    Data requests by outcome
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Outcome</th>
+                        <th scope="col">Count</th>
+                    </tr>
+                </thead>
+                <tbody
+                    data-map="totals.dataRequests"
+                    data-empty="No data requests yet. Outcomes appear here: completed, declined, no plugin online, plugin outdated, rate-limited, unauthorized, bad request."
+                ></tbody>
+            </table>
+        </div>
+        <div class="card">
+            <h3>Commands by type</h3>
+            <table>
+                <caption class="skip">
+                    Accepted commands by type
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Command</th>
+                        <th scope="col">Count</th>
+                    </tr>
+                </thead>
+                <tbody
+                    data-map="totals.commands"
+                    data-empty="No commands yet. Each accepted command counts here by type: broadcast, clan reminder, clan config push."
+                ></tbody>
+            </table>
+        </div>
+        <div class="card">
+            <h3>Command requests</h3>
+            <table>
+                <caption class="skip">
+                    Command requests by outcome
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Outcome</th>
+                        <th scope="col">Count</th>
+                    </tr>
+                </thead>
+                <tbody
+                    data-map="totals.commandRequests"
+                    data-empty="No command requests yet. Outcomes appear here: completed, unauthorized, bad request."
+                ></tbody>
+            </table>
+        </div>
+        <div class="card">
+            <h3>Revoke requests</h3>
+            <table>
+                <caption class="skip">
+                    Revoke requests by outcome
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Outcome</th>
+                        <th scope="col">Count</th>
+                    </tr>
+                </thead>
+                <tbody
+                    data-map="totals.revokes"
+                    data-empty="No revokes yet. Outcomes appear here: completed, unauthorized, bad request."
+                ></tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card">
+        <h3>Event mix</h3>
+        <p class="mix__note">Share of all accepted events by type.</p>
+        <ul class="mix" data-mix="mix" aria-label="Accepted events by type"></ul>
+    </div>
+</section>

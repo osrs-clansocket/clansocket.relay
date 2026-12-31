@@ -1,0 +1,734 @@
+{
+  "source": "dir:../plugin",
+  "protocolVersion": 1,
+  "sends": [
+    {
+      "type": "batch",
+      "fields": [
+        "events",
+        "tick"
+      ]
+    },
+    {
+      "type": "claim_consent_response",
+      "fields": [
+        "action",
+        "clanProof",
+        "requestId"
+      ]
+    },
+    {
+      "type": "clan_config_request",
+      "fields": []
+    },
+    {
+      "type": "data_request_items",
+      "fields": [
+        "items",
+        "requestId"
+      ]
+    },
+    {
+      "type": "data_request_response",
+      "fields": [
+        "action",
+        "clanProof",
+        "requestId"
+      ]
+    },
+    {
+      "type": "hello",
+      "fields": [
+        "protocolVersion",
+        "token"
+      ]
+    },
+    {
+      "type": "player_consent_response",
+      "fields": [
+        "action",
+        "clanProof",
+        "requestId"
+      ]
+    },
+    {
+      "type": "player_grants",
+      "fields": [
+        "accountHash",
+        "grantIds"
+      ]
+    },
+    {
+      "type": "rsn_verify_response",
+      "fields": [
+        "action",
+        "clanProof",
+        "requestId"
+      ]
+    }
+  ],
+  "events": [
+    {
+      "type": "bank_close",
+      "fields": [
+        "bankValue",
+        "changes",
+        "durationMs",
+        "hash",
+        "items",
+        "netValue",
+        "where"
+      ]
+    },
+    {
+      "type": "bank_open",
+      "fields": [
+        "hash",
+        "items"
+      ]
+    },
+    {
+      "type": "boosts",
+      "fields": [
+        "boosts",
+        "hash"
+      ]
+    },
+    {
+      "type": "chat",
+      "fields": [
+        "channel",
+        "eventTs",
+        "kind",
+        "senderRsn",
+        "text",
+        "world"
+      ]
+    },
+    {
+      "type": "clan_roster",
+      "fields": [
+        "clanName",
+        "fingerprint",
+        "members"
+      ]
+    },
+    {
+      "type": "clan_titles_snapshot",
+      "fields": [
+        "clanName",
+        "fingerprint",
+        "titles"
+      ]
+    },
+    {
+      "type": "clue_completed",
+      "fields": [
+        "cluesCompletedBefore",
+        "tier",
+        "total",
+        "where"
+      ]
+    },
+    {
+      "type": "clue_opened",
+      "fields": [
+        "itemId",
+        "itemName",
+        "tier",
+        "where"
+      ]
+    },
+    {
+      "type": "collection_log_entry",
+      "fields": [
+        "category",
+        "itemId",
+        "itemName",
+        "sourceKind",
+        "where"
+      ]
+    },
+    {
+      "type": "collection_log_snapshot",
+      "fields": [
+        "hash",
+        "itemCount",
+        "items"
+      ]
+    },
+    {
+      "type": "combat_achievement_completed",
+      "fields": [
+        "bossId",
+        "bossName",
+        "name",
+        "points",
+        "pointsBefore",
+        "taskId",
+        "taskType",
+        "tier"
+      ]
+    },
+    {
+      "type": "combat_achievements_catalog",
+      "fields": [
+        "hash",
+        "tasks"
+      ]
+    },
+    {
+      "type": "combat_achievements_snapshot",
+      "fields": [
+        "completedTasks",
+        "hash",
+        "tierCounts",
+        "totalCompleted"
+      ]
+    },
+    {
+      "type": "container",
+      "fields": [
+        "containerLabel",
+        "hash",
+        "items"
+      ]
+    },
+    {
+      "type": "container_delta",
+      "fields": [
+        "cause",
+        "changes",
+        "containerLabel"
+      ]
+    },
+    {
+      "type": "damage_dealt",
+      "fields": [
+        "amount",
+        "attackStyle",
+        "hitsplatName",
+        "hitsplatType",
+        "targetId",
+        "targetKind",
+        "targetName"
+      ]
+    },
+    {
+      "type": "damage_taken",
+      "fields": [
+        "amount",
+        "hitsplatName",
+        "hitsplatType",
+        "sourceId",
+        "sourceKind",
+        "sourceName"
+      ]
+    },
+    {
+      "type": "death",
+      "fields": [
+        "area",
+        "causeCategory",
+        "causeCombatLevel",
+        "causeId",
+        "causeKind",
+        "causeName",
+        "hpBefore",
+        "plane",
+        "regionId",
+        "regionName",
+        "respawnArea",
+        "respawnPlane",
+        "respawnRegionId",
+        "respawnRegionName",
+        "respawnX",
+        "respawnY",
+        "world",
+        "x",
+        "y"
+      ]
+    },
+    {
+      "type": "diaries",
+      "fields": [
+        "diaries",
+        "hash"
+      ]
+    },
+    {
+      "type": "diary_completed",
+      "fields": [
+        "diariesCompletedBefore",
+        "region",
+        "tier",
+        "where"
+      ]
+    },
+    {
+      "type": "farming_patch",
+      "fields": [
+        "value",
+        "varbitId",
+        "where"
+      ]
+    },
+    {
+      "type": "identity",
+      "fields": [
+        "accountHash",
+        "accountType",
+        "activity",
+        "clanJoinedAt",
+        "clanMemberCount",
+        "clanName",
+        "clanOnlineCount",
+        "clanRank",
+        "pluginVersion",
+        "rsn",
+        "schemaVersion",
+        "sessionStart",
+        "world",
+        "worldTypes"
+      ]
+    },
+    {
+      "type": "interacting",
+      "fields": [
+        "targetId",
+        "targetKind",
+        "targetName"
+      ]
+    },
+    {
+      "type": "level_up",
+      "fields": [
+        "level",
+        "levelBefore",
+        "skill",
+        "where",
+        "xpBefore",
+        "xpGained"
+      ]
+    },
+    {
+      "type": "location",
+      "fields": [
+        "area",
+        "plane",
+        "region",
+        "regionName",
+        "x",
+        "y"
+      ]
+    },
+    {
+      "type": "login_state",
+      "fields": [
+        "state"
+      ]
+    },
+    {
+      "type": "loot",
+      "fields": [
+        "items",
+        "kc",
+        "source",
+        "sourceId",
+        "sourceLevel",
+        "sourceType",
+        "where"
+      ]
+    },
+    {
+      "type": "menu_action",
+      "fields": [
+        "action",
+        "id",
+        "option",
+        "target",
+        "targetKind"
+      ]
+    },
+    {
+      "type": "pet_drop",
+      "fields": [
+        "message",
+        "petItemId",
+        "petName",
+        "sourceId",
+        "sourceKind",
+        "sourceName",
+        "trigger",
+        "where"
+      ]
+    },
+    {
+      "type": "prayers",
+      "fields": [
+        "active",
+        "hash"
+      ]
+    },
+    {
+      "type": "quest_completed",
+      "fields": [
+        "id",
+        "name",
+        "questsCompletedBefore",
+        "where"
+      ]
+    },
+    {
+      "type": "quests",
+      "fields": [
+        "hash",
+        "quests"
+      ]
+    },
+    {
+      "type": "rune_pouch",
+      "fields": [
+        "hash",
+        "slots"
+      ]
+    },
+    {
+      "type": "slayer",
+      "fields": [
+        "area",
+        "areaName",
+        "bossId",
+        "bossName",
+        "count",
+        "countOriginal",
+        "hash",
+        "master",
+        "masterName",
+        "points",
+        "target",
+        "targetName",
+        "tasksCompleted",
+        "wildyTasksCompleted"
+      ]
+    },
+    {
+      "type": "stats",
+      "fields": [
+        "hash",
+        "skills"
+      ]
+    },
+    {
+      "type": "status_effect",
+      "fields": [
+        "active",
+        "effect",
+        "where"
+      ]
+    },
+    {
+      "type": "vitals",
+      "fields": [
+        "energy",
+        "hitpoints",
+        "maxHitpoints",
+        "maxPrayer",
+        "prayer",
+        "spec",
+        "weight"
+      ]
+    },
+    {
+      "type": "world_hop",
+      "fields": [
+        "fromWorld",
+        "toWorld"
+      ]
+    },
+    {
+      "type": "xp_gained",
+      "fields": [
+        "delta",
+        "skill",
+        "xp"
+      ]
+    }
+  ],
+  "receives": [
+    "ack",
+    "broadcast",
+    "claim_consent_cancelled",
+    "claim_consent_request",
+    "clan_config_push",
+    "clan_reminder",
+    "data_request",
+    "data_request_cancelled",
+    "identity_ok",
+    "player_consent_cancelled",
+    "player_consent_request",
+    "player_grant",
+    "refused",
+    "reidentify",
+    "rsn_verify_cancelled",
+    "rsn_verify_request",
+    "welcome"
+  ],
+  "fieldNames": [
+    "action",
+    "clanName",
+    "event",
+    "events",
+    "expiresAt",
+    "grantId",
+    "grantIds",
+    "items",
+    "message",
+    "mode",
+    "origin",
+    "payload",
+    "reason",
+    "requestId",
+    "requestedClanName",
+    "requestedRsn",
+    "requester",
+    "requestingDisplayName",
+    "resend",
+    "run",
+    "seconds",
+    "seq",
+    "sessionId",
+    "switch",
+    "switches",
+    "type"
+  ],
+  "switches": [
+    {
+      "name": "Skills snapshot",
+      "key": "streamSkillsSnapshot",
+      "hidden": true,
+      "compact": true,
+      "events": [
+        "stats"
+      ]
+    },
+    {
+      "name": "XP gains",
+      "key": "streamXpGains",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "xp_gained"
+      ]
+    },
+    {
+      "name": "Level-ups",
+      "key": "streamLevelUps",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "level_up"
+      ]
+    },
+    {
+      "name": "Combat",
+      "key": "streamCombat",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "damage_dealt",
+        "damage_taken",
+        "interacting"
+      ]
+    },
+    {
+      "name": "Death",
+      "key": "streamDeath",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "death"
+      ]
+    },
+    {
+      "name": "Slayer",
+      "key": "streamSlayer",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "slayer"
+      ]
+    },
+    {
+      "name": "Vitals",
+      "key": "streamVitals",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "vitals"
+      ]
+    },
+    {
+      "name": "Prayer",
+      "key": "streamPrayer",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "prayers"
+      ]
+    },
+    {
+      "name": "Stat boosts",
+      "key": "streamBoosts",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "boosts"
+      ]
+    },
+    {
+      "name": "Status effects",
+      "key": "streamStatusEffects",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "status_effect"
+      ]
+    },
+    {
+      "name": "Location",
+      "key": "streamLocation",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "location",
+        "world_hop"
+      ]
+    },
+    {
+      "name": "Inventory",
+      "key": "streamInventory",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "container",
+        "container_delta"
+      ]
+    },
+    {
+      "name": "Bank",
+      "key": "streamBank",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "bank_close",
+        "bank_open"
+      ]
+    },
+    {
+      "name": "Rune pouch",
+      "key": "streamRunePouch",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "rune_pouch"
+      ]
+    },
+    {
+      "name": "Loot",
+      "key": "streamLoot",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "loot"
+      ]
+    },
+    {
+      "name": "Pet drops",
+      "key": "streamPetDrops",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "pet_drop"
+      ]
+    },
+    {
+      "name": "Quests",
+      "key": "streamQuests",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "quest_completed",
+        "quests"
+      ]
+    },
+    {
+      "name": "Diaries",
+      "key": "streamDiaries",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "diaries",
+        "diary_completed"
+      ]
+    },
+    {
+      "name": "Clues",
+      "key": "streamClues",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "clue_completed",
+        "clue_opened"
+      ]
+    },
+    {
+      "name": "Collection log",
+      "key": "streamCollectionLog",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "collection_log_entry",
+        "collection_log_snapshot"
+      ]
+    },
+    {
+      "name": "Combat achievements",
+      "key": "streamCombatAchievements",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "combat_achievement_completed",
+        "combat_achievements_catalog",
+        "combat_achievements_snapshot"
+      ]
+    },
+    {
+      "name": "Clan chat",
+      "key": "sendClanChat",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "chat"
+      ]
+    },
+    {
+      "name": "Menu actions",
+      "key": "streamMenuActions",
+      "hidden": false,
+      "compact": false,
+      "events": [
+        "menu_action"
+      ]
+    },
+    {
+      "name": "Farming patches",
+      "key": "streamFarming",
+      "hidden": false,
+      "compact": true,
+      "events": [
+        "farming_patch"
+      ]
+    }
+  ]
+}

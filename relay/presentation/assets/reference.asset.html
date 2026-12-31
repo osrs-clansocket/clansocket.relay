@@ -1,0 +1,23 @@
+<!doctype html>
+<section aria-labelledby="api-h">
+    <h2 id="api-h">API reference</h2>
+    <p class="lead">
+        Every route, frame, event and field, generated from the relay's wire types and the plugin's published source.
+        The <a href="#step-overview">Consumers</a> tab has the integration guide, and
+        <a href="/assets/contract.generated.json"><code>/assets/contract.generated.json</code></a> holds the same
+        contract for code generators and tests.
+    </p>
+    <div class="api">
+        <nav class="api__nav" aria-label="Reference sections">
+            <label class="tool__label" for="api-search">Search routes, events and fields</label>
+            <input id="api-search" class="tool__input" type="search" autocomplete="off" data-api-search />
+            <p class="meta" role="status" data-api-count></p>
+            <ol class="api__index" data-api-index></ol>
+        </nav>
+        <div class="contract card" data-contract="generated">
+            <p class="notice">
+                The reference stands on <a href="/assets/protocol.generated.html">a page of its own</a>.
+            </p>
+        </div>
+    </div>
+</section>

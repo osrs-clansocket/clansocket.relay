@@ -1,0 +1,293 @@
+<!doctype html>
+<section aria-labelledby="plugin-h">
+    <h2 id="plugin-h">Plugin</h2>
+    <p class="lead">
+        The ClanSocket plugin for RuneLite sends telemetry about your own character to this relay over an encrypted
+        connection. The relay forwards it live to two groups: services you approved yourself, and services approved for
+        your clan by its Owner or a Deputy Owner. Clan membership is optional.
+    </p>
+    <div class="grid grid--wide">
+        <div class="card">
+            <h3>Install</h3>
+            <ol class="steps">
+                <li>In RuneLite's configuration, open the Plugin Hub and install <q>ClanSocket</q>.</li>
+                <li>
+                    Review the stream switches in the ClanSocket side panel before you log in. Every stream starts
+                    enabled, Location included.
+                </li>
+                <li>
+                    Log in to the game. The plugin connects to <code>wss://ws.clansocket.com/data</code> and reports
+                    your account, along with your clan if you have one.
+                </li>
+            </ol>
+        </div>
+        <div class="card">
+            <h3>Boundaries</h3>
+            <p>
+                <strong>Other players.</strong> The plugin does not report the names of players around you. Other
+                people's names occur in clan data alone: the roster, the senders of clan chat, and the text of chat
+                messages and clan broadcasts.
+            </p>
+            <p>
+                <strong>Game input.</strong> The plugin observes the game, with one exception. While the Collection log
+                stream is on, opening your collection log triggers the log's own Search once, which lists every item for
+                the snapshot.
+            </p>
+            <p>
+                <strong>Destination.</strong> All data goes to one relay, which is this one unless you enter another
+                address under <q>Network customization</q>. A relay you switch to also receives the identifiers of
+                approvals you gave earlier.
+            </p>
+            <p>
+                Source:
+                <a href="https://github.com/osrs-clansocket/clansocket-plugin"
+                    >github.com/osrs-clansocket/clansocket-plugin</a
+                >, BSD 2-Clause licence.
+            </p>
+        </div>
+    </div>
+</section>
+
+<section aria-labelledby="streams-h">
+    <h2 id="streams-h">Telemetry</h2>
+    <p class="lead">
+        Telemetry is divided into streams, and the side panel has a switch for each one except the skills snapshot,
+        which only your clan's approved service can turn off, in Clan mode. Disabling a stream excludes all later
+        events, although events already queued are still sent. Enabling it again transmits a current snapshot where the
+        stream has one, never the activity in between. A data request you confirm can include a disabled stream for its
+        duration.
+    </p>
+    <div class="card">
+        <h3>Identity and membership, without a switch</h3>
+        <p>
+            The relay uses these to route your events. Without a clan or an approved service, the plugin sends only the
+            identity and the login state.
+        </p>
+        <table class="facts">
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>What it holds</th>
+                    <th>Events</th>
+                </tr>
+            </thead>
+            <tbody data-streams="always">
+                <tr>
+                    <td colspan="3" class="empty">Loading.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="card">
+        <h3>Streams</h3>
+        <div class="filter">
+            <label class="tool__label" for="stream-filter">Find a stream or an event</label>
+            <input id="stream-filter" class="tool__input" type="search" autocomplete="off" data-streams-filter />
+            <div class="filter__chips" data-streams-groups role="group" aria-label="Show a group"></div>
+        </div>
+        <table class="facts">
+            <thead>
+                <tr>
+                    <th>Switch</th>
+                    <th>Group</th>
+                    <th>What it sends</th>
+                    <th>Events</th>
+                </tr>
+            </thead>
+            <tbody data-streams="switches">
+                <tr>
+                    <td colspan="4" class="empty">Loading.</td>
+                </tr>
+            </tbody>
+        </table>
+        <p class="meta" role="status" data-streams-count></p>
+    </div>
+</section>
+
+<section aria-labelledby="panel-h">
+    <h2 id="panel-h">Prompts and approvals</h2>
+    <p class="lead">
+        A service gains access only through a prompt in the side panel that names it. Approvals differ in whose data they
+        cover, who may confirm them and how they end. Enabling Location again and switching to Clan mode also
+        require confirmation.
+    </p>
+    <div class="grid grid--wide">
+        <figure class="mock" aria-labelledby="mock-caption">
+            <div class="mock__panel" aria-hidden="true">
+                <div class="mock__head">
+                    <img class="mock__title" src="/assets/logo.asset.svg" width="72" height="10" alt="" /><span
+                        class="mock__sub"
+                        >connected · Iron Foundry</span>
+                </div>
+                <div class="mock__banner">
+                    <div class="mock__banner-head"><span>clan claim request</span><span>0:54 left</span></div>
+                    <p>
+                        My Clan Site wants to claim clan '<b>iron foundry</b>' as rsn '<b>Zezima</b>' on clansocket.com.
+                        It then receives the clan's live events for 180 days. The plugin cannot end that earlier.
+                    </p>
+                    <div class="mock__actions">
+                        <span class="mock__confirm">Confirm</span><span class="mock__reject">Reject</span>
+                    </div>
+                </div>
+                <ul class="mock__switches">
+                    <li><span>Combat</span><span class="mock__on">on</span></li>
+                    <li><span>XP gains</span><span class="mock__on">on</span></li>
+                    <li><span>Location</span><span class="mock__off">off</span></li>
+                    <li><span>Bank</span><span class="mock__on">on</span></li>
+                    <li><span>Clan chat</span><span class="mock__on">on</span></li>
+                </ul>
+            </div>
+            <figcaption id="mock-caption">
+                Illustration of the side panel with an open clan claim request and its remaining time.
+            </figcaption>
+        </figure>
+        <div class="card">
+            <h3>The prompts</h3>
+            <table class="facts">
+                <thead>
+                    <tr>
+                        <th>Prompt</th>
+                        <th>Who sees it</th>
+                        <th>What Confirm does</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Your own data</td>
+                        <td>You, with or without a clan.</td>
+                        <td>
+                            Grants the service your enabled streams for
+                            <span data-k="relay.grantLifetimeSeconds" data-f="words">180 days</span>, excluding clan
+                            chat, the member list and rank titles. The panel lists the approval, and Stop ends it.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Clan claim request</td>
+                        <td>Every online member. Approval requires the Owner or a Deputy Owner.</td>
+                        <td>
+                            Grants the service the enabled streams of every member who runs the plugin, for
+                            <span data-k="relay.grantLifetimeSeconds" data-f="words">180 days</span>. Only the service
+                            can revoke it earlier. Members control their share through their own switches.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Name verify request</td>
+                        <td>The player logged in with the named RuneScape name.</td>
+                        <td>
+                            Links your RuneScape name and account hash to your user account at the service. It grants no
+                            access to telemetry.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Data request</td>
+                        <td>
+                            You, when a service that you or your clan already approved asks for specific data.
+                        </td>
+                        <td>
+                            Sends the streams named in the prompt, disabled ones included, as one snapshot or for up to
+                            <span data-k="relay.limits.dataRequestSecondsMax" data-f="words">5 minutes</span>. Your
+                            switches stay as they are. Stop ends the sharing, though an item already queued can still
+                            be sent.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Enable Location sharing</td>
+                        <td>
+                            You, when you or your clan's settings enable Location again. A preset you load yourself
+                            enables it without this prompt.
+                        </td>
+                        <td>Resumes sending your position.</td>
+                    </tr>
+                    <tr>
+                        <td>Hand config to clan managers</td>
+                        <td>You, when you switch the panel to Clan mode.</td>
+                        <td>
+                            Lets your clan's approved services manage your stream switches. Your presets stay saved but
+                            locked until you return to Manual.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <p>
+                The requesting service is the one named at the start of a prompt. <q>clansocket.com</q>, which claim and
+                name prompts mention as well, is only the relay. Rejected and expired prompts grant no access.
+            </p>
+        </div>
+    </div>
+</section>
+
+<section aria-labelledby="versions-h">
+    <h2 id="versions-h">Version compatibility</h2>
+    <p class="lead">
+        This page describes plugin version 1.2.0. The side panel shows the version you run, and restarting RuneLite
+        installs an update.
+    </p>
+    <div class="card">
+        <table class="facts">
+            <caption class="skip">
+                Differences between plugin versions
+            </caption>
+            <thead>
+                <tr>
+                    <th scope="col">Version</th>
+                    <th scope="col">Difference from 1.2.0</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <th scope="row">1.0.0</th>
+                    <td>
+                        Telemetry requires a clan, and there are no personal approvals or data requests. With Location
+                        off, events such as loot, level-ups and deaths still carry their position. With Inventory off,
+                        worn items and the seed vault are still sent. An inventory change can contain the name of a
+                        player you clicked. Only disabling the plugin stops these three.
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section aria-labelledby="trouble-h">
+    <h2 id="trouble-h">Troubleshooting</h2>
+    <div class="grid grid--wide">
+        <div class="card">
+            <h3>The panel says Offline</h3>
+            <p>
+                The plugin keeps retrying while it shows Offline. If the top of this page reports the relay as
+                reachable, clear the <q>WebSocket URL</q> setting under Network customization to restore the default
+                address, and check that your network allows secure connections on port 443.
+            </p>
+        </div>
+        <div class="card">
+            <h3>The connection drops at once</h3>
+            <p>
+                The relay refuses a plugin with an older protocol. Update ClanSocket from the Plugin Hub. The
+                <a href="#health">Health</a> tab counts these refusals as outdated plugins.
+            </p>
+        </div>
+        <div class="card">
+            <h3>No prompt appears</h3>
+            <p>
+                A request for your own data or name reaches only the RuneScape name the service entered, and a clan
+                claim reaches the clan's online members. Both need the character logged in with the plugin. They expire
+                after <span data-k="relay.limits.consentWaitSeconds" data-f="words">60 seconds</span>, and the service
+                then has to ask again.
+            </p>
+        </div>
+        <div class="card">
+            <h3>Some loot is missing</h3>
+            <p>
+                Loot from chests, raids, clues and pickpocketing depends on RuneLite's Loot Tracker plugin. Enable it to
+                include those sources. NPC drops do not need it.
+            </p>
+        </div>
+        <div class="card">
+            <h3>Stop sending data</h3>
+            <p>
+                Disable individual streams in the side panel, or disable the plugin to stop all telemetry. Neither
+                deletes what a service already received. That request goes to the service.
+            </p>
+        </div>
+    </div>
+</section>

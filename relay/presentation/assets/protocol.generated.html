@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ClanSocket API reference</title>
+<link rel="icon" type="image/x-icon" href="/assets/icon.asset.ico" />
+<link rel="stylesheet" href="/assets/theme.asset.css" />
+<link rel="stylesheet" href="/assets/insight.asset.css" />
+<link rel="stylesheet" href="/assets/guide.asset.css" />
+</head>
+<body>
+<main class="contract">
+<h1>ClanSocket API reference</h1>
+<p class="lead">The page of the relay is <a href="/">clansocket.com</a>.</p>
+<h3 id="api-hosts" data-index>Hosts</h3>
+<table><caption class="skip">Hosts</caption><thead><tr><th scope="col">Address</th><th scope="col">Use</th></tr></thead><tbody><tr><td data-label="Address"><code>https://api.clansocket.com</code></td><td data-label="Use">HTTP requests: claim, verify, commands, revoke, data requests, stats</td></tr><tr><td data-label="Address"><code>wss://ws.clansocket.com/v1/clans/{clanId}/stream</code></td><td data-label="Use">Consumer event stream</td></tr><tr><td data-label="Address"><code>wss://ws.clansocket.com/v1/players/{accountHash}/stream</code></td><td data-label="Use">Consumer event stream of a player</td></tr><tr><td data-label="Address"><code>wss://ws.clansocket.com/data</code></td><td data-label="Use">Plugin socket</td></tr><tr><td data-label="Address"><code>https://clansocket.com</code></td><td data-label="Use">This page, the status badge and the history</td></tr></tbody></table>
+<h3 id="api-auth" data-index>Authentication</h3>
+<table><caption class="skip">Authentication</caption><thead><tr><th scope="col">Scheme</th><th scope="col">Where</th><th scope="col">How</th></tr></thead><tbody><tr><td data-label="Scheme"><code>Grant</code></td><td data-label="Where"><code>X-ClanSocket-Grant</code> header, or the <code>grant</code> of the stream&#39;s <code>auth</code> frame</td><td data-label="How">Two base64url parts joined by a dot: the payload <code>clan name \n consumer key \n issued at ms \n expires at ms</code>, and the relay&#39;s Ed25519 signature over it. A player&#39;s grant holds a key of the account in place of the clan name. The relay checks the signature, the expiry, the clan or the account in the path and its revocation list.</td></tr><tr><td data-label="Scheme"><code>Possession proof</code></td><td data-label="Where">the stream&#39;s <code>proof</code> frame</td><td data-label="How">Your Ed25519 signature over the UTF-8 bytes of the <code>nonce</code> string from the <code>challenge</code> frame, base64url, checked against the consumer key inside the grant.</td></tr><tr><td data-label="Scheme"><code>Request signature</code></td><td data-label="Where"><code>X-ClanSocket-Timestamp</code> and <code>X-ClanSocket-Signature</code> headers</td><td data-label="How">Your Ed25519 signature over <code>timestamp \n body</code>, base64url. The timestamp is unix milliseconds within 30 seconds of the relay&#39;s clock, and the body is at most 64 KiB.</td></tr><tr><td data-label="Scheme"><code>In-game consent</code></td><td data-label="Where">claim, verify and data requests</td><td data-label="How">The relay asks the plugin and waits for a player to confirm. A clan&#39;s claim needs an Owner or Deputy Owner. A player&#39;s claim and a verify need the player with the requested name. None of them takes a credential. A data request also needs the grant and a request signature, and the member it names confirms one prompt for every listed switch.</td></tr></tbody></table>
+<h3 id="api-errors" data-index>Status codes</h3>
+<p>Every error is a status code with an empty body. A refused data request also names its reason.</p>
+<table><caption class="skip">Status codes</caption><thead><tr><th scope="col">Route</th><th scope="col">Status</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Route"><code>POST /v1/clans/{clanId}/claim</code></td><td data-label="Status">200</td><td data-label="Meaning">confirmed in game</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">400</td><td data-label="Meaning">an empty clan id, a body that is not JSON, or a missing or malformed field</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">409</td><td data-label="Meaning">no matching player is online with the plugin</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">429</td><td data-label="Meaning">too many prompts for this clan or name in a short time</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">504</td><td data-label="Meaning">nobody confirmed in time; a rejected prompt also ends here</td></tr><tr><td data-label="Route"><code>POST /v1/clans/{clanId}/verify</code></td><td data-label="Status">200</td><td data-label="Meaning">confirmed in game</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">400</td><td data-label="Meaning">an empty clan id, a body that is not JSON, or a missing or malformed field</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">409</td><td data-label="Meaning">no matching player is online with the plugin</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">429</td><td data-label="Meaning">too many prompts for this clan or name in a short time</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">504</td><td data-label="Meaning">nobody confirmed in time; a rejected prompt also ends here</td></tr><tr><td data-label="Route"><code>POST /v1/verify</code></td><td data-label="Status">200</td><td data-label="Meaning">confirmed in game</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">400</td><td data-label="Meaning">an empty clan id, a body that is not JSON, or a missing or malformed field</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">409</td><td data-label="Meaning">no matching player is online with the plugin</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">429</td><td data-label="Meaning">too many prompts for this clan or name in a short time</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">504</td><td data-label="Meaning">nobody confirmed in time; a rejected prompt also ends here</td></tr><tr><td data-label="Route"><code>POST /v1/clans/{clanId}/commands</code></td><td data-label="Status">200</td><td data-label="Meaning">accepted</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">400</td><td data-label="Meaning">an empty clan id or a body the route does not accept</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">401</td><td data-label="Meaning">the grant is invalid, expired, revoked or for another clan; the timestamp is out of range; or the signature does not verify</td></tr><tr><td data-label="Route"><code>POST /v1/clans/{clanId}/revoke</code></td><td data-label="Status">200</td><td data-label="Meaning">accepted</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">400</td><td data-label="Meaning">an empty clan id or a body the route does not accept</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">401</td><td data-label="Meaning">the grant is invalid, expired, revoked or for another clan; the timestamp is out of range; or the signature does not verify</td></tr><tr><td data-label="Route"><code>POST /v1/clans/{clanId}/data-requests</code></td><td data-label="Status">200</td><td data-label="Meaning">the member confirmed; <code>items</code> holds what the plugin sent, <code>sent</code> and <code>missing</code> name the switches that did and did not deliver</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">400</td><td data-label="Meaning">an empty clan id, no <code>accountHash</code>, an empty, unknown or repeated switch, a <code>mode</code> other than snapshot or window, or <code>seconds</code> outside 1 to 300</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">401</td><td data-label="Meaning">the grant is invalid, expired, revoked or for another clan; the timestamp is out of range; or the signature does not verify</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">403</td><td data-label="Meaning"><code>{reason: declined}</code>: the member rejected the prompt, or did not answer it in time</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">409</td><td data-label="Meaning"><code>{reason: not_connected}</code>: the member has no plugin socket in this clan, or logged out before any item arrived</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">426</td><td data-label="Meaning">the member&#39;s plugin is older than the version that answers a data request</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">429</td><td data-label="Meaning">too many prompts for this clan or this member, or the member already has an open request</td></tr><tr><td data-label="Route"><code>POST /v1/players/claim</code></td><td data-label="Status">200</td><td data-label="Meaning">the player confirmed in game</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">400</td><td data-label="Meaning">a body that is not JSON, or a missing or malformed field</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">409</td><td data-label="Meaning">no player with that name is online with the plugin</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">426</td><td data-label="Meaning">the player&#39;s plugin is older than 1.2.0</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">429</td><td data-label="Meaning">too many prompts for this name in a short time</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">504</td><td data-label="Meaning">the player did not confirm in time; a rejected prompt also ends here</td></tr><tr><td data-label="Route"><code>GET /v1/players/{accountHash}/stream</code></td><td data-label="Status">400</td><td data-label="Meaning">an empty account hash, before the upgrade</td></tr><tr><td data-label="Route"><code>POST /v1/players/{accountHash}/commands, /revoke</code></td><td data-label="Status">200</td><td data-label="Meaning">accepted; <code>delivered</code> is 0 once the player ended the approval</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">400</td><td data-label="Meaning">a body the route does not accept, or a command only a clan&#39;s grant may send</td></tr><tr><td data-label="Route"><code></code></td><td data-label="Status">401</td><td data-label="Meaning">the grant is invalid, expired, revoked or for another player; the timestamp is out of range; or the signature does not verify</td></tr><tr><td data-label="Route"><code>POST /v1/players/{accountHash}/data-requests</code></td><td data-label="Status">409</td><td data-label="Meaning"><code>{reason: not_connected}</code>: the player is offline or ended the approval. The other answers are those of a clan&#39;s data request</td></tr><tr><td data-label="Route"><code>GET /v1/clans/{clanId}/stream</code></td><td data-label="Status">400</td><td data-label="Meaning">an empty clan id, before the upgrade</td></tr><tr><td data-label="Route"><code>public GET routes</code></td><td data-label="Status">429</td><td data-label="Meaning">too many requests from one address</td></tr><tr><td data-label="Route"><code>GET /v1/stats/stream</code></td><td data-label="Status">503</td><td data-label="Meaning">the reader cap is reached</td></tr><tr><td data-label="Route"><code>GET /v1/history, /v1/incidents, /v1/totals</code></td><td data-label="Status">502</td><td data-label="Meaning">the watchdog is unreachable</td></tr></tbody></table>
+<h3 id="api-close" data-index>Stream close codes</h3>
+<table><caption class="skip">Stream close codes</caption><thead><tr><th scope="col">Code</th><th scope="col">Reason</th></tr></thead><tbody><tr><td data-label="Code"><code>4001</code></td><td data-label="Reason">no grant and proof within the auth window</td></tr><tr><td data-label="Code"><code>1008 auth failed</code></td><td data-label="Reason">after <code>auth_fail</code>: the grant or the proof was refused</td></tr><tr><td data-label="Code"><code>1008 grant revoked</code></td><td data-label="Reason">the grant was revoked while the stream was open, or the player ended it in the plugin</td></tr><tr><td data-label="Code"><code>1011 pong timeout</code></td><td data-label="Reason">no WebSocket pong frame answered a ping within the pong deadline</td></tr></tbody></table>
+<h3 id="api-stream" data-index>Stream frames</h3>
+<table><caption class="skip">Stream frames</caption><thead><tr><th scope="col">Frame</th><th scope="col">Direction</th><th scope="col">Fields</th></tr></thead><tbody><tr><td data-label="Frame"><code>auth</code></td><td data-label="Direction">consumer to relay</td><td data-label="Fields"><code>grant</code></td></tr><tr><td data-label="Frame"><code>challenge</code></td><td data-label="Direction">relay to consumer</td><td data-label="Fields"><code>nonce</code>, a base64url string</td></tr><tr><td data-label="Frame"><code>proof</code></td><td data-label="Direction">consumer to relay</td><td data-label="Fields"><code>signature</code>, over the nonce string as received</td></tr><tr><td data-label="Frame"><code>auth_ok</code></td><td data-label="Direction">relay to consumer</td><td data-label="Fields">none</td></tr><tr><td data-label="Frame"><code>auth_fail</code></td><td data-label="Direction">relay to consumer</td><td data-label="Fields"><code>reason</code>: <code>auth expected</code>, <code>invalid-grant</code>, <code>proof expected</code>, <code>invalid-proof</code></td></tr><tr><td data-label="Frame"><code>event</code></td><td data-label="Direction">relay to consumer</td><td data-label="Fields"><code>event</code> (the event type), <code>id</code>, <code>accountHash</code>, <code>data</code> (the plugin&#39;s event object)</td></tr><tr><td data-label="Frame"><code>subscribe</code></td><td data-label="Direction">consumer to relay</td><td data-label="Fields"><code>events</code>, a list of event types that replaces the filter</td></tr><tr><td data-label="Frame"><code>unsubscribe</code></td><td data-label="Direction">consumer to relay</td><td data-label="Fields"><code>events</code>, removed from the filter; an empty filter delivers every type</td></tr></tbody></table>
+<h3 id="api-endpoints" data-index>Endpoints</h3>
+<details class="ref" data-search><summary><span class="ref__method">WS</span> <code>/data</code> <span class="ref__note">game identity (accountHash, clanName, clanRank)</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>game identity (accountHash, clanName, clanRank)</dd><dt>Request</dt><dd>hello, batch, claim_consent_response, player_consent_response, player_grants, rsn_verify_response, clan_config_request, data_request_response, data_request_items</dd><dt>Response</dt><dd>welcome, identity_ok, ack {seq} for each accepted batch, refused {seq, reason, resend: pause|identity|never} for a batch the relay took no event of, reidentify, error, and relay-to-plugin commands; a batch carries {seq, run, origin}, and one at or below its account&#39;s highest origin of the run is acknowledged and dropped</dd></dl>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">WS</span> <code>/v1/clans/{clanId}/stream</code> <span class="ref__note">grant + possession proof, refused once revoked</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>grant + possession proof, refused once revoked</dd><dt>Request</dt><dd>auth, proof, subscribe, unsubscribe; pong control frames</dd><dt>Response</dt><dd>challenge, auth_ok, auth_fail, event {event, id, accountHash, data}; ping control frames; closed on revoke</dd></dl>
+<pre class="code__single" data-lang="text"><code>→ {&#34;type&#34;:&#34;auth&#34;,&#34;grant&#34;:&#34;&lt;grant&gt;&#34;}
+← {&#34;type&#34;:&#34;challenge&#34;,&#34;nonce&#34;:&#34;k3n9…&#34;}
+→ {&#34;type&#34;:&#34;proof&#34;,&#34;signature&#34;:&#34;&lt;base64url signature over the nonce string&gt;&#34;}
+← {&#34;type&#34;:&#34;auth_ok&#34;}
+← {&#34;type&#34;:&#34;event&#34;,&#34;event&#34;:&#34;xp_gained&#34;,&#34;id&#34;:&#34;…&#34;,&#34;accountHash&#34;:&#34;4519273648123&#34;,&#34;data&#34;:{&#34;type&#34;:&#34;xp_gained&#34;,&#34;skill&#34;:&#34;ATTACK&#34;,&#34;xp&#34;:13034431,&#34;delta&#34;:120}}
+← ping control frame
+→ pong control frame, sent by your WebSocket client</code></pre>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">POST</span> <code>/v1/clans/{clanId}/commands</code> <span class="ref__note">grant + request signature</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>grant + request signature</dd><dt>Request</dt><dd>{type, payload, accountHash?}; accountHash addresses one member&#39;s sockets</dd><dt>Response</dt><dd>{data:{delivered}}</dd></dl>
+<pre class="code__single" data-lang="shell"><code>BODY=&#39;{&#34;type&#34;:&#34;broadcast&#34;,&#34;payload&#34;:{&#34;message&#34;:&#34;Clan event starts in 10 minutes.&#34;}}&#39;
+TS=$(date +%s%3N)
+SIG=$(printf &#39;%s\n%s&#39; &#34;$TS&#34; &#34;$BODY&#34; | openssl pkeyutl -sign -inkey consumer.pem -rawin | basenc --base64url | tr -d &#39;=\n&#39;)
+curl -sS -X POST https://api.clansocket.com/v1/clans/iron%20foundry/commands \
+  -H &#39;Content-Type: application/json&#39; -H &#34;X-ClanSocket-Grant: $GRANT&#34; \
+  -H &#34;X-ClanSocket-Timestamp: $TS&#34; -H &#34;X-ClanSocket-Signature: $SIG&#34; -d &#34;$BODY&#34;
+
+{&#34;data&#34;:{&#34;delivered&#34;:3}}</code></pre>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">POST</span> <code>/v1/clans/{clanId}/revoke</code> <span class="ref__note">grant + request signature</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>grant + request signature</dd><dt>Request</dt><dd>{}</dd><dt>Response</dt><dd>{data:{revoked, closed}}; the grant is refused until its expiry, held in memory</dd></dl>
+<pre class="code__single" data-lang="json"><code>{&#34;data&#34;:{&#34;revoked&#34;:true,&#34;closed&#34;:1}}</code></pre>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">POST</span> <code>/v1/clans/{clanId}/claim</code> <span class="ref__note">in-game owner or deputy consent</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>in-game owner or deputy consent</dd><dt>Request</dt><dd>{consumerKey, requestingName, requestedRsn}</dd><dt>Response</dt><dd>{data:{grant, confirmedBy:{rsn, clanRank}, clanProof}} · 409 · 429 · 504</dd></dl>
+<pre class="code__single" data-lang="shell"><code>curl -sS -X POST https://api.clansocket.com/v1/clans/iron%20foundry/claim \
+  -H &#39;Content-Type: application/json&#39; \
+  -d &#39;{&#34;consumerKey&#34;:&#34;&lt;your base64url public key&gt;&#34;,&#34;requestingName&#34;:&#34;My Clan Site&#34;,&#34;requestedRsn&#34;:&#34;Zezima&#34;}&#39;
+
+{&#34;data&#34;:{&#34;grant&#34;:&#34;&lt;grant&gt;&#34;,&#34;confirmedBy&#34;:{&#34;rsn&#34;:&#34;Zezima&#34;,&#34;clanRank&#34;:&#34;Owner&#34;},&#34;clanProof&#34;:{&#34;roster&#34;:{…},&#34;titles&#34;:{…}}}}</code></pre>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">POST</span> <code>/v1/clans/{clanId}/verify</code> <span class="ref__note">in-game rsn holder consent</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>in-game rsn holder consent</dd><dt>Request</dt><dd>{requestedRsn, requestingName}</dd><dt>Response</dt><dd>{data:{rsn, accountHash}} · 409 · 429 · 504</dd></dl>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">POST</span> <code>/v1/verify</code> <span class="ref__note">in-game rsn holder consent, any clan or none</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>in-game rsn holder consent, any clan or none</dd><dt>Request</dt><dd>{requestedRsn, requestingName}</dd><dt>Response</dt><dd>{data:{rsn, accountHash}} · 409 · 429 · 504</dd></dl>
+<pre class="code__single" data-lang="shell"><code>curl -sS -X POST https://api.clansocket.com/v1/verify \
+  -H &#39;Content-Type: application/json&#39; \
+  -d &#39;{&#34;requestedRsn&#34;:&#34;Zezima&#34;,&#34;requestingName&#34;:&#34;My Clan Site&#34;}&#39;
+
+{&#34;data&#34;:{&#34;rsn&#34;:&#34;Zezima&#34;,&#34;accountHash&#34;:&#34;4519273648123&#34;}}</code></pre>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">POST</span> <code>/v1/clans/{clanId}/data-requests</code> <span class="ref__note">grant + request signature, then the member&#39;s in-game consent</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>grant + request signature, then the member&#39;s in-game consent</dd><dt>Request</dt><dd>{accountHash, requestingName, requester, switches, mode: snapshot|window, seconds: 1..300}; one member, one prompt for every listed switch</dd><dt>Response</dt><dd>{data:{items:[{switch, event, data}], sent, missing}} · 403 {reason:declined} · 409 {reason:not_connected} · 426 · 429; held open through the prompt and then <code>seconds</code>; nothing is stored and no item reaches a clan stream</dd></dl>
+<pre class="code__single" data-lang="json"><code>→ {&#34;accountHash&#34;:&#34;4519273648123&#34;,&#34;requestingName&#34;:&#34;My Clan Site&#34;,&#34;requester&#34;:&#34;Clan owner Zezima&#34;,&#34;switches&#34;:[&#34;streamSkillsSnapshot&#34;,&#34;streamBank&#34;],&#34;mode&#34;:&#34;snapshot&#34;,&#34;seconds&#34;:60}
+
+← {&#34;data&#34;:{&#34;items&#34;:[{&#34;switch&#34;:&#34;streamSkillsSnapshot&#34;,&#34;event&#34;:&#34;stats&#34;,&#34;data&#34;:{&#34;type&#34;:&#34;stats&#34;,&#34;hash&#34;:&#34;…&#34;,&#34;skills&#34;:[…]}}],&#34;sent&#34;:[&#34;streamSkillsSnapshot&#34;],&#34;missing&#34;:[&#34;streamBank&#34;]}}</code></pre>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">POST</span> <code>/v1/players/claim</code> <span class="ref__note">in-game consent of the player with that name, any clan or none</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>in-game consent of the player with that name, any clan or none</dd><dt>Request</dt><dd>{consumerKey, requestingName, requestedRsn}</dd><dt>Response</dt><dd>{data:{grant, rsn, accountHash}} · 409 · 426 · 429 · 504</dd></dl>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">WS</span> <code>/v1/players/{accountHash}/stream</code> <span class="ref__note">the player&#39;s grant + possession proof, refused once revoked</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>the player&#39;s grant + possession proof, refused once revoked</dd><dt>Request</dt><dd>as on a clan&#39;s stream</dd><dt>Response</dt><dd>as on a clan&#39;s stream, with this player&#39;s events alone. Clan chat, the roster and the rank titles stay out, and the stream is silent once the player ends the approval</dd></dl>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">POST</span> <code>/v1/players/{accountHash}/commands</code> <span class="ref__note">the player&#39;s grant + request signature</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>the player&#39;s grant + request signature</dd><dt>Request</dt><dd>{type: broadcast, payload}</dd><dt>Response</dt><dd>{data:{delivered}}</dd></dl>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">POST</span> <code>/v1/players/{accountHash}/revoke</code> <span class="ref__note">the player&#39;s grant + request signature</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>the player&#39;s grant + request signature</dd><dt>Request</dt><dd>{}</dd><dt>Response</dt><dd>{data:{revoked, closed}}</dd></dl>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">POST</span> <code>/v1/players/{accountHash}/data-requests</code> <span class="ref__note">the player&#39;s grant + request signature, then the player&#39;s in-game consent</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>the player&#39;s grant + request signature, then the player&#39;s in-game consent</dd><dt>Request</dt><dd>as for a clan, with the <code>accountHash</code> of the path</dd><dt>Response</dt><dd>as for a clan</dd></dl>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">GET</span> <code>/v1/stats</code> <span class="ref__note">none, rate-limited per address</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>none, rate-limited per address</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>the relay-wide <code>Stats</code> snapshot as JSON; no clan, member or payload data</dd></dl>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">SSE</span> <code>/v1/stats/stream</code> <span class="ref__note">none, rate-limited per address, capped readers (503)</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>none, rate-limited per address, capped readers (503)</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd><code>event: stats</code> frames carrying the <code>Stats</code> snapshot, sent on change and at most once per second</dd></dl>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">GET</span> <code>/v1/history?range=24h|7d|30d|90d</code> <span class="ref__note">none, rate-limited per address</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>none, rate-limited per address</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>uptime share, peaks, at most 288 merged samples and one row per day for the range, from the watchdog beside the relay</dd></dl>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">GET</span> <code>/v1/incidents</code> <span class="ref__note">none, rate-limited per address</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>none, rate-limited per address</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>every unreachable, slow and restart incident of the last 90 days, newest first, with the uptime share of each range and of each day, from the watchdog</dd></dl>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">GET</span> <code>/v1/totals</code> <span class="ref__note">none, rate-limited per address</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>none, rate-limited per address</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>the counts of the relay&#39;s earlier runs and of the present one, from the watchdog. Their sum outlives a restart</dd></dl>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">GET</span> <code>/v1/status.svg</code> <span class="ref__note">none, rate-limited per address</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>none, rate-limited per address</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>an SVG badge with the relay state, the plugins online and the 24-hour uptime from the watchdog; other sites may embed it</dd></dl>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">GET</span> <code>/</code> <span class="ref__note">none</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>none</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>the relay insight page; its assets under <code>/assets/</code>, self-hosted, under a self-only content security policy and cross-origin isolation</dd></dl>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">GET</span> <code>/.well-known/security.txt</code> <span class="ref__note">none</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>none</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>the security contact</dd></dl>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">GET</span> <code>/llms.txt</code> <span class="ref__note">none</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>none</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>a short text for an agent that reads the site, with links to the reference and the figures</dd></dl>
+</details>
+<details class="ref" data-search><summary><span class="ref__method">GET</span> <code>/llms/reference.md</code> <span class="ref__note">none</span></summary>
+<dl class="ref__facts"><dt>Auth</dt><dd>none</dd><dt>Request</dt><dd>none</dd><dt>Response</dt><dd>this contract as Markdown</dd></dl>
+</details>
+<h3 id="api-commands" data-index>Consumer commands</h3>
+<table><caption class="skip">Consumer commands</caption><thead><tr><th scope="col">Command</th><th scope="col">Payload fields</th></tr></thead><tbody><tr><td data-label="Command"><code>broadcast</code></td><td data-label="Payload fields">message</td></tr><tr><td data-label="Command"><code>clan_config_push</code></td><td data-label="Payload fields">the consumer&#39;s <code>payload</code> object, carried as the frame&#39;s <code>payload</code></td></tr><tr><td data-label="Command"><code>clan_reminder</code></td><td data-label="Payload fields">reason, clanName</td></tr></tbody></table>
+<h3 id="api-events" data-index>Plugin events, protocol 1</h3>
+<p>Each event reaches your stream as the <code>data</code> of an <code>event</code> frame. Open an event to see its fields and an example.</p>
+<details class="ref" id="event-bank_close" data-search><summary><code>bank_close</code> <span class="ref__note">The player closed the bank. Sent with the Bank switch.</span></summary>
+<table><caption class="skip">bank_close fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>bankValue</code></td><td data-label="Type">integer</td><td data-label="Meaning">Value of the whole bank in coins.</td></tr><tr><td data-label="Field"><code>changes</code></td><td data-label="Type">ItemChange[]</td><td data-label="Meaning">What changed while the bank was open.</td></tr><tr><td data-label="Field"><code>durationMs</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>hash</code></td><td data-label="Type">string</td><td data-label="Meaning">Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type.</td></tr><tr><td data-label="Field"><code>items</code></td><td data-label="Type">Item[]</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>netValue</code></td><td data-label="Type">integer</td><td data-label="Meaning">Value of the changes in coins.</td></tr><tr><td data-label="Field"><code>where</code></td><td data-label="Type">Where</td><td data-label="Meaning">Where the player was when it happened.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;bank_close&#34;,
+  &#34;hash&#34;: &#34;5e1f…&#34;,
+  &#34;items&#34;: [
+    {
+      &#34;id&#34;: 995,
+      &#34;qty&#34;: 1250000,
+      &#34;name&#34;: &#34;Coins&#34;,
+      &#34;price&#34;: 1,
+      &#34;slot&#34;: 0,
+      &#34;bankTab&#34;: 0
+    }
+  ],
+  &#34;changes&#34;: [
+    {
+      &#34;id&#34;: 995,
+      &#34;qty&#34;: 50000,
+      &#34;name&#34;: &#34;Coins&#34;,
+      &#34;price&#34;: 1
+    }
+  ],
+  &#34;durationMs&#34;: 41200,
+  &#34;netValue&#34;: 50000,
+  &#34;bankValue&#34;: 98450000,
+  &#34;where&#34;: {
+    &#34;world&#34;: 302,
+    &#34;x&#34;: 3185,
+    &#34;y&#34;: 3436,
+    &#34;plane&#34;: 0,
+    &#34;regionId&#34;: 12854,
+    &#34;regionName&#34;: &#34;Varrock&#34;,
+    &#34;area&#34;: &#34;Varrock&#34;
+  }
+}</code></pre>
+</details>
+<details class="ref" id="event-bank_open" data-search><summary><code>bank_open</code> <span class="ref__note">The player opened the bank. Sent with the Bank switch.</span></summary>
+<table><caption class="skip">bank_open fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>hash</code></td><td data-label="Type">string</td><td data-label="Meaning">Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type.</td></tr><tr><td data-label="Field"><code>items</code></td><td data-label="Type">Item[]</td><td data-label="Meaning"></td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;bank_open&#34;,
+  &#34;hash&#34;: &#34;5e1f…&#34;,
+  &#34;items&#34;: [
+    {
+      &#34;id&#34;: 995,
+      &#34;qty&#34;: 1200000,
+      &#34;name&#34;: &#34;Coins&#34;,
+      &#34;price&#34;: 1,
+      &#34;slot&#34;: 0,
+      &#34;bankTab&#34;: 0
+    }
+  ]
+}</code></pre>
+</details>
+<details class="ref" id="event-boosts" data-search><summary><code>boosts</code> <span class="ref__note">Boosted or drained skill levels changed. Sent with the Stat boosts switch.</span></summary>
+<table><caption class="skip">boosts fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>boosts</code></td><td data-label="Type">BoostEntry[]</td><td data-label="Meaning">Every skill whose level differs from its real level.</td></tr><tr><td data-label="Field"><code>hash</code></td><td data-label="Type">string</td><td data-label="Meaning">Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;boosts&#34;,
+  &#34;hash&#34;: &#34;a91c…&#34;,
+  &#34;boosts&#34;: [
+    {
+      &#34;skill&#34;: &#34;STRENGTH&#34;,
+      &#34;diff&#34;: 13
+    }
+  ]
+}</code></pre>
+</details>
+<details class="ref" id="event-chat" data-search><summary><code>chat</code> <span class="ref__note">A message in the player&#39;s clan chat. Sent with the Clan chat switch.</span></summary>
+<table><caption class="skip">chat fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>channel</code></td><td data-label="Type">string</td><td data-label="Meaning">The chat channel, CLAN.</td></tr><tr><td data-label="Field"><code>eventTs</code></td><td data-label="Type">integer</td><td data-label="Meaning">When the game received it, in unix seconds.</td></tr><tr><td data-label="Field"><code>kind</code></td><td data-label="Type">string</td><td data-label="Meaning">MESSAGE for a member&#39;s message, BROADCAST for a clan broadcast.</td></tr><tr><td data-label="Field"><code>senderRsn</code></td><td data-label="Type">string or null</td><td data-label="Meaning">The sender&#39;s name. A broadcast holds its category, such as Drop, Pet, Level or Broadcast. CLAN_NOTIF stands for a message without a name.</td></tr><tr><td data-label="Field"><code>text</code></td><td data-label="Type">string</td><td data-label="Meaning">The message text without formatting tags.</td></tr><tr><td data-label="Field"><code>world</code></td><td data-label="Type">integer</td><td data-label="Meaning">World of the player whose plugin reports the message, not of its sender.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;chat&#34;,
+  &#34;channel&#34;: &#34;CLAN&#34;,
+  &#34;kind&#34;: &#34;MESSAGE&#34;,
+  &#34;world&#34;: 302,
+  &#34;senderRsn&#34;: &#34;Zezima&#34;,
+  &#34;text&#34;: &#34;Anyone up for raids?&#34;,
+  &#34;eventTs&#34;: 1791849684
+}</code></pre>
+</details>
+<details class="ref" id="event-clan_roster" data-search><summary><code>clan_roster</code> <span class="ref__note">The clan&#39;s member list. Always sent, on login and on change.</span></summary>
+<table><caption class="skip">clan_roster fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>clanName</code></td><td data-label="Type">string</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>fingerprint</code></td><td data-label="Type">string</td><td data-label="Meaning">Fingerprint of the list, to spot changes.</td></tr><tr><td data-label="Field"><code>members</code></td><td data-label="Type">ClanRosterMember[]</td><td data-label="Meaning"></td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;clan_roster&#34;,
+  &#34;clanName&#34;: &#34;Iron Foundry&#34;,
+  &#34;fingerprint&#34;: &#34;7d02…&#34;,
+  &#34;members&#34;: [
+    {
+      &#34;name&#34;: &#34;Zezima&#34;,
+      &#34;rank&#34;: &#34;Owner&#34;,
+      &#34;joinedAt&#34;: &#34;2024-03-01&#34;
+    }
+  ]
+}</code></pre>
+</details>
+<details class="ref" id="event-clan_titles_snapshot" data-search><summary><code>clan_titles_snapshot</code> <span class="ref__note">The clan&#39;s rank titles. Always sent, on login and on change.</span></summary>
+<table><caption class="skip">clan_titles_snapshot fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>clanName</code></td><td data-label="Type">string</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>fingerprint</code></td><td data-label="Type">string</td><td data-label="Meaning">Fingerprint of the titles, to spot changes.</td></tr><tr><td data-label="Field"><code>titles</code></td><td data-label="Type">ClanTitleEntry[]</td><td data-label="Meaning">Every rank that has a title.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;clan_titles_snapshot&#34;,
+  &#34;clanName&#34;: &#34;Iron Foundry&#34;,
+  &#34;fingerprint&#34;: &#34;c3aa…&#34;,
+  &#34;titles&#34;: [
+    {
+      &#34;rank&#34;: 127,
+      &#34;titleId&#34;: 0,
+      &#34;title&#34;: &#34;Owner&#34;
+    }
+  ]
+}</code></pre>
+</details>
+<details class="ref" id="event-clue_completed" data-search><summary><code>clue_completed</code> <span class="ref__note">The player finished a clue scroll. Sent with the Clues switch.</span></summary>
+<table><caption class="skip">clue_completed fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>cluesCompletedBefore</code></td><td data-label="Type">integer</td><td data-label="Meaning">Clues of that tier completed before this one.</td></tr><tr><td data-label="Field"><code>tier</code></td><td data-label="Type">string</td><td data-label="Meaning">BEGINNER, EASY, MEDIUM, HARD, ELITE or MASTER.</td></tr><tr><td data-label="Field"><code>total</code></td><td data-label="Type">integer</td><td data-label="Meaning">Clues of that tier completed, this one included.</td></tr><tr><td data-label="Field"><code>where</code></td><td data-label="Type">Where</td><td data-label="Meaning">Where the player was when it happened.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;clue_completed&#34;,
+  &#34;tier&#34;: &#34;HARD&#34;,
+  &#34;total&#34;: 152,
+  &#34;cluesCompletedBefore&#34;: 151,
+  &#34;where&#34;: {
+    &#34;world&#34;: 302,
+    &#34;x&#34;: 2662,
+    &#34;y&#34;: 3305,
+    &#34;plane&#34;: 0,
+    &#34;regionId&#34;: 10547,
+    &#34;regionName&#34;: &#34;Ardougne&#34;,
+    &#34;area&#34;: &#34;Ardougne&#34;
+  }
+}</code></pre>
+</details>
+<details class="ref" id="event-clue_opened" data-search><summary><code>clue_opened</code> <span class="ref__note">The player read a clue scroll. Sent with the Clues switch.</span></summary>
+<table><caption class="skip">clue_opened fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>itemId</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>itemName</code></td><td data-label="Type">string</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>tier</code></td><td data-label="Type">string</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>where</code></td><td data-label="Type">Where</td><td data-label="Meaning">Where the player was when it happened.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;clue_opened&#34;,
+  &#34;tier&#34;: &#34;ELITE&#34;,
+  &#34;itemId&#34;: 12073,
+  &#34;itemName&#34;: &#34;Clue scroll (elite)&#34;,
+  &#34;where&#34;: {
+    &#34;world&#34;: 302,
+    &#34;x&#34;: 3222,
+    &#34;y&#34;: 3218,
+    &#34;plane&#34;: 0,
+    &#34;regionId&#34;: 12850,
+    &#34;regionName&#34;: &#34;Lumbridge&#34;,
+    &#34;area&#34;: &#34;Lumbridge&#34;
+  }
+}</code></pre>
+</details>
+<details class="ref" id="event-collection_log_entry" data-search><summary><code>collection_log_entry</code> <span class="ref__note">A new item entered the collection log. Sent with the Collection log switch.</span></summary>
+<table><caption class="skip">collection_log_entry fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>category</code></td><td data-label="Type">string or null</td><td data-label="Meaning">Null today.</td></tr><tr><td data-label="Field"><code>itemId</code></td><td data-label="Type">integer or null</td><td data-label="Meaning">Null today: the game message carries the name only.</td></tr><tr><td data-label="Field"><code>itemName</code></td><td data-label="Type">string</td><td data-label="Meaning">The item&#39;s name from the game message.</td></tr><tr><td data-label="Field"><code>sourceKind</code></td><td data-label="Type">string or null</td><td data-label="Meaning">What gave the item. Null today.</td></tr><tr><td data-label="Field"><code>where</code></td><td data-label="Type">Where</td><td data-label="Meaning">Where the player was when it happened.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;collection_log_entry&#34;,
+  &#34;itemName&#34;: &#34;Dragon warhammer&#34;,
+  &#34;itemId&#34;: null,
+  &#34;category&#34;: null,
+  &#34;sourceKind&#34;: null,
+  &#34;where&#34;: {
+    &#34;world&#34;: 302,
+    &#34;x&#34;: 1240,
+    &#34;y&#34;: 3540,
+    &#34;plane&#34;: 0,
+    &#34;regionId&#34;: 4919,
+    &#34;regionName&#34;: &#34;Lizardman Canyon&#34;,
+    &#34;area&#34;: &#34;Lizardman Canyon&#34;
+  }
+}</code></pre>
+</details>
+<details class="ref" id="event-collection_log_snapshot" data-search><summary><code>collection_log_snapshot</code> <span class="ref__note">The full collection log, read when the player opens it. Sent with the Collection log switch.</span></summary>
+<table><caption class="skip">collection_log_snapshot fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>hash</code></td><td data-label="Type">string</td><td data-label="Meaning">Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type.</td></tr><tr><td data-label="Field"><code>itemCount</code></td><td data-label="Type">integer</td><td data-label="Meaning">Distinct items in the log.</td></tr><tr><td data-label="Field"><code>items</code></td><td data-label="Type">CollectionLogItem[]</td><td data-label="Meaning"></td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;collection_log_snapshot&#34;,
+  &#34;hash&#34;: &#34;0b7e…&#34;,
+  &#34;itemCount&#34;: 412,
+  &#34;items&#34;: [
+    {
+      &#34;itemId&#34;: 13576,
+      &#34;quantity&#34;: 1,
+      &#34;name&#34;: &#34;Dragon warhammer&#34;,
+      &#34;price&#34;: 31000000,
+      &#34;category&#34;: null
+    }
+  ]
+}</code></pre>
+</details>
+<details class="ref" id="event-combat_achievement_completed" data-search><summary><code>combat_achievement_completed</code> <span class="ref__note">The player completed a combat achievement task. Sent with the Combat achievements switch.</span></summary>
+<table><caption class="skip">combat_achievement_completed fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>bossId</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>bossName</code></td><td data-label="Type">string</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>name</code></td><td data-label="Type">string</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>points</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>pointsBefore</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>taskId</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>taskType</code></td><td data-label="Type">string</td><td data-label="Meaning">Such as Kill Count or Speed.</td></tr><tr><td data-label="Field"><code>tier</code></td><td data-label="Type">string</td><td data-label="Meaning">EASY, MEDIUM, HARD, ELITE, MASTER or GRANDMASTER.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;combat_achievement_completed&#34;,
+  &#34;taskId&#34;: 112,
+  &#34;name&#34;: &#34;Vorkath Speed-Trialist&#34;,
+  &#34;tier&#34;: &#34;ELITE&#34;,
+  &#34;taskType&#34;: &#34;Speed&#34;,
+  &#34;points&#34;: 4,
+  &#34;bossId&#34;: 40,
+  &#34;bossName&#34;: &#34;Vorkath&#34;,
+  &#34;pointsBefore&#34;: 812
+}</code></pre>
+</details>
+<details class="ref" id="event-combat_achievements_catalog" data-search><summary><code>combat_achievements_catalog</code> <span class="ref__note">Every combat achievement task, sent once per session. Sent with the Combat achievements switch.</span></summary>
+<table><caption class="skip">combat_achievements_catalog fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>hash</code></td><td data-label="Type">string</td><td data-label="Meaning">Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type.</td></tr><tr><td data-label="Field"><code>tasks</code></td><td data-label="Type">CatalogEntry[]</td><td data-label="Meaning"></td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;combat_achievements_catalog&#34;,
+  &#34;hash&#34;: &#34;e41d…&#34;,
+  &#34;tasks&#34;: [
+    {
+      &#34;taskId&#34;: 112,
+      &#34;name&#34;: &#34;Vorkath Speed-Trialist&#34;,
+      &#34;description&#34;: &#34;Defeat Vorkath in 1:15 or less.&#34;,
+      &#34;tier&#34;: &#34;ELITE&#34;,
+      &#34;taskType&#34;: &#34;Speed&#34;,
+      &#34;points&#34;: 4,
+      &#34;bossId&#34;: 40,
+      &#34;bossName&#34;: &#34;Vorkath&#34;
+    }
+  ]
+}</code></pre>
+</details>
+<details class="ref" id="event-combat_achievements_snapshot" data-search><summary><code>combat_achievements_snapshot</code> <span class="ref__note">The player&#39;s completed combat achievement tasks. Sent with the Combat achievements switch.</span></summary>
+<table><caption class="skip">combat_achievements_snapshot fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>completedTasks</code></td><td data-label="Type">CompletedTask[]</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>hash</code></td><td data-label="Type">string</td><td data-label="Meaning">Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type.</td></tr><tr><td data-label="Field"><code>tierCounts</code></td><td data-label="Type">object</td><td data-label="Meaning">Completed tasks per tier, keyed EASY to GRANDMASTER.</td></tr><tr><td data-label="Field"><code>totalCompleted</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;combat_achievements_snapshot&#34;,
+  &#34;hash&#34;: &#34;9fa0…&#34;,
+  &#34;tierCounts&#34;: {
+    &#34;EASY&#34;: 33,
+    &#34;MEDIUM&#34;: 41,
+    &#34;HARD&#34;: 52,
+    &#34;ELITE&#34;: 60,
+    &#34;MASTER&#34;: 21,
+    &#34;GRANDMASTER&#34;: 0
+  },
+  &#34;totalCompleted&#34;: 207,
+  &#34;completedTasks&#34;: [
+    {
+      &#34;taskId&#34;: 112,
+      &#34;name&#34;: &#34;Vorkath Speed-Trialist&#34;
+    }
+  ]
+}</code></pre>
+</details>
+<details class="ref" id="event-container" data-search><summary><code>container</code> <span class="ref__note">The full contents of the inventory, the worn equipment or the seed vault. Sent with the Inventory switch.</span></summary>
+<table><caption class="skip">container fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>containerLabel</code></td><td data-label="Type">string</td><td data-label="Meaning">INVENTORY, EQUIPMENT or SEED_VAULT.</td></tr><tr><td data-label="Field"><code>hash</code></td><td data-label="Type">string</td><td data-label="Meaning">Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type.</td></tr><tr><td data-label="Field"><code>items</code></td><td data-label="Type">Item[]</td><td data-label="Meaning">The items, one entry per slot.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;container&#34;,
+  &#34;hash&#34;: &#34;11c4…&#34;,
+  &#34;containerLabel&#34;: &#34;INVENTORY&#34;,
+  &#34;items&#34;: [
+    {
+      &#34;id&#34;: 385,
+      &#34;qty&#34;: 1,
+      &#34;name&#34;: &#34;Shark&#34;,
+      &#34;price&#34;: 900,
+      &#34;slot&#34;: 0,
+      &#34;bankTab&#34;: null
+    }
+  ]
+}</code></pre>
+</details>
+<details class="ref" id="event-container_delta" data-search><summary><code>container_delta</code> <span class="ref__note">What changed in a container. Sent with the Inventory switch, beside the new container snapshot.</span></summary>
+<table><caption class="skip">container_delta fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>cause</code></td><td data-label="Type">ItemCause or null</td><td data-label="Meaning">The menu option the player chose just before the change, when there was one.</td></tr><tr><td data-label="Field"><code>changes</code></td><td data-label="Type">ItemChange[]</td><td data-label="Meaning">What changed, one entry per item.</td></tr><tr><td data-label="Field"><code>containerLabel</code></td><td data-label="Type">string</td><td data-label="Meaning">INVENTORY, EQUIPMENT or SEED_VAULT.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;container_delta&#34;,
+  &#34;containerLabel&#34;: &#34;INVENTORY&#34;,
+  &#34;changes&#34;: [
+    {
+      &#34;id&#34;: 385,
+      &#34;qty&#34;: -1,
+      &#34;name&#34;: &#34;Shark&#34;,
+      &#34;price&#34;: 900
+    }
+  ],
+  &#34;cause&#34;: {
+    &#34;action&#34;: &#34;CC_OP&#34;,
+    &#34;option&#34;: &#34;Eat&#34;,
+    &#34;target&#34;: &#34;Shark&#34;,
+    &#34;id&#34;: 385
+  }
+}</code></pre>
+</details>
+<details class="ref" id="event-damage_dealt" data-search><summary><code>damage_dealt</code> <span class="ref__note">A hit the player dealt. Sent with the Combat switch.</span></summary>
+<table><caption class="skip">damage_dealt fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>amount</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>attackStyle</code></td><td data-label="Type">string</td><td data-label="Meaning">MELEE, RANGED, MAGIC or UNKNOWN.</td></tr><tr><td data-label="Field"><code>hitsplatName</code></td><td data-label="Type">string or null</td><td data-label="Meaning">Null today.</td></tr><tr><td data-label="Field"><code>hitsplatType</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>targetId</code></td><td data-label="Type">integer or null</td><td data-label="Meaning">Null for a player.</td></tr><tr><td data-label="Field"><code>targetKind</code></td><td data-label="Type">string</td><td data-label="Meaning">NPC or PLAYER.</td></tr><tr><td data-label="Field"><code>targetName</code></td><td data-label="Type">string or null</td><td data-label="Meaning">Null for a player.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;damage_dealt&#34;,
+  &#34;amount&#34;: 34,
+  &#34;hitsplatType&#34;: 12,
+  &#34;hitsplatName&#34;: null,
+  &#34;targetKind&#34;: &#34;NPC&#34;,
+  &#34;targetId&#34;: 8061,
+  &#34;targetName&#34;: &#34;Vorkath&#34;,
+  &#34;attackStyle&#34;: &#34;RANGED&#34;
+}</code></pre>
+</details>
+<details class="ref" id="event-damage_taken" data-search><summary><code>damage_taken</code> <span class="ref__note">A hit the player took. Sent with the Combat switch.</span></summary>
+<table><caption class="skip">damage_taken fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>amount</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>hitsplatName</code></td><td data-label="Type">string or null</td><td data-label="Meaning">Null today.</td></tr><tr><td data-label="Field"><code>hitsplatType</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>sourceId</code></td><td data-label="Type">integer or null</td><td data-label="Meaning">The NPC id, when known.</td></tr><tr><td data-label="Field"><code>sourceKind</code></td><td data-label="Type">string or null</td><td data-label="Meaning">NPC, PLAYER or UNKNOWN, from the opponent the player last hit or the monster the player last turned to.</td></tr><tr><td data-label="Field"><code>sourceName</code></td><td data-label="Type">string or null</td><td data-label="Meaning">The NPC&#39;s name, when known. Never another player&#39;s name.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;damage_taken&#34;,
+  &#34;amount&#34;: 21,
+  &#34;hitsplatType&#34;: 16,
+  &#34;hitsplatName&#34;: null,
+  &#34;sourceKind&#34;: &#34;NPC&#34;,
+  &#34;sourceId&#34;: 8061,
+  &#34;sourceName&#34;: &#34;Vorkath&#34;
+}</code></pre>
+</details>
+<details class="ref" id="event-death" data-search><summary><code>death</code> <span class="ref__note">The player died and respawned. Sent with the Death switch.</span></summary>
+<table><caption class="skip">death fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>area</code></td><td data-label="Type">string or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>causeCategory</code></td><td data-label="Type">string or null</td><td data-label="Meaning">pvp, pvm, instance or environment.</td></tr><tr><td data-label="Field"><code>causeCombatLevel</code></td><td data-label="Type">integer or null</td><td data-label="Meaning">The NPC&#39;s combat level, when known.</td></tr><tr><td data-label="Field"><code>causeId</code></td><td data-label="Type">integer or null</td><td data-label="Meaning">The NPC id that killed the player, when known.</td></tr><tr><td data-label="Field"><code>causeKind</code></td><td data-label="Type">string or null</td><td data-label="Meaning">NPC, PLAYER or UNKNOWN.</td></tr><tr><td data-label="Field"><code>causeName</code></td><td data-label="Type">string or null</td><td data-label="Meaning">The NPC&#39;s name, when known.</td></tr><tr><td data-label="Field"><code>hpBefore</code></td><td data-label="Type">integer or null</td><td data-label="Meaning">Hitpoints before the killing blow.</td></tr><tr><td data-label="Field"><code>plane</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>regionId</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>regionName</code></td><td data-label="Type">string or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>respawnArea</code></td><td data-label="Type">string or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>respawnPlane</code></td><td data-label="Type">integer or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>respawnRegionId</code></td><td data-label="Type">integer or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>respawnRegionName</code></td><td data-label="Type">string or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>respawnX</code></td><td data-label="Type">integer or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>respawnY</code></td><td data-label="Type">integer or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>world</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>x</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>y</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;death&#34;,
+  &#34;x&#34;: 2272,
+  &#34;y&#34;: 4062,
+  &#34;plane&#34;: 0,
+  &#34;regionId&#34;: 9023,
+  &#34;regionName&#34;: &#34;Vorkath&#34;,
+  &#34;area&#34;: &#34;Vorkath&#34;,
+  &#34;causeKind&#34;: &#34;NPC&#34;,
+  &#34;causeId&#34;: 8061,
+  &#34;causeName&#34;: &#34;Vorkath&#34;,
+  &#34;causeCategory&#34;: &#34;instance&#34;,
+  &#34;causeCombatLevel&#34;: 732,
+  &#34;hpBefore&#34;: 18,
+  &#34;respawnX&#34;: 3221,
+  &#34;respawnY&#34;: 3218,
+  &#34;respawnPlane&#34;: 0,
+  &#34;respawnRegionId&#34;: 12850,
+  &#34;respawnRegionName&#34;: &#34;Lumbridge&#34;,
+  &#34;respawnArea&#34;: &#34;Lumbridge&#34;,
+  &#34;world&#34;: 302
+}</code></pre>
+</details>
+<details class="ref" id="event-diaries" data-search><summary><code>diaries</code> <span class="ref__note">The player&#39;s achievement diary progress. Sent with the Diaries switch.</span></summary>
+<table><caption class="skip">diaries fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>diaries</code></td><td data-label="Type">DiaryEntry[]</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>hash</code></td><td data-label="Type">string</td><td data-label="Meaning">Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;diaries&#34;,
+  &#34;hash&#34;: &#34;d10b…&#34;,
+  &#34;diaries&#34;: [
+    {
+      &#34;region&#34;: &#34;VARROCK&#34;,
+      &#34;tier&#34;: &#34;ELITE&#34;,
+      &#34;complete&#34;: true
+    }
+  ]
+}</code></pre>
+</details>
+<details class="ref" id="event-diary_completed" data-search><summary><code>diary_completed</code> <span class="ref__note">The player completed an achievement diary tier. Sent with the Diaries switch.</span></summary>
+<table><caption class="skip">diary_completed fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>diariesCompletedBefore</code></td><td data-label="Type">integer</td><td data-label="Meaning">Diaries of that tier completed before this one.</td></tr><tr><td data-label="Field"><code>region</code></td><td data-label="Type">string</td><td data-label="Meaning">Such as ARDOUGNE or KOUREND.</td></tr><tr><td data-label="Field"><code>tier</code></td><td data-label="Type">string</td><td data-label="Meaning">EASY, MEDIUM, HARD or ELITE.</td></tr><tr><td data-label="Field"><code>where</code></td><td data-label="Type">Where</td><td data-label="Meaning">Where the player was when it happened.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;diary_completed&#34;,
+  &#34;region&#34;: &#34;ARDOUGNE&#34;,
+  &#34;tier&#34;: &#34;HARD&#34;,
+  &#34;diariesCompletedBefore&#34;: 4,
+  &#34;where&#34;: {
+    &#34;world&#34;: 302,
+    &#34;x&#34;: 2662,
+    &#34;y&#34;: 3305,
+    &#34;plane&#34;: 0,
+    &#34;regionId&#34;: 10547,
+    &#34;regionName&#34;: &#34;Ardougne&#34;,
+    &#34;area&#34;: &#34;Ardougne&#34;
+  }
+}</code></pre>
+</details>
+<details class="ref" id="event-farming_patch" data-search><summary><code>farming_patch</code> <span class="ref__note">A farming patch the player can see changed state. Sent with the Farming patches switch.</span></summary>
+<table><caption class="skip">farming_patch fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>value</code></td><td data-label="Type">integer</td><td data-label="Meaning">The varbit&#39;s new value, which encodes the patch state.</td></tr><tr><td data-label="Field"><code>varbitId</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>where</code></td><td data-label="Type">Where</td><td data-label="Meaning">Where the player was when it happened.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;farming_patch&#34;,
+  &#34;varbitId&#34;: 4771,
+  &#34;value&#34;: 12,
+  &#34;where&#34;: {
+    &#34;world&#34;: 302,
+    &#34;x&#34;: 3058,
+    &#34;y&#34;: 3307,
+    &#34;plane&#34;: 0,
+    &#34;regionId&#34;: 12083,
+    &#34;regionName&#34;: &#34;Falador&#34;,
+    &#34;area&#34;: &#34;Falador&#34;
+  }
+}</code></pre>
+</details>
+<details class="ref" id="event-identity" data-search><summary><code>identity</code> <span class="ref__note">Who the player is and which clan they are in. Always sent, on login and when it changes.</span></summary>
+<table><caption class="skip">identity fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>accountHash</code></td><td data-label="Type">string</td><td data-label="Meaning">The account&#39;s stable id, an unsigned 64-bit number as text. It does not change with the name.</td></tr><tr><td data-label="Field"><code>accountType</code></td><td data-label="Type">string</td><td data-label="Meaning">NORMAL, IRONMAN, ULTIMATE_IRONMAN, HARDCORE_IRONMAN, GROUP_IRONMAN, HARDCORE_GROUP_IRONMAN or UNRANKED_GROUP_IRONMAN.</td></tr><tr><td data-label="Field"><code>activity</code></td><td data-label="Type">string or null</td><td data-label="Meaning">The world&#39;s activity text from the world list.</td></tr><tr><td data-label="Field"><code>clanJoinedAt</code></td><td data-label="Type">string or null</td><td data-label="Meaning">ISO 8601.</td></tr><tr><td data-label="Field"><code>clanMemberCount</code></td><td data-label="Type">integer or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>clanName</code></td><td data-label="Type">string or null</td><td data-label="Meaning">Null outside a clan.</td></tr><tr><td data-label="Field"><code>clanOnlineCount</code></td><td data-label="Type">integer or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>clanRank</code></td><td data-label="Type">string or null</td><td data-label="Meaning">The player&#39;s rank title in the clan.</td></tr><tr><td data-label="Field"><code>pluginVersion</code></td><td data-label="Type">string</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>rsn</code></td><td data-label="Type">string</td><td data-label="Meaning">The player&#39;s RuneScape name.</td></tr><tr><td data-label="Field"><code>schemaVersion</code></td><td data-label="Type">integer</td><td data-label="Meaning">The plugin&#39;s protocol version.</td></tr><tr><td data-label="Field"><code>sessionStart</code></td><td data-label="Type">string</td><td data-label="Meaning">When this login session started, ISO 8601.</td></tr><tr><td data-label="Field"><code>world</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>worldTypes</code></td><td data-label="Type">string[]</td><td data-label="Meaning">Such as MEMBERS or PVP.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;identity&#34;,
+  &#34;rsn&#34;: &#34;Zezima&#34;,
+  &#34;accountHash&#34;: &#34;4519273648123&#34;,
+  &#34;accountType&#34;: &#34;NORMAL&#34;,
+  &#34;world&#34;: 302,
+  &#34;worldTypes&#34;: [
+    &#34;MEMBERS&#34;
+  ],
+  &#34;activity&#34;: &#34;Trade - Members&#34;,
+  &#34;clanName&#34;: &#34;Iron Foundry&#34;,
+  &#34;clanRank&#34;: &#34;Owner&#34;,
+  &#34;clanJoinedAt&#34;: &#34;2024-03-01&#34;,
+  &#34;clanMemberCount&#34;: 312,
+  &#34;clanOnlineCount&#34;: 41,
+  &#34;sessionStart&#34;: &#34;2026-10-13T18:02:11Z&#34;,
+  &#34;pluginVersion&#34;: &#34;1.0.0&#34;,
+  &#34;schemaVersion&#34;: 1
+}</code></pre>
+</details>
+<details class="ref" id="event-interacting" data-search><summary><code>interacting</code> <span class="ref__note">The player started interacting with an NPC or another player. Sent with the Combat switch.</span></summary>
+<table><caption class="skip">interacting fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>targetId</code></td><td data-label="Type">integer or null</td><td data-label="Meaning">Null for a player.</td></tr><tr><td data-label="Field"><code>targetKind</code></td><td data-label="Type">string</td><td data-label="Meaning">NPC, PLAYER or UNKNOWN.</td></tr><tr><td data-label="Field"><code>targetName</code></td><td data-label="Type">string or null</td><td data-label="Meaning">Null for a player.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;interacting&#34;,
+  &#34;targetKind&#34;: &#34;NPC&#34;,
+  &#34;targetId&#34;: 8061,
+  &#34;targetName&#34;: &#34;Vorkath&#34;
+}</code></pre>
+</details>
+<details class="ref" id="event-level_up" data-search><summary><code>level_up</code> <span class="ref__note">The player gained a level. Sent with the Level-ups switch.</span></summary>
+<table><caption class="skip">level_up fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>level</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>levelBefore</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>skill</code></td><td data-label="Type">string</td><td data-label="Meaning">Such as ATTACK.</td></tr><tr><td data-label="Field"><code>where</code></td><td data-label="Type">Where</td><td data-label="Meaning">Where the player was when it happened.</td></tr><tr><td data-label="Field"><code>xpBefore</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>xpGained</code></td><td data-label="Type">integer</td><td data-label="Meaning">Experience gained since the last reading.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;level_up&#34;,
+  &#34;skill&#34;: &#34;SLAYER&#34;,
+  &#34;level&#34;: 93,
+  &#34;levelBefore&#34;: 92,
+  &#34;xpBefore&#34;: 6516000,
+  &#34;xpGained&#34;: 2210,
+  &#34;where&#34;: {
+    &#34;world&#34;: 302,
+    &#34;x&#34;: 1309,
+    &#34;y&#34;: 3786,
+    &#34;plane&#34;: 0,
+    &#34;regionId&#34;: 5179,
+    &#34;regionName&#34;: &#34;Karuulm&#34;,
+    &#34;area&#34;: &#34;Karuulm&#34;
+  }
+}</code></pre>
+</details>
+<details class="ref" id="event-location" data-search><summary><code>location</code> <span class="ref__note">The player&#39;s position. Sent with the Location switch.</span></summary>
+<table><caption class="skip">location fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>area</code></td><td data-label="Type">string or null</td><td data-label="Meaning">The same text as regionName.</td></tr><tr><td data-label="Field"><code>plane</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>region</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>regionName</code></td><td data-label="Type">string or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>x</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>y</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;location&#34;,
+  &#34;x&#34;: 3185,
+  &#34;y&#34;: 3436,
+  &#34;plane&#34;: 0,
+  &#34;region&#34;: 12854,
+  &#34;regionName&#34;: &#34;Varrock&#34;,
+  &#34;area&#34;: &#34;Varrock&#34;
+}</code></pre>
+</details>
+<details class="ref" id="event-login_state" data-search><summary><code>login_state</code> <span class="ref__note">The player logged in or returned to the login screen. Always sent.</span></summary>
+<table><caption class="skip">login_state fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>state</code></td><td data-label="Type">string</td><td data-label="Meaning">LOGGED_IN or LOGIN_SCREEN.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;login_state&#34;,
+  &#34;state&#34;: &#34;LOGGED_IN&#34;
+}</code></pre>
+</details>
+<details class="ref" id="event-loot" data-search><summary><code>loot</code> <span class="ref__note">Loot the player received. Sent with the Loot switch.</span></summary>
+<table><caption class="skip">loot fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>items</code></td><td data-label="Type">Item[]</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>kc</code></td><td data-label="Type">integer or null</td><td data-label="Meaning">The player&#39;s kill count for that source, when known.</td></tr><tr><td data-label="Field"><code>source</code></td><td data-label="Type">string or null</td><td data-label="Meaning">The source&#39;s name. Null for loot from a player.</td></tr><tr><td data-label="Field"><code>sourceId</code></td><td data-label="Type">integer or null</td><td data-label="Meaning">The NPC id, when the source is an NPC.</td></tr><tr><td data-label="Field"><code>sourceLevel</code></td><td data-label="Type">integer</td><td data-label="Meaning">The source&#39;s combat level, 0 when it has none.</td></tr><tr><td data-label="Field"><code>sourceType</code></td><td data-label="Type">string</td><td data-label="Meaning">What dropped it, such as NPC, EVENT or PICKPOCKET.</td></tr><tr><td data-label="Field"><code>where</code></td><td data-label="Type">Where</td><td data-label="Meaning">Where the player was when it happened.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;loot&#34;,
+  &#34;sourceType&#34;: &#34;NPC&#34;,
+  &#34;sourceId&#34;: 8061,
+  &#34;source&#34;: &#34;Vorkath&#34;,
+  &#34;sourceLevel&#34;: 732,
+  &#34;kc&#34;: 418,
+  &#34;items&#34;: [
+    {
+      &#34;id&#34;: 11286,
+      &#34;qty&#34;: 1,
+      &#34;name&#34;: &#34;Draconic visage&#34;,
+      &#34;price&#34;: 3800000,
+      &#34;slot&#34;: -1,
+      &#34;bankTab&#34;: null
+    }
+  ],
+  &#34;where&#34;: {
+    &#34;world&#34;: 302,
+    &#34;x&#34;: 2272,
+    &#34;y&#34;: 4062,
+    &#34;plane&#34;: 0,
+    &#34;regionId&#34;: 9023,
+    &#34;regionName&#34;: &#34;Vorkath&#34;,
+    &#34;area&#34;: &#34;Vorkath&#34;
+  }
+}</code></pre>
+</details>
+<details class="ref" id="event-menu_action" data-search><summary><code>menu_action</code> <span class="ref__note">A menu option the player chose on an object, NPC, item or emote. Sent with the Menu actions switch.</span></summary>
+<table><caption class="skip">menu_action fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>action</code></td><td data-label="Type">string</td><td data-label="Meaning">The game&#39;s menu action type.</td></tr><tr><td data-label="Field"><code>id</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>option</code></td><td data-label="Type">string</td><td data-label="Meaning">Such as Attack or Bank.</td></tr><tr><td data-label="Field"><code>target</code></td><td data-label="Type">string</td><td data-label="Meaning">The target text without formatting tags.</td></tr><tr><td data-label="Field"><code>targetKind</code></td><td data-label="Type">string or null</td><td data-label="Meaning">NPC, GAME_OBJECT, ITEM or EMOTE. Null for any other target.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;menu_action&#34;,
+  &#34;action&#34;: &#34;NPC_FIRST_OPTION&#34;,
+  &#34;option&#34;: &#34;Attack&#34;,
+  &#34;target&#34;: &#34;Vorkath (level-732)&#34;,
+  &#34;id&#34;: 8061,
+  &#34;targetKind&#34;: &#34;NPC&#34;
+}</code></pre>
+</details>
+<details class="ref" id="event-pet_drop" data-search><summary><code>pet_drop</code> <span class="ref__note">The player received a pet. Sent with the Pet drops switch.</span></summary>
+<table><caption class="skip">pet_drop fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>message</code></td><td data-label="Type">string</td><td data-label="Meaning">The game message that announced it.</td></tr><tr><td data-label="Field"><code>petItemId</code></td><td data-label="Type">integer or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>petName</code></td><td data-label="Type">string or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>sourceId</code></td><td data-label="Type">integer or null</td><td data-label="Meaning">That NPC&#39;s id, when known.</td></tr><tr><td data-label="Field"><code>sourceKind</code></td><td data-label="Type">string or null</td><td data-label="Meaning">What the player was fighting, when known.</td></tr><tr><td data-label="Field"><code>sourceName</code></td><td data-label="Type">string or null</td><td data-label="Meaning">That NPC&#39;s name, when known.</td></tr><tr><td data-label="Field"><code>trigger</code></td><td data-label="Type">string</td><td data-label="Meaning">FOLLOWING, SNEAKING or BAGGED: how the game delivered the pet.</td></tr><tr><td data-label="Field"><code>where</code></td><td data-label="Type">Where</td><td data-label="Meaning">Where the player was when it happened.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;pet_drop&#34;,
+  &#34;trigger&#34;: &#34;FOLLOWING&#34;,
+  &#34;message&#34;: &#34;You have a funny feeling like you&#39;re being followed.&#34;,
+  &#34;petName&#34;: &#34;Vorki&#34;,
+  &#34;petItemId&#34;: 21992,
+  &#34;sourceKind&#34;: &#34;NPC&#34;,
+  &#34;sourceId&#34;: 8061,
+  &#34;sourceName&#34;: &#34;Vorkath&#34;,
+  &#34;where&#34;: {
+    &#34;world&#34;: 302,
+    &#34;x&#34;: 2272,
+    &#34;y&#34;: 4062,
+    &#34;plane&#34;: 0,
+    &#34;regionId&#34;: 9023,
+    &#34;regionName&#34;: &#34;Vorkath&#34;,
+    &#34;area&#34;: &#34;Vorkath&#34;
+  }
+}</code></pre>
+</details>
+<details class="ref" id="event-prayers" data-search><summary><code>prayers</code> <span class="ref__note">The player&#39;s active prayers changed. Sent with the Prayer switch.</span></summary>
+<table><caption class="skip">prayers fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>active</code></td><td data-label="Type">PrayerActive[]</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>hash</code></td><td data-label="Type">string</td><td data-label="Meaning">Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;prayers&#34;,
+  &#34;hash&#34;: &#34;30&#34;,
+  &#34;active&#34;: [
+    {
+      &#34;id&#34;: 26,
+      &#34;name&#34;: &#34;RIGOUR&#34;
+    }
+  ]
+}</code></pre>
+</details>
+<details class="ref" id="event-quest_completed" data-search><summary><code>quest_completed</code> <span class="ref__note">The player completed a quest. Sent with the Quests switch.</span></summary>
+<table><caption class="skip">quest_completed fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>id</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>name</code></td><td data-label="Type">string</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>questsCompletedBefore</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>where</code></td><td data-label="Type">Where</td><td data-label="Meaning">Where the player was when it happened.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;quest_completed&#34;,
+  &#34;id&#34;: 3201,
+  &#34;name&#34;: &#34;DRAGON_SLAYER_II&#34;,
+  &#34;questsCompletedBefore&#34;: 156,
+  &#34;where&#34;: {
+    &#34;world&#34;: 302,
+    &#34;x&#34;: 2369,
+    &#34;y&#34;: 4125,
+    &#34;plane&#34;: 0,
+    &#34;regionId&#34;: 9277,
+    &#34;regionName&#34;: &#34;Ungael&#34;,
+    &#34;area&#34;: &#34;Ungael&#34;
+  }
+}</code></pre>
+</details>
+<details class="ref" id="event-quests" data-search><summary><code>quests</code> <span class="ref__note">The player&#39;s quest list. Sent with the Quests switch.</span></summary>
+<table><caption class="skip">quests fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>hash</code></td><td data-label="Type">string</td><td data-label="Meaning">Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type.</td></tr><tr><td data-label="Field"><code>quests</code></td><td data-label="Type">QuestEntry[]</td><td data-label="Meaning"></td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;quests&#34;,
+  &#34;hash&#34;: &#34;8be2…&#34;,
+  &#34;quests&#34;: [
+    {
+      &#34;id&#34;: 3201,
+      &#34;name&#34;: &#34;DRAGON_SLAYER_II&#34;,
+      &#34;state&#34;: &#34;FINISHED&#34;
+    }
+  ]
+}</code></pre>
+</details>
+<details class="ref" id="event-rune_pouch" data-search><summary><code>rune_pouch</code> <span class="ref__note">The rune pouch&#39;s contents. Sent with the Rune pouch switch.</span></summary>
+<table><caption class="skip">rune_pouch fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>hash</code></td><td data-label="Type">string</td><td data-label="Meaning">Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type.</td></tr><tr><td data-label="Field"><code>slots</code></td><td data-label="Type">RunePouchSlot[]</td><td data-label="Meaning">Each filled slot.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;rune_pouch&#34;,
+  &#34;hash&#34;: &#34;4ac1&#34;,
+  &#34;slots&#34;: [
+    {
+      &#34;slot&#34;: 0,
+      &#34;itemId&#34;: 560,
+      &#34;qty&#34;: 16000,
+      &#34;name&#34;: &#34;Death rune&#34;,
+      &#34;price&#34;: 190
+    }
+  ]
+}</code></pre>
+</details>
+<details class="ref" id="event-slayer" data-search><summary><code>slayer</code> <span class="ref__note">The player&#39;s slayer task. Sent with the Slayer switch.</span></summary>
+<table><caption class="skip">slayer fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>area</code></td><td data-label="Type">integer</td><td data-label="Meaning">The assigned area&#39;s game id, 0 for none.</td></tr><tr><td data-label="Field"><code>areaName</code></td><td data-label="Type">string or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>bossId</code></td><td data-label="Type">integer</td><td data-label="Meaning">The boss&#39;s game id on a boss task.</td></tr><tr><td data-label="Field"><code>bossName</code></td><td data-label="Type">string or null</td><td data-label="Meaning">Null today.</td></tr><tr><td data-label="Field"><code>count</code></td><td data-label="Type">integer</td><td data-label="Meaning">Kills left on the task.</td></tr><tr><td data-label="Field"><code>countOriginal</code></td><td data-label="Type">integer</td><td data-label="Meaning">Kills assigned.</td></tr><tr><td data-label="Field"><code>hash</code></td><td data-label="Type">string</td><td data-label="Meaning">Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type.</td></tr><tr><td data-label="Field"><code>master</code></td><td data-label="Type">integer</td><td data-label="Meaning">The slayer master&#39;s game id.</td></tr><tr><td data-label="Field"><code>masterName</code></td><td data-label="Type">string or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>points</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>target</code></td><td data-label="Type">integer</td><td data-label="Meaning">The task&#39;s game id.</td></tr><tr><td data-label="Field"><code>targetName</code></td><td data-label="Type">string or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>tasksCompleted</code></td><td data-label="Type">integer</td><td data-label="Meaning">Tasks completed in a row.</td></tr><tr><td data-label="Field"><code>wildyTasksCompleted</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;slayer&#34;,
+  &#34;hash&#34;: &#34;77f0&#34;,
+  &#34;count&#34;: 112,
+  &#34;countOriginal&#34;: 180,
+  &#34;target&#34;: 98,
+  &#34;targetName&#34;: &#34;Wyrms&#34;,
+  &#34;area&#34;: 0,
+  &#34;areaName&#34;: null,
+  &#34;master&#34;: 8,
+  &#34;masterName&#34;: &#34;Konar&#34;,
+  &#34;points&#34;: 1420,
+  &#34;tasksCompleted&#34;: 61,
+  &#34;wildyTasksCompleted&#34;: 0,
+  &#34;bossId&#34;: 0,
+  &#34;bossName&#34;: null
+}</code></pre>
+</details>
+<details class="ref" id="event-stats" data-search><summary><code>stats</code> <span class="ref__note">The player&#39;s full skills table, after a login, a new connection or the switch turned on. A later change arrives as xp_gained or level_up. Sent with the Skills snapshot switch.</span></summary>
+<table><caption class="skip">stats fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>hash</code></td><td data-label="Type">string</td><td data-label="Meaning">Fingerprint of the snapshot. The relay drops a snapshot with the same hash as the last one of its type.</td></tr><tr><td data-label="Field"><code>skills</code></td><td data-label="Type">SkillEntry[]</td><td data-label="Meaning"></td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;stats&#34;,
+  &#34;hash&#34;: &#34;f00d…&#34;,
+  &#34;skills&#34;: [
+    {
+      &#34;name&#34;: &#34;ATTACK&#34;,
+      &#34;level&#34;: 99,
+      &#34;boosted&#34;: 112,
+      &#34;xp&#34;: 13034431
+    }
+  ]
+}</code></pre>
+</details>
+<details class="ref" id="event-status_effect" data-search><summary><code>status_effect</code> <span class="ref__note">Poison, venom, disease or cold started or ended. Sent with the Status effects switch.</span></summary>
+<table><caption class="skip">status_effect fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>active</code></td><td data-label="Type">boolean</td><td data-label="Meaning">True when it started, false when it ended.</td></tr><tr><td data-label="Field"><code>effect</code></td><td data-label="Type">string</td><td data-label="Meaning">POISON, VENOM, DISEASE or COLD.</td></tr><tr><td data-label="Field"><code>where</code></td><td data-label="Type">Where</td><td data-label="Meaning">Where the player was when it happened.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;status_effect&#34;,
+  &#34;effect&#34;: &#34;VENOM&#34;,
+  &#34;active&#34;: true,
+  &#34;where&#34;: {
+    &#34;world&#34;: 302,
+    &#34;x&#34;: 2267,
+    &#34;y&#34;: 3070,
+    &#34;plane&#34;: 0,
+    &#34;regionId&#34;: 8751,
+    &#34;regionName&#34;: &#34;Zul-Andra&#34;,
+    &#34;area&#34;: &#34;Zul-Andra&#34;
+  }
+}</code></pre>
+</details>
+<details class="ref" id="event-vitals" data-search><summary><code>vitals</code> <span class="ref__note">Hitpoints, prayer, run energy, weight or special attack changed. Sent with the Vitals switch.</span></summary>
+<table><caption class="skip">vitals fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>energy</code></td><td data-label="Type">integer</td><td data-label="Meaning">Run energy, 0 to 100.</td></tr><tr><td data-label="Field"><code>hitpoints</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>maxHitpoints</code></td><td data-label="Type">integer</td><td data-label="Meaning">Hitpoints level.</td></tr><tr><td data-label="Field"><code>maxPrayer</code></td><td data-label="Type">integer</td><td data-label="Meaning">Prayer level.</td></tr><tr><td data-label="Field"><code>prayer</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>spec</code></td><td data-label="Type">integer</td><td data-label="Meaning">Special attack energy, 0 to 100.</td></tr><tr><td data-label="Field"><code>weight</code></td><td data-label="Type">integer</td><td data-label="Meaning">Carried weight in kilograms.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;vitals&#34;,
+  &#34;energy&#34;: 87,
+  &#34;weight&#34;: 31,
+  &#34;spec&#34;: 50,
+  &#34;hitpoints&#34;: 74,
+  &#34;maxHitpoints&#34;: 99,
+  &#34;prayer&#34;: 61,
+  &#34;maxPrayer&#34;: 99
+}</code></pre>
+</details>
+<details class="ref" id="event-world_hop" data-search><summary><code>world_hop</code> <span class="ref__note">The player changed worlds. Sent with the Location switch.</span></summary>
+<table><caption class="skip">world_hop fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>fromWorld</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>toWorld</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;world_hop&#34;,
+  &#34;fromWorld&#34;: 302,
+  &#34;toWorld&#34;: 330
+}</code></pre>
+</details>
+<details class="ref" id="event-xp_gained" data-search><summary><code>xp_gained</code> <span class="ref__note">The player gained experience. Sent with the XP gains switch.</span></summary>
+<table><caption class="skip">xp_gained fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>delta</code></td><td data-label="Type">integer</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>skill</code></td><td data-label="Type">string</td><td data-label="Meaning">Such as ATTACK.</td></tr><tr><td data-label="Field"><code>xp</code></td><td data-label="Type">integer</td><td data-label="Meaning">Total experience in the skill after the gain.</td></tr></tbody></table>
+<pre class="code__single" data-lang="json"><code>{
+  &#34;type&#34;: &#34;xp_gained&#34;,
+  &#34;skill&#34;: &#34;ATTACK&#34;,
+  &#34;xp&#34;: 13034431,
+  &#34;delta&#34;: 120
+}</code></pre>
+</details>
+<h3 id="api-shapes" data-index>Shapes</h3>
+<table><caption class="skip">Shapes</caption><thead><tr><th scope="col">Shape</th><th scope="col">Fields</th></tr></thead><tbody><tr><td data-label="Shape"><code>BoostEntry</code></td><td data-label="Fields">{ skill: skill name, diff: boosted level minus real level }</td></tr><tr><td data-label="Shape"><code>CatalogEntry</code></td><td data-label="Fields">{ taskId, name, description, tier, taskType, points, bossId, bossName }</td></tr><tr><td data-label="Shape"><code>ClanRosterMember</code></td><td data-label="Fields">{ name: member name, rank: rank title, joinedAt: join date as ISO 8601 or null }</td></tr><tr><td data-label="Shape"><code>ClanTitleEntry</code></td><td data-label="Fields">{ rank: rank number, titleId: title id, title: title text }</td></tr><tr><td data-label="Shape"><code>CollectionLogItem</code></td><td data-label="Fields">{ itemId, quantity, name, price, category or null }</td></tr><tr><td data-label="Shape"><code>CompletedTask</code></td><td data-label="Fields">{ taskId: task id, name: task name or null }</td></tr><tr><td data-label="Shape"><code>DiaryEntry</code></td><td data-label="Fields">{ region: diary region, tier: diary tier, complete: true when done }</td></tr><tr><td data-label="Shape"><code>Item</code></td><td data-label="Fields">{ id: item id, qty: quantity, name: item name, price: value of one item in coins, slot: container slot, or -1 for loot, bankTab: bank tab number or null }</td></tr><tr><td data-label="Shape"><code>ItemCause</code></td><td data-label="Fields">{ action: the menu action type, option: the menu option, target: the menu target, empty for another player, id: the target id }</td></tr><tr><td data-label="Shape"><code>ItemChange</code></td><td data-label="Fields">{ id: item id, qty: change in quantity, positive when gained and negative when lost, name: item name, price: value of one item in coins }</td></tr><tr><td data-label="Shape"><code>PrayerActive</code></td><td data-label="Fields">{ id: prayer id, name: prayer name }</td></tr><tr><td data-label="Shape"><code>QuestEntry</code></td><td data-label="Fields">{ id: quest id, name: quest name, state: NOT_STARTED, IN_PROGRESS or FINISHED }</td></tr><tr><td data-label="Shape"><code>RunePouchSlot</code></td><td data-label="Fields">{ slot, itemId, qty, name, price }</td></tr><tr><td data-label="Shape"><code>SkillEntry</code></td><td data-label="Fields">{ name: skill name, level: real level, boosted: current boosted level, xp: total experience }</td></tr><tr><td data-label="Shape"><code>Where</code></td><td data-label="Fields">{ world, x, y, plane, regionId, regionName, area }, each null when unknown</td></tr></tbody></table>
+<h3 id="api-stats" data-index>Stats payload</h3>
+<table><caption class="skip">Stats payload</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td data-label="Field"><code>schema</code></td><td data-label="Type">int</td><td data-label="Meaning">payload schema version; fields are only ever added</td></tr><tr><td data-label="Field"><code>relay</code></td><td data-label="Type">object</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>relay.version</code></td><td data-label="Type">string</td><td data-label="Meaning">relay release, numbered apart from the plugin&#39;s versions</td></tr><tr><td data-label="Field"><code>relay.commit</code></td><td data-label="Type">string</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>relay.builtAt</code></td><td data-label="Type">string</td><td data-label="Meaning">commit time of the revision, not the time of the build</td></tr><tr><td data-label="Field"><code>relay.goVersion</code></td><td data-label="Type">string</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>relay.protocolVersion</code></td><td data-label="Type">int</td><td data-label="Meaning">plugins that announce another version are refused</td></tr><tr><td data-label="Field"><code>relay.contractSha256</code></td><td data-label="Type">string</td><td data-label="Meaning">digest of the generated wire contract</td></tr><tr><td data-label="Field"><code>relay.startedAtMs</code></td><td data-label="Type">int64</td><td data-label="Meaning">kept across a handover to a new release</td></tr><tr><td data-label="Field"><code>relay.serverTimeMs</code></td><td data-label="Type">int64</td><td data-label="Meaning">time of this snapshot</td></tr><tr><td data-label="Field"><code>relay.signingKey</code></td><td data-label="Type">string</td><td data-label="Meaning">Ed25519 public key that verifies grants, base64url</td></tr><tr><td data-label="Field"><code>relay.signingKeyFingerprint</code></td><td data-label="Type">string</td><td data-label="Meaning">first 16 bytes of the key&#39;s SHA-256, hex</td></tr><tr><td data-label="Field"><code>relay.grantLifetimeSeconds</code></td><td data-label="Type">int64</td><td data-label="Meaning">counted from the in-game approval</td></tr><tr><td data-label="Field"><code>relay.limits</code></td><td data-label="Type">object</td><td data-label="Meaning">connection, message, authentication and rate limits</td></tr><tr><td data-label="Field"><code>relay.limits.identityFreshnessSeconds</code></td><td data-label="Type">int64</td><td data-label="Meaning">telemetry is refused once the last identity is older</td></tr><tr><td data-label="Field"><code>relay.limits.unauthedBurst</code></td><td data-label="Type">float64</td><td data-label="Meaning">token-bucket capacity before identification; a message costs one token, and each event in it one more</td></tr><tr><td data-label="Field"><code>relay.limits.unauthedRefillPerSecond</code></td><td data-label="Type">float64</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>relay.limits.authedBurst</code></td><td data-label="Type">float64</td><td data-label="Meaning">token-bucket capacity after identification; a batch with more events is refused</td></tr><tr><td data-label="Field"><code>relay.limits.authedRefillPerSecond</code></td><td data-label="Type">float64</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>relay.limits.socketsPerAccount</code></td><td data-label="Type">int</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>relay.limits.pluginFrameBytesMax</code></td><td data-label="Type">int64</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>relay.limits.streamFrameBytesMax</code></td><td data-label="Type">int64</td><td data-label="Meaning">applies to frames a consumer sends, not to events it receives</td></tr><tr><td data-label="Field"><code>relay.limits.streamBufferEvents</code></td><td data-label="Type">int</td><td data-label="Meaning">unsent events held per stream; further ones are dropped</td></tr><tr><td data-label="Field"><code>relay.limits.identityTimeoutSeconds</code></td><td data-label="Type">int64</td><td data-label="Meaning">a plugin connection without an identity is then closed</td></tr><tr><td data-label="Field"><code>relay.limits.pluginPingIntervalSeconds</code></td><td data-label="Type">int64</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>relay.limits.pluginPongTimeoutSeconds</code></td><td data-label="Type">int64</td><td data-label="Meaning">counted from an unanswered ping; the connection is then closed</td></tr><tr><td data-label="Field"><code>relay.limits.streamAuthTimeoutSeconds</code></td><td data-label="Type">int64</td><td data-label="Meaning">covers the grant and the signed challenge</td></tr><tr><td data-label="Field"><code>relay.limits.streamPingIntervalSeconds</code></td><td data-label="Type">int64</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>relay.limits.streamPongTimeoutSeconds</code></td><td data-label="Type">int64</td><td data-label="Meaning">counted from an unanswered ping; the stream is then closed</td></tr><tr><td data-label="Field"><code>relay.limits.consentWaitSeconds</code></td><td data-label="Type">int64</td><td data-label="Meaning">an unanswered in-game prompt then expires</td></tr><tr><td data-label="Field"><code>relay.limits.upgradeBurst</code></td><td data-label="Type">float64</td><td data-label="Meaning">token-bucket capacity for connection attempts per address; it does not limit open connections</td></tr><tr><td data-label="Field"><code>relay.limits.upgradeRefillPerSecond</code></td><td data-label="Type">float64</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>relay.limits.consentBurst</code></td><td data-label="Type">float64</td><td data-label="Meaning">token-bucket capacity for prompts to one clan or player, across all services</td></tr><tr><td data-label="Field"><code>relay.limits.consentRefillPerSecond</code></td><td data-label="Type">float64</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>relay.limits.promptBurst</code></td><td data-label="Type">float64</td><td data-label="Meaning">token-bucket capacity for claim and verification prompts from one address to one clan or player</td></tr><tr><td data-label="Field"><code>relay.limits.promptRefillPerSecond</code></td><td data-label="Type">float64</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>relay.limits.dataRequestSecondsMax</code></td><td data-label="Type">int64</td><td data-label="Meaning">applies to the wait for a snapshot and to the length of a window</td></tr><tr><td data-label="Field"><code>relay.limits.dataRequestBytesMax</code></td><td data-label="Type">int64</td><td data-label="Meaning">event data collected for one request</td></tr><tr><td data-label="Field"><code>live</code></td><td data-label="Type">object</td><td data-label="Meaning">current connections, and rates averaged over the last 10 s</td></tr><tr><td data-label="Field"><code>live.pluginsOnline</code></td><td data-label="Type">int</td><td data-label="Meaning">includes connections that have not identified a player</td></tr><tr><td data-label="Field"><code>live.pluginsAuthenticated</code></td><td data-label="Type">int</td><td data-label="Meaning">connections that identified a player; two clients on one account count twice</td></tr><tr><td data-label="Field"><code>live.streamsOpen</code></td><td data-label="Type">int</td><td data-label="Meaning">authenticated connections; a consumer opens one for each clan or player</td></tr><tr><td data-label="Field"><code>live.consumersOnline</code></td><td data-label="Type">int</td><td data-label="Meaning">distinct consumer keys, regardless of their number of streams</td></tr><tr><td data-label="Field"><code>live.clansLive</code></td><td data-label="Type">int</td><td data-label="Meaning">clans with at least one identified plugin</td></tr><tr><td data-label="Field"><code>live.clansStreamed</code></td><td data-label="Type">int</td><td data-label="Meaning">clans with at least one open stream</td></tr><tr><td data-label="Field"><code>live.playersStreamed</code></td><td data-label="Type">int</td><td data-label="Meaning">players with a personal stream; streams of their clans are not included</td></tr><tr><td data-label="Field"><code>live.revocationsHeld</code></td><td data-label="Type">int</td><td data-label="Meaning">a revoked grant is held until its expiry</td></tr><tr><td data-label="Field"><code>live.eventsInPerSecond</code></td><td data-label="Type">float64</td><td data-label="Meaning">accepted events, 10 s average</td></tr><tr><td data-label="Field"><code>live.eventsOutPerSecond</code></td><td data-label="Type">float64</td><td data-label="Meaning">delivered events, 10 s average</td></tr><tr><td data-label="Field"><code>live.bytesInPerSecond</code></td><td data-label="Type">float64</td><td data-label="Meaning">10 s average</td></tr><tr><td data-label="Field"><code>live.bytesOutPerSecond</code></td><td data-label="Type">float64</td><td data-label="Meaning">10 s average</td></tr><tr><td data-label="Field"><code>totals</code></td><td data-label="Type">object</td><td data-label="Meaning">counts since the relay started, kept across a handover</td></tr><tr><td data-label="Field"><code>totals.pluginConnections</code></td><td data-label="Type">uint64</td><td data-label="Meaning">every reconnect counts</td></tr><tr><td data-label="Field"><code>totals.pluginAuthentications</code></td><td data-label="Type">uint64</td><td data-label="Meaning">connections that identified a player, each counted once</td></tr><tr><td data-label="Field"><code>totals.streamConnections</code></td><td data-label="Type">uint64</td><td data-label="Meaning">every reconnect counts</td></tr><tr><td data-label="Field"><code>totals.streamAuthentications</code></td><td data-label="Type">uint64</td><td data-label="Meaning">connections with a valid grant and proof of its private key</td></tr><tr><td data-label="Field"><code>totals.eventsAccepted</code></td><td data-label="Type">uint64</td><td data-label="Meaning">includes events without a connected consumer</td></tr><tr><td data-label="Field"><code>totals.eventsDelivered</code></td><td data-label="Type">uint64</td><td data-label="Meaning">counted once per receiving stream</td></tr><tr><td data-label="Field"><code>totals.bytesIn</code></td><td data-label="Type">uint64</td><td data-label="Meaning">plugin and consumer messages, without protocol overhead</td></tr><tr><td data-label="Field"><code>totals.bytesOut</code></td><td data-label="Type">uint64</td><td data-label="Meaning">plugin and consumer messages, without protocol overhead</td></tr><tr><td data-label="Field"><code>totals.claims</code></td><td data-label="Type">map[string]uint64</td><td data-label="Meaning">clan authorization requests by outcome</td></tr><tr><td data-label="Field"><code>totals.playerClaims</code></td><td data-label="Type">map[string]uint64</td><td data-label="Meaning">player authorization requests by outcome</td></tr><tr><td data-label="Field"><code>totals.verifies</code></td><td data-label="Type">map[string]uint64</td><td data-label="Meaning">requests to confirm a player&#39;s name and account, by outcome</td></tr><tr><td data-label="Field"><code>totals.dataRequests</code></td><td data-label="Type">map[string]uint64</td><td data-label="Meaning">snapshots and time-limited windows requested by authorized services, by outcome</td></tr><tr><td data-label="Field"><code>totals.commandRequests</code></td><td data-label="Type">map[string]uint64</td><td data-label="Meaning">command submissions by outcome, including rejected ones</td></tr><tr><td data-label="Field"><code>totals.commands</code></td><td data-label="Type">map[string]uint64</td><td data-label="Meaning">commands accepted for delivery, by type</td></tr><tr><td data-label="Field"><code>totals.commandFramesSent</code></td><td data-label="Type">uint64</td><td data-label="Meaning">counted once per receiving plugin connection</td></tr><tr><td data-label="Field"><code>totals.revokes</code></td><td data-label="Type">map[string]uint64</td><td data-label="Meaning">consumer-initiated grant revocations by outcome</td></tr><tr><td data-label="Field"><code>totals.streamsRevoked</code></td><td data-label="Type">uint64</td><td data-label="Meaning">streams closed by consumer-initiated revocations</td></tr><tr><td data-label="Field"><code>latency</code></td><td data-label="Type">object</td><td data-label="Meaning">percentiles are upper bounds of histogram buckets; null before the first measurement</td></tr><tr><td data-label="Field"><code>latency.pluginPingP50Ms</code></td><td data-label="Type">float64 or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>latency.pluginPingP95Ms</code></td><td data-label="Type">float64 or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>latency.pluginPingP99Ms</code></td><td data-label="Type">float64 or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>latency.streamPingP50Ms</code></td><td data-label="Type">float64 or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>latency.streamPingP95Ms</code></td><td data-label="Type">float64 or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>latency.streamPingP99Ms</code></td><td data-label="Type">float64 or null</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>latency.pluginSessionP50Seconds</code></td><td data-label="Type">float64 or null</td><td data-label="Meaning">closed connections only</td></tr><tr><td data-label="Field"><code>latency.streamSessionP50Seconds</code></td><td data-label="Type">float64 or null</td><td data-label="Meaning">closed streams only</td></tr><tr><td data-label="Field"><code>health</code></td><td data-label="Type">object</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>health.refusals</code></td><td data-label="Type">map[string]uint64</td><td data-label="Meaning">refused telemetry by reason; a batch counts once</td></tr><tr><td data-label="Field"><code>health.pluginDisconnects</code></td><td data-label="Type">map[string]uint64</td><td data-label="Meaning">by cause</td></tr><tr><td data-label="Field"><code>health.streamDisconnects</code></td><td data-label="Type">map[string]uint64</td><td data-label="Meaning">by cause</td></tr><tr><td data-label="Field"><code>health.streamAuthFailures</code></td><td data-label="Type">map[string]uint64</td><td data-label="Meaning">by reason</td></tr><tr><td data-label="Field"><code>health.duplicates</code></td><td data-label="Type">uint64</td><td data-label="Meaning">repeated batches and unchanged snapshots</td></tr><tr><td data-label="Field"><code>health.throttled</code></td><td data-label="Type">uint64</td><td data-label="Meaning">includes batches above the size limit; a batch counts once</td></tr><tr><td data-label="Field"><code>health.slowConsumerDrops</code></td><td data-label="Type">uint64</td><td data-label="Meaning">events discarded because a stream&#39;s buffer was full</td></tr><tr><td data-label="Field"><code>health.protocolRefusals</code></td><td data-label="Type">uint64</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>health.identityTimeouts</code></td><td data-label="Type">uint64</td><td data-label="Meaning">plugin 1.0.0 causes these at the login screen and without a clan</td></tr><tr><td data-label="Field"><code>health.dedupRatio</code></td><td data-label="Type">float64 or null</td><td data-label="Meaning">duplicates / (accepted + duplicates)</td></tr><tr><td data-label="Field"><code>health.deliveryRatio</code></td><td data-label="Type">float64 or null</td><td data-label="Meaning">delivered / (delivered + slow-consumer drops)</td></tr><tr><td data-label="Field"><code>health.fanOutRatio</code></td><td data-label="Type">float64 or null</td><td data-label="Meaning">delivered / accepted; events without a connected consumer lower it</td></tr><tr><td data-label="Field"><code>mix</code></td><td data-label="Type">map[string]uint64</td><td data-label="Meaning">accepted events by type; unknown types count as other</td></tr><tr><td data-label="Field"><code>process</code></td><td data-label="Type">object</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>process.memoryBytes</code></td><td data-label="Type">uint64</td><td data-label="Meaning">obtained by the Go runtime, including free pages</td></tr><tr><td data-label="Field"><code>process.heapBytes</code></td><td data-label="Type">uint64</td><td data-label="Meaning">includes garbage not yet collected</td></tr><tr><td data-label="Field"><code>process.goroutines</code></td><td data-label="Type">int</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>process.gcCycles</code></td><td data-label="Type">uint32</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>process.gcPauseMs</code></td><td data-label="Type">float64</td><td data-label="Meaning"></td></tr><tr><td data-label="Field"><code>process.openFiles</code></td><td data-label="Type">int</td><td data-label="Meaning">includes network connections</td></tr></tbody></table>
+</main>
+</body>
+</html>
