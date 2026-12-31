@@ -23,8 +23,10 @@ func TestTheDerivedBrandAssetsAreCurrent(t *testing.T) {
 		}
 		committed, err := os.ReadFile(fromRelay(a.target))
 		if err != nil {
+			t.Fatalf("%s is missing; run `go run ./runtime/icon/entrypoints`: %v", a.target, err)
 		}
 		if !bytes.Equal(committed, want) {
+			t.Fatalf("%s is stale; run `go run ./runtime/icon/entrypoints`", a.target)
 		}
 	}
 }

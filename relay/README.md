@@ -4,7 +4,7 @@
 
 `runtime/server/entrypoints/` holds the relay server's binary. It loads the relay signing key from an env seed and builds the counters, the session registry and the consumer registry. It mounts the plugin socket listener on `/data`, the consumer listener on `GET /v1/clans/{clanId}/stream` and the instruction endpoint on `POST /v1/clans/{clanId}/commands`. It serves the insight page at `/` from `presentation/assets/`, the relay-wide `/v1/stats` snapshot, its `/v1/stats/stream` feed and the `/v1/status.svg` badge. With `CLANSOCKET_WATCHDOG_URL` set it passes `/v1/history` and `/v1/incidents` through to the watchdog.
 
-The relay is one root of the ClanSocket taxonomy, and its containers sit directly in this folder. `core/` holds types, constants, rules, policies and other pure logic. `runtime/` holds every file with an effect: listeners, endpoints, state, registries, coordinators, counters, readers and the binaries. `presentation/` holds the page's assets, views and chart widget, and the writers of the badge and the protocol reference. Each folder below a container is one Go package, and each binary takes the folder `runtime/<subject>/entrypoints/`. The six binaries are `server`, `protocol` for the wire contract and the API reference, `wire` for the plugin's wire surface, `icon` for the page's icon and badge, `traffic` for a synthetic plugin, and `consumer` for a trial service. `documents/shapes/taxonomy.shape.md` gives each word its reason.
+This folder has three containers. `core/` holds types, constants, rules, policies and other pure logic. `runtime/` holds every file with an effect: listeners, endpoints, state, registries, coordinators, counters, readers and the binaries. `presentation/` holds the page's assets, and the writers of the badge and the protocol reference. Each folder below a container is one Go package, and each binary takes the folder `runtime/<subject>/entrypoints/`. The six binaries are `server`, `protocol` for the wire contract and the API reference, `wire` for the plugin's wire surface, `icon` for the page's icon and badge, `traffic` for a synthetic plugin, and `consumer` for a trial service.
 
 The plugin-facing files are the socket listener, the request predicate a batch must pass, tenancy folded from the identity frame's clan name, the bucket and account throttling, the capture cache, the batch counter and the session state. The consumer-facing files are the endpoints of each edge, the consumer listener and registry, the figure counters and their emitter, reporter and view. The grant and rank policies, the claim and verification coordinators and the revocation state serve both.
 
@@ -21,7 +21,7 @@ The relay keeps no accounts, consumer keys or grants. It holds the digests of re
 - The data request edge, `request_endpoint.go` on `POST /v1/clans/{clanId}/data-requests`, asks one member for chosen streams, as a snapshot or over a window of at most 300 seconds. It needs a grant, the request signature, the member's confirmation in the game and plugin `1.1.0`.
 - The player edges serve one player with or without a clan. `POST /v1/players/claim` asks a player by name and mints a grant for the account that confirms. `/v1/players/{accountHash}` carries the `stream`, `commands`, `revoke` and `data-requests` of that grant. They need plugin `1.2.0`. `account_listener.go` reads the player's answer and the list of grants the plugin still allows.
 
-The design is fixed by the four positions in `documents/contexts/conduit.context.md`. Traffic runs both ways and both directions are relays. Payloads are never persisted. Delivery is best-effort end to end. The relay page is the one first-party surface and shows relay-wide figures alone.
+Four positions fix the design. Traffic runs both ways and both directions are relays. Payloads are never persisted. Delivery is best-effort end to end. The relay page is the one first-party surface and shows relay-wide figures alone.
 
 ## When to use
 
@@ -38,16 +38,23 @@ The design is fixed by the four positions in `documents/contexts/conduit.context
 
 ## Install
 
-`go.mod` at this root declares the Go module `relay` and its dependencies. The page is the Rust member `insight`, which `relay-web` builds. Each step runs through its own label.
+`go.mod` in this folder declares the Go module `relay` and its dependencies. The page is the Rust member `insight` in the folder beside this one. The relay embeds the built page from `presentation/assets/dist/`, and the module compiles once that folder stands.
 
 ## Quick start
 
-```sh EXAMPLE: Run the relay's own gate
+```sh EXAMPLE: Test the module with Go's race detector, which needs a C compiler
+go test -race ./...
 ```
 
-`relay-verify` builds the page through `relay-web`, builds, vets and tests the module, and checks the plugin wire contract. Its tests run under Go's race detector, which needs a C compiler. The steps also run alone: `relay-web`, `relay-build`, `relay-vet`, `relay-test`, `relay-wire`, `relay-wire-check` to compare and write nothing, `relay-contract` and `relay-brand`.
+Three programs write the files that are generated, and a test or `-check` compares each with its source.
 
-To see events pass on one machine, start the relay in one terminal of this folder, once `relay-web` has built the page. The seed below is new at each start and is never printed. A server keeps one seed, as each grant is signed with it.
+| Command | Writes |
+|---|---|
+| `go run ./runtime/wire/entrypoints` | the messages of the plugin, read from a checkout of the plugin at `../plugin`. `-source` names another one, `github:osrs-clansocket/clansocket-plugin@main` included, and `-check` compares alone |
+| `go run ./runtime/protocol/entrypoints` | the wire contract and the API reference |
+| `go run ./runtime/icon/entrypoints` | the icon and the badge, from the pictures in `../brand` |
+
+To see events pass on one machine, start the relay in one terminal of this folder. The seed below is new at each start and is never printed. A server keeps one seed, as each grant is signed with it.
 
 ```sh EXAMPLE: Start a relay with a seed of its own
 seed="$(openssl rand 32 | basenc --base64url -w0)"
@@ -81,15 +88,10 @@ The relay depends on no other member at run time.
 - The subscribe handshake runs `{type:auth,grant}`, then `{type:challenge,nonce}`, then `{type:proof,signature}`. Runtime `{type:subscribe}` and `{type:unsubscribe}` narrow the live filter. A WebSocket ping heartbeat drops a dead connection with a 1011 close.
 - HTTP carries no interactive nonce. On the command edge the request signature with the timestamp skew window is the possession proof.
 - Each notary request carries a numeric id, and the edge answers 409 when no plugin socket of the clan is online. `batch_listener.go` routes the upstream `claim_consent_response` and `rsn_verify_response` to their coordinators. The claim coordinator checks the responder's live rank and the clan match. The verification coordinator matches the responder's clan and its authenticated name, folded through `rules.FoldRSN`. A `confirm` resolves, and a `reject` or a timeout does not.
-- A Go file is named `<subject>_<concern>.go` in the snake dialect of the base taxonomy and sits in the concern folder of the container its effects place it in. The project gate's placement check judges it.
+- A Go file is named `<subject>_<concern>.go` and sits in the folder of its concern, in the container its effects place it in.
 - The frozen plugin closes the command vocabulary. `SocketConstants.java` and the dispatch of `SocketListener.java` in the plugin hold it.
 
 ## Domains
 
 - **networking**: transport, websockets
 - **security**: authentication, rate-limiting
-
-## Disposal
-
-- The relay is the provider product, and removing it removes the provider. Its shape is retired only by a change of the product's vision.
-- The shell `package.json` leaves with the module.

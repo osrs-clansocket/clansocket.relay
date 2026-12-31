@@ -2,9 +2,9 @@
 set -euo pipefail
 
 TARGET="wasm32-unknown-unknown"
-BINDER="node_modules/.cache/wasm-bindgen/wasm-bindgen"
+PLACED="node_modules/.cache/wasm-bindgen/wasm-bindgen"
 MODULE="target/$TARGET/insight/insight.wasm"
-SERVED="relay/presentation/assets/dist"
+SERVED="$(dirname "${BASH_SOURCE[0]}")/../../../relay/presentation/assets/dist"
 
 case "${1:-}" in
 target)
@@ -13,7 +13,10 @@ target)
 	fi
 	;;
 bind)
-	if [ ! -x "$BINDER" ]; then
+	if [ -x "$PLACED" ]; then
+		BINDER="$PLACED"
+	elif ! BINDER="$(command -v wasm-bindgen)"; then
+		echo "insight: not bound: wasm-bindgen is absent" >&2
 		exit 2
 	fi
 	if [ ! -f "$MODULE" ]; then
