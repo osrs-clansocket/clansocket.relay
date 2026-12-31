@@ -3,6 +3,8 @@ package generators
 import (
 	"encoding/json"
 	"reflect"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -62,6 +64,68 @@ func TestAnEventFieldIsToldOrDeclaredSelfEvident(t *testing.T) {
 	for name, want := range map[string]string{"told": "a condition", "evident": ""} {
 		if f, ok := docs.Field("event", name); !ok || f.Meaning != want {
 			t.Errorf("field %q publishes %q, want %q", name, f.Meaning, want)
+		}
+	}
+}
+
+var (
+	nameParts    = regexp.MustCompile(`[A-Z]?[a-z]+|[A-Z]+|[0-9]+`)
+	functionWord = setOf([]string{"a", "all", "an", "and", "are", "each", "every", "for", "in", "is", "of", "s", "that", "the", "this", "to"})
+)
+
+func stems(text string) []string {
+	var out []string
+	for _, word := range nameParts.FindAllString(text, -1) {
+		word = strings.ToLower(word)
+		if !functionWord[word] {
+			out = append(out, strings.TrimSuffix(word, "s"))
+		}
+	}
+	return out
+}
+
+const sharedStem = 5
+
+func related(a, b string) bool {
+	return a == b || len(a) >= sharedStem && len(b) >= sharedStem && a[:sharedStem] == b[:sharedStem]
+}
+
+func restates(told string, names ...string) bool {
+	known := stems(strings.Join(names, " "))
+	for _, word := range stems(told) {
+		if !slices.ContainsFunc(known, func(name string) bool { return related(name, word) }) {
+			return false
+		}
+	}
+	return told != types.SelfEvident && told != ""
+}
+
+func TestNoDescriptionOnlyRestatesItsName(t *testing.T) {
+	for told, name := range map[string]string{
+		"The task's name.": "taskName", "number of open streams": "openStreamsNumber", "Every completed task.": "completedTasks",
+		"the validation of the record": "recordValidator",
+	} {
+		if !restates(told, name) {
+			t.Errorf("%q passes beside %q", told, name)
+		}
+	}
+	for told, name := range map[string]string{
+		"Null for a player.": "targetName", "every reconnect counts": "pluginConnections", types.SelfEvident: "world",
+	} {
+		if restates(told, name) {
+			t.Errorf("%q is refused beside %q", told, name)
+		}
+	}
+	for event, doc := range testDocs(t).Events {
+		for name, f := range doc.Fields {
+			if restates(f.Meaning, name, event, "player") {
+				t.Errorf("the meaning of %s.%s only restates its name; write what the name leaves open, or %q", event, name, types.SelfEvident)
+			}
+		}
+	}
+	for _, f := range StatsFields(reflect.TypeOf(types.Stats{}), "") {
+		if restates(f.Note, f.JSON) {
+			t.Errorf("the description of %s only restates its name; write what the name leaves open, or %q", f.JSON, types.SelfEvident)
 		}
 	}
 }
