@@ -4,13 +4,15 @@ use js_sys::futures::spawn_local;
 use web_sys::{Element, HtmlElement};
 
 use crate::commit_parser::{Change, rows};
-use crate::element_adapter::{all, data, on, one, put, set_text};
+use crate::element_adapter::{all, data, mark_current, on, one, put, set_text};
 use crate::element_builder::{Tag, joined};
 use crate::http_adapter::{ask, json};
 use crate::json_types::Json;
+use crate::tab_resolver::hash_param;
 
 const LIST: &str = "/v1/commits";
-const SOURCE: &str = "https://github.com/osrs-clansocket/clansocket-plugin/commit/";
+const FORGE: &str = "https://github.com/osrs-clansocket";
+const HELD: &str = "data-held";
 const NAME_LENGTH: usize = 40;
 const SHORT_LENGTH: usize = 7;
 const FILES_MOST: usize = 300;
@@ -20,7 +22,7 @@ fn is_commit(name: &str) -> bool {
     name.len() == NAME_LENGTH && name.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-fn commit_entry(commit: &Json) -> Tag {
+fn commit_entry(repository: &str, commit: &Json) -> Tag {
     let sha = commit.at("sha").text();
     let message = commit.at("commit.message").text();
     let (title, body) = message.split_once('\n').unwrap_or((message, ""));
@@ -28,6 +30,7 @@ fn commit_entry(commit: &Json) -> Tag {
     let day = date.split('T').next().unwrap_or_default();
     let author = commit.at("commit.author.name").text();
     let short = sha.get(..SHORT_LENGTH).unwrap_or_default();
+    let source = format!("{FORGE}/{repository}/commit/{sha}");
     let summary = Tag::new("summary")
         .with("class", "commit__head")
         .add(Tag::cell("span", "commit__title", title))
@@ -45,10 +48,7 @@ fn commit_entry(commit: &Json) -> Tag {
         .with("data-commit", sha)
         .add(summary)
         .all(body)
-        .add(
-            Tag::new("p")
-                .add(Tag::cell("a", "", "Open on GitHub").with("href", &format!("{SOURCE}{sha}"))),
-        )
+        .add(Tag::new("p").add(Tag::cell("a", "", "Open on GitHub").with("href", &source)))
         .add(
             Tag::cell("p", "commit__meta", "Loading the changed files")
                 .with("role", "status")
@@ -158,8 +158,9 @@ fn show_files(entry: &Element, commit: Json) {
     }
 }
 
-async fn load_files(entry: Element) {
-    let answer = json(ask(&format!("{LIST}/{}", data(&entry, "commit")))).await;
+async fn load_files(repository: String, entry: Element) {
+    let commit = data(&entry, "commit");
+    let answer = json(ask(&format!("{LIST}/{repository}/{commit}"))).await;
     let Some(state) = one::<HtmlElement>(&entry, "[data-files-state]") else {
         return;
     };
@@ -178,25 +179,51 @@ async fn load_files(entry: Element) {
     show_files(&entry, commit);
 }
 
+fn chosen(root: &Element) -> Option<String> {
+    let links: Vec<Element> = all(root, "[data-repository]");
+    let held: Vec<String> = links.iter().map(|link| data(link, "repository")).collect();
+    let asked = hash_param("repository").unwrap_or_default();
+    let place = held.iter().position(|name| *name == asked).unwrap_or(0);
+    mark_current(&links, "true", |index| index == place);
+    one::<HtmlElement>(root, "[data-commits-repositories]")?.set_hidden(false);
+    held.into_iter().nth(place)
+}
+
 pub async fn mount_commits(root: Element) {
     let state = one::<HtmlElement>(&root, "[data-commits-state]");
     let host = one::<Element>(&root, "[data-commits-list]");
-    let (Some(state), Some(host)) = (state, host) else {
+    let (Some(state), Some(host), Some(repository)) = (state, host, chosen(&root)) else {
         return;
     };
-    let answer = json(ask(LIST)).await.unwrap_or_default();
+    if data(&host, "held") == repository {
+        return;
+    }
+    put(&host, HELD, &repository);
+    host.set_inner_html("");
+    set_text(&state, "Loading the commits");
+    state.set_hidden(false);
+    let answer = json(ask(&format!("{LIST}/{repository}")))
+        .await
+        .unwrap_or_default();
+    if data(&host, "held") != repository {
+        return;
+    }
     let listed = answer.list().iter();
     let entries = listed
         .filter(|commit| is_commit(commit.at("sha").text()))
-        .map(commit_entry);
+        .map(|commit| commit_entry(&repository, commit));
     host.set_inner_html(&joined(entries));
     let entries: Vec<Element> = all(&host, "[data-commit]");
     if entries.is_empty() {
         set_text(&state, "Commits unavailable right now");
+        drop(host.remove_attribute(HELD));
         return;
     }
     state.set_hidden(true);
     for entry in &entries {
-        on_first_open(entry, |entry| spawn_local(load_files(entry)));
+        let repository = repository.clone();
+        on_first_open(entry, move |entry| {
+            spawn_local(load_files(repository.clone(), entry));
+        });
     }
 }

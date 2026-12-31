@@ -48,7 +48,6 @@ fn open_first(name: &str, view: &Element, panel: &Rc<Panel>) {
     mount_tools(view, panel);
     match name {
         "plugin" => mount_streams(view),
-        "commits" => spawn_local(mount_commits(view.clone())),
         "api" => spawn_local(mount_reference(view.clone(), Rc::clone(panel))),
         _ => {}
     }
@@ -60,6 +59,7 @@ fn open(name: &str, view: &Element, panel: &Rc<Panel>) {
         "traffic" | "health" | "relay" => spawn_local(mount_hints(own, held)),
         "overview" => spawn_local(mount_overview(own, held)),
         "stability" => spawn_local(mount_history(own, held)),
+        "commits" => spawn_local(mount_commits(own)),
         "api" => reveal_event(view),
         _ => {}
     }

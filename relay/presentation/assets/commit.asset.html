@@ -2,16 +2,25 @@
 <section aria-labelledby="commits-h">
     <h2 id="commits-h">Commits</h2>
     <p class="lead">
-        Every public change to the plugin's source, newest first, with the changed files and lines of each commit.
+        Every public change to ClanSocket's source, newest first, with the changed files and lines of each commit.
     </p>
     <p class="lead">
-        The commits come from
-        <a href="https://github.com/osrs-clansocket/clansocket-plugin">the plugin's repository on GitHub</a>. This
-        site's server fetches them, and your browser contacts no other site. The relay's own source is not public.
+        Each part has a repository of its own, and
+        <a href="https://github.com/osrs-clansocket/clansocket">the workspace</a> fetches them all with one command.
+        This site's server reads the commits from GitHub, and your browser contacts no other site.
     </p>
+    <nav class="ranges" aria-label="Repository" data-commits-repositories="repositories" hidden="hidden">
+        <a class="ranges__range" href="#commits?repository=clansocket-plugin" data-repository="clansocket-plugin">Plugin</a>
+        <a class="ranges__range" href="#commits?repository=clansocket.relay" data-repository="clansocket.relay">Relay</a>
+        <a class="ranges__range" href="#commits?repository=clansocket.watchdog" data-repository="clansocket.watchdog">Watchdog</a>
+        <a class="ranges__range" href="#commits?repository=clansocket.discord" data-repository="clansocket.discord">Discord</a>
+        <a class="ranges__range" href="#commits?repository=clansocket.deploy" data-repository="clansocket.deploy">Deploy</a>
+        <a class="ranges__range" href="#commits?repository=clansocket.brand" data-repository="clansocket.brand">Brand</a>
+        <a class="ranges__range" href="#commits?repository=clansocket" data-repository="clansocket">Workspace</a>
+    </nav>
     <p class="notice" role="status" data-commits-state="loading">
         This list needs JavaScript. The same commits stand
-        <a href="https://github.com/osrs-clansocket/clansocket-plugin/commits/main">on GitHub</a>.
+        <a href="https://github.com/osrs-clansocket">on GitHub</a>.
     </p>
     <div class="commits" data-commits-list="commits"></div>
 </section>

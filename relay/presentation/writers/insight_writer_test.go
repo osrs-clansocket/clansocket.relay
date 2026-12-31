@@ -3,8 +3,10 @@ package writers
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"maps"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -79,17 +81,53 @@ func TestEachInnerLinkLeadsToAPlaceThatExists(t *testing.T) {
 		if found[1] != "#" {
 			where = string(reference)
 		}
-		name, asked, _ := strings.Cut(found[2], "?")
+		name, _, _ := strings.Cut(found[2], "?")
 		if strings.Count(where, ` id="`+name+`"`) != 1 {
 			t.Errorf("the link %q leads to %d places", found[0], strings.Count(where, ` id="`+name+`"`))
-		}
-		if asked != "" && !strings.HasPrefix(asked, "range=") {
-			t.Errorf("the link %q needs a script to find its place", found[0])
 		}
 		checked[found[1]]++
 	}
 	if len(checked) != 2 {
 		t.Errorf("the page holds links of %d kinds, want 2", len(checked))
+	}
+	hidden := regexp.MustCompile(`(?s)<nav [^>]*hidden="hidden"[^>]*>.*?</nav>`)
+	if lists := len(hidden.FindAllString(page, -1)); lists != 2 {
+		t.Errorf("%d lists wait for the script, want the ranges and the repositories", lists)
+	}
+	for _, asked := range regexp.MustCompile(`href="#[^"?]*\?[^"]*"`).FindAllString(hidden.ReplaceAllString(page, ""), -1) {
+		t.Errorf("the link %q needs a script to find its place, and shows without one", asked)
+	}
+}
+
+func TestTheSiteRouteAdmitsEachListedRepositoryAndNoOther(t *testing.T) {
+	template, err := os.ReadFile("../../../deploy/nginx/sites-available/clansocket.template")
+	if errors.Is(err, fs.ErrNotExist) {
+		t.Skip("the site template stands in the workspace alone")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := regexp.MustCompile(`location ~ "(\^/v1/commits/[^"]+)"`).FindSubmatch(template)
+	if found == nil {
+		t.Fatal("the site template holds no route for the commits")
+	}
+	route := regexp.MustCompile(string(found[1]))
+	listed := regexp.MustCompile(`data-repository="([^"]+)"`).FindAllStringSubmatch(composed(t), -1)
+	if len(listed) != 7 {
+		t.Errorf("the page lists %d repositories, want 7", len(listed))
+	}
+	commit := "/" + strings.Repeat("a", 40)
+	for _, repository := range listed {
+		for _, path := range []string{repository[1], repository[1] + commit} {
+			if !route.MatchString("/v1/commits/" + path) {
+				t.Errorf("the route refuses %q", path)
+			}
+		}
+	}
+	for _, path := range []string{"", "voxlab", "clansocketxrelay", "clansocket.relay/../voxlab", "clansocket.relay/abc"} {
+		if route.MatchString("/v1/commits/" + path) {
+			t.Errorf("the route admits %q", path)
+		}
 	}
 }
 
