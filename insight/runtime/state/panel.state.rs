@@ -7,7 +7,6 @@ use crate::figure_rule::Tally;
 use crate::http_adapter::{ask, json};
 use crate::json_types::Json;
 use crate::key_adapter::TestKey;
-use crate::language_adapter::BrowserLanguage;
 use crate::pulse_rule::Pulse;
 
 const PROTOCOL: &str = "/assets/protocol.generated.json";
@@ -31,9 +30,9 @@ pub struct Panel {
 }
 
 impl Panel {
-    pub fn new() -> Self {
+    pub fn new(figures: Figures) -> Self {
         Self {
-            figures: RefCell::new(Figures::new(Box::new(BrowserLanguage::new()))),
+            figures: RefCell::new(figures),
             latest: RefCell::default(),
             read: RefCell::default(),
             tally: RefCell::default(),

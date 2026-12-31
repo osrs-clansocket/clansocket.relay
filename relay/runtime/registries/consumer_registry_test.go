@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"relay/core/rules"
 	"relay/core/types"
 	"relay/runtime/state"
 )
@@ -26,6 +27,30 @@ func TestForwardReachesOnlyTheTaggedClan(t *testing.T) {
 	}
 	if len(b.Out) != 0 {
 		t.Fatalf("a subscriber on another clan received %d, want 0", len(b.Out))
+	}
+}
+
+func TestAPlayersEventReachesOnlyTheAllowedStream(t *testing.T) {
+	subs := NewSubscribers()
+	key := rules.PlayerKey("7")
+	allowed := state.NewSubscription("a", key, nil, 4)
+	allowed.GrantID, allowed.Consumer = "grant-1", "site"
+	ended := state.NewSubscription("b", key, nil, 4)
+	ended.GrantID, ended.Consumer = "grant-2", "site"
+	clan := state.NewSubscription("c", "clan-1", nil, 4)
+	clan.Consumer = "site"
+	for _, sub := range []*state.Subscription{allowed, ended, clan} {
+		subs.Subscribe(sub)
+	}
+
+	subs.Forward(types.Tagged{ClanID: key, AccountHash: "7", EventType: "loot", Grants: map[string]bool{"grant-1": true}})
+	subs.Forward(types.Tagged{ClanID: key, AccountHash: "7", EventType: "loot"})
+
+	if len(allowed.Out) != 1 || len(ended.Out) != 0 || len(clan.Out) != 0 {
+		t.Errorf("the streams hold %d, %d and %d events, want 1, 0 and 0", len(allowed.Out), len(ended.Out), len(clan.Out))
+	}
+	if census := subs.Census(); census.Streams != 3 || census.Clans != 1 || census.Players != 1 || census.Consumers != 1 {
+		t.Errorf("the census reads %+v, want 3 streams, 1 clan, 1 player and 1 consumer", census)
 	}
 }
 

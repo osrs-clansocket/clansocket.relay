@@ -79,13 +79,16 @@ use std::rc::Rc;
 use js_sys::futures::spawn_local;
 
 use element_adapter::whole;
+use figure_formatter::Figures;
 use flow_view::watch_flow;
+use language_adapter::BrowserLanguage;
 use panel_state::Panel;
 use relay_view::{repaint, retell, watch};
 use tab_view::start;
 
 fn main() {
-    let panel = Rc::new(Panel::new());
+    let figures = Figures::new(Box::new(BrowserLanguage::new()));
+    let panel = Rc::new(Panel::new(figures));
     start(&panel);
     watch_flow();
     watch(&panel);

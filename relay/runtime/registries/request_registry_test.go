@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"relay/core/constants"
+	"relay/core/rules"
 )
 
 func openWindow(t *testing.T, d *DataRequests) (int64, <-chan Decision, <-chan struct{}) {
@@ -89,6 +90,25 @@ func TestLogoutDuringThePromptIsGone(t *testing.T) {
 	d.Gone("h-1")
 	if got := <-decided; got != DecisionGone {
 		t.Fatalf("a logout during the prompt decided %v, want gone", got)
+	}
+}
+
+func TestAPlayersDataRequestIsAnsweredFromAnyClan(t *testing.T) {
+	d := NewDataRequests(1 << 10)
+	id, decided, _, ok := d.Open(DataRequestOpening{ClanID: rules.PlayerKey("7"), AccountHash: "7", Switches: []string{"streamBank"}})
+	if !ok {
+		t.Fatal("the registry refused the first request for the player")
+	}
+	d.Respond(id, "any clan", "8", constants.ActionConfirm)
+	if len(decided) != 0 {
+		t.Fatal("another account decided the player's request")
+	}
+	d.Respond(id, "any clan", "7", constants.ActionConfirm)
+	if len(decided) != 1 {
+		t.Fatal("the player's own answer was not taken")
+	}
+	if !d.Collect(id, "", "7", "streamBank", json.RawMessage(`{"type":"bank_open"}`)) {
+		t.Fatal("an item the player sent with no clan was refused")
 	}
 }
 
