@@ -8,6 +8,10 @@ The relay of [ClanSocket](https://clansocket.com) carries live Old School RuneSc
 | `insight` | the page the server shows, in Rust for the browser |
 | `brand` | the pictures the icons are made from |
 
+## Download
+
+The [releases](https://github.com/osrs-clansocket/clansocket.relay/releases) hold the built server for Linux on x86-64, with the licences of the libraries in it.
+
 ## Build
 
 It needs Go 1.27.5, Rust through `rustup` and `wasm-bindgen` 0.2.131. The page comes first, as the server embeds it.
