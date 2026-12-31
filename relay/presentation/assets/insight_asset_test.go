@@ -2,6 +2,7 @@ package assets
 
 import (
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"net/http"
 	"os"
@@ -18,7 +19,7 @@ import (
 	"relay/core/types"
 )
 
-const panelPage = "../../../wiki/Side-Panel.md"
+const wiki = "../../../wiki"
 
 func pluginWire(t *testing.T) types.Wire {
 	t.Helper()
@@ -84,7 +85,10 @@ func TestTheStreamListEqualsThePluginsSwitches(t *testing.T) {
 }
 
 func TestTheWikiListsEachCardOfThePanel(t *testing.T) {
-	page, err := os.ReadFile(panelPage)
+	if _, err := os.Stat(wiki); errors.Is(err, fs.ErrNotExist) {
+		t.Skip("the folder of the wiki does not stand beside this module")
+	}
+	page, err := os.ReadFile(wiki + "/Side-Panel.md")
 	if err != nil {
 		t.Fatalf("the wiki page of the panel is missing: %v", err)
 	}

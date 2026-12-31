@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,9 +16,17 @@ import (
 )
 
 const (
-	webServerTemplate = "../../../../deploy/nginx/sites-available/clansocket.template"
-	unitTemplates     = "../../../../deploy/systemd/*.service.template"
+	deployment        = "../../../../deploy"
+	webServerTemplate = deployment + "/nginx/sites-available/clansocket.template"
+	unitTemplates     = deployment + "/systemd/*.service.template"
 )
+
+func besideTheDeployment(t *testing.T) {
+	t.Helper()
+	if _, err := os.Stat(deployment); errors.Is(err, fs.ErrNotExist) {
+		t.Skip("the folder of the deployment does not stand beside this module")
+	}
+}
 
 func values(block, name string) [][]string {
 	var found [][]string
@@ -71,6 +81,7 @@ func unheard(unit string) bool {
 }
 
 func TestTheWebServerKeepsNoWholeAddressAndWritesEachCallerNew(t *testing.T) {
+	besideTheDeployment(t)
 	text, err := os.ReadFile(webServerTemplate)
 	if err != nil {
 		t.Fatalf("the web server's template is missing: %v", err)
@@ -104,6 +115,7 @@ func TestTheWebServerKeepsNoWholeAddressAndWritesEachCallerNew(t *testing.T) {
 }
 
 func TestEachUnitThatSendsANoticeMayOpenTheLocalSocket(t *testing.T) {
+	besideTheDeployment(t)
 	units, err := filepath.Glob(unitTemplates)
 	if err != nil || len(units) != 3 {
 		t.Fatalf("the unit templates are %q (%v)", units, err)
@@ -169,6 +181,7 @@ func TestAReleaseNamesItsVersionAndADevelopmentStartNamesNone(t *testing.T) {
 }
 
 func TestTheWebServerOutwaitsEachAnswerOfTheRelay(t *testing.T) {
+	besideTheDeployment(t)
 	text, err := os.ReadFile(webServerTemplate)
 	if err != nil {
 		t.Fatalf("the web server's template is missing: %v", err)

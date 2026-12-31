@@ -10,12 +10,6 @@
     src: url("/assets/figure.asset.woff2") format("woff2");
 }
 
-@font-face {
-    font-display: swap;
-    font-family: "RuneScape Bold";
-    src: url("/assets/logo.asset.woff2") format("woff2");
-}
-
 :root {
     --unit: 1rem;
     --pct: 1%;
@@ -57,7 +51,8 @@
     --font-body: "Fira Code", "Cascadia Code", "Cascadia Mono", "Consolas", ui-monospace, monospace;
     --font-data: "JetBrains Mono", "Cascadia Code", "Cascadia Mono", "Consolas", ui-monospace, monospace;
     --font-heading: "Cascadia Code", "Fira Code", "Cascadia Mono", "Consolas", ui-monospace, monospace;
-    --font-brand: "RuneScape Bold", var(--font-heading);
+    --logo-width: calc(var(--unit) * 5.063);
+    --logo-height: calc(var(--unit) * 0.703);
     --font-weight-regular: 400;
     --font-weight-strong: 600;
     --fs-xs: calc(var(--unit) * 0.688);

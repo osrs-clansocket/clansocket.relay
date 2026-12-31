@@ -467,9 +467,9 @@ q {
 }
 
 .mock__title {
-    color: var(--color-gold);
-    font-family: var(--font-brand);
-    font-size: var(--fs-xl);
+    height: var(--logo-height);
+    margin-block: var(--space-2);
+    width: var(--logo-width);
 }
 
 .mock__sub {
