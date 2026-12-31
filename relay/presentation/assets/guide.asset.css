@@ -772,6 +772,70 @@ q {
     width: var(--space-3);
 }
 
+.commit {
+    margin-bottom: var(--space-3);
+}
+
+.commit summary {
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.commit__title {
+    color: var(--color-cream);
+    margin-right: var(--space-3);
+}
+
+.commit__meta {
+    color: var(--color-silver);
+    font-size: var(--fs-sm);
+}
+
+.commit__body {
+    white-space: pre-wrap;
+}
+
+.commit__file {
+    border-top: var(--border-subtle);
+    padding: var(--space-2) 0;
+}
+
+.patch {
+    margin-top: var(--space-2);
+    overflow-x: auto;
+}
+
+.patch td {
+    border: 0;
+    font-family: var(--font-data);
+    font-size: var(--fs-sm);
+    padding: 0 var(--space-2);
+}
+
+.patch__number {
+    color: var(--color-graphite-light);
+    text-align: right;
+    user-select: none;
+}
+
+.patch__text {
+    white-space: pre;
+    width: 100%;
+}
+
+.patch__row--added {
+    background: rgb(60 120 60 / 30%);
+}
+
+.patch__row--removed {
+    background: rgb(179 53 53 / 28%);
+}
+
+.patch__row--place,
+.patch__row--note {
+    color: var(--color-azure);
+}
+
 @keyframes mock-pulse {
     from {
         border-color: var(--color-live);

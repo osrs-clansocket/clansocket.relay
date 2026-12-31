@@ -175,7 +175,7 @@ func accessHTML(b *strings.Builder) {
 	htmlTable(b, "Authentication", []string{"Scheme", "Where", "How"}, rows)
 
 	section(b, "api-errors", "Status codes")
-	b.WriteString("<p>Every error is a status code with an empty body.</p>\n")
+	b.WriteString("<p>Every error is a status code with an empty body. A refused data request also names its reason.</p>\n")
 	rows = rows[:0]
 	previous := ""
 	for _, r := range generators.StatusRows() {

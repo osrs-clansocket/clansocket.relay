@@ -49,8 +49,8 @@ func planted(changed map[string]string) fstest.MapFS {
 func TestThePageHoldsEachSectionOnceInTheOrderOfItsTabs(t *testing.T) {
 	page := composed(t)
 	tabs := tabPattern.FindAllStringSubmatch(page, -1)
-	if len(tabs) != 9 {
-		t.Fatalf("the navigation names %d sections, want 9", len(tabs))
+	if len(tabs) != 10 {
+		t.Fatalf("the navigation names %d sections, want 10", len(tabs))
 	}
 	last := 0
 	for _, tab := range tabs {

@@ -4,6 +4,7 @@ use js_sys::futures::spawn_local;
 use web_sys::{Element, ScrollBehavior, ScrollToOptions};
 
 use crate::code_view::mount_code;
+use crate::commit_view::mount_commits;
 use crate::element_adapter::{all, data, mark_current, on, one, put, whole};
 use crate::guide_view::mount_guide;
 use crate::hint_view::mount_hints;
@@ -47,6 +48,7 @@ fn open_first(name: &str, view: &Element, panel: &Rc<Panel>) {
     mount_tools(view, panel);
     match name {
         "plugin" => mount_streams(view),
+        "commits" => spawn_local(mount_commits(view.clone())),
         "api" => spawn_local(mount_reference(view.clone(), Rc::clone(panel))),
         _ => {}
     }

@@ -25,9 +25,9 @@
         <div class="card">
             <h3>In the relay</h3>
             <p>
-                The relay takes the clan that a plugin reports, tags each event with that clan, and writes it to the
-                streams that clan has allowed. It has no way to ask the game whether the report is true. The event exists in memory only while it is being
-                delivered.
+                The relay takes the account and the clan that a plugin reports. It writes each event to the streams of
+                the services that this player or this clan approved. It has no way to ask the game whether the report is
+                true. The event exists in memory only while it is being delivered.
             </p>
             <p>
                 The answer to a data request you confirmed is the exception. The relay collects it in memory for up to
@@ -41,8 +41,9 @@
             <p>
                 A service receives a clan's events only after an Owner or Deputy Owner of that clan confirms it in game.
                 It receives your own events only after you or your clan approved it, and an approval of your own leaves
-                out clan chat, the roster and the rank titles. From then on the service stores and uses the data under its own privacy policy. The approved services
-                are listed on the <a href="#consumers">Consumers</a> tab.
+                out clan chat, the roster and the rank titles. From then on the service stores and uses the data under
+                its own privacy policy. The side panel lists the services you approved yourself. The
+                <a href="#consumers">Consumers</a> tab lists only the services that asked to be shown there.
             </p>
         </div>
         <div class="card">
@@ -132,14 +133,14 @@
                 </tr>
                 <tr>
                     <td>
-                        Who is connected: your RuneScape name, account hash, clan, rank, plugin version and whether you
-                        are logged in
+                        Who is connected: your RuneScape name, account hash, clan, rank, plugin version, whether you are
+                        logged in and an identifier of each approval you gave
                     </td>
                     <td>Relay memory</td>
                     <td>While your plugin is connected</td>
                 </tr>
                 <tr>
-                    <td>An open prompt: the clan it concerns, and the name or account it asks about</td>
+                    <td>An open prompt: the clan it concerns, if any, and the name or account it asks about</td>
                     <td>Relay memory</td>
                     <td>
                         Until it is answered, at most
@@ -207,7 +208,12 @@
                     <td>No end is set</td>
                 </tr>
                 <tr>
-                    <td>Grants: a service's key and its clan</td>
+                    <td>The list of services you approved yourself</td>
+                    <td>Your RuneLite settings</td>
+                    <td>Until you stop the service. An expired approval has no effect and leaves at your next change</td>
+                </tr>
+                <tr>
+                    <td>Grants: a service's key, and the clan or the account hash it covers</td>
                     <td>At the service only</td>
                     <td>
                         Until the grant expires,
@@ -249,7 +255,10 @@
                 It never stores an event, never builds a profile, and never sends data to a service that neither you
                 nor your clan approved.
             </p>
-            <p>It never sets a cookie. This page loads nothing from other sites.</p>
+            <p>
+                It never sets a cookie. This page loads nothing from other sites. The web server fetches the public
+                commits of the <a href="#commits">Commits</a> tab from GitHub, and GitHub learns nothing about you.
+            </p>
         </div>
     </div>
 </section>

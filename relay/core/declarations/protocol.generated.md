@@ -23,7 +23,7 @@ Generated from the Go wire types, `core/declarations/wire.generated.json` and `c
 
 ## status codes
 
-Every error is a status code with an empty body.
+Every error is a status code with an empty body. A refused data request also names its reason.
 
 | route | status | meaning |
 | --- | --- | --- |

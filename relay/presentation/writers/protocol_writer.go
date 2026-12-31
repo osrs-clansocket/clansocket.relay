@@ -125,7 +125,7 @@ func referenceMarkdown(b *strings.Builder, wire types.Wire, docs types.EventDocs
 	for _, s := range generators.Schemes() {
 		fmt.Fprintf(b, "| %s | %s | %s |\n", s.Name, s.Where, s.How)
 	}
-	b.WriteString("\n## status codes\n\nEvery error is a status code with an empty body.\n\n| route | status | meaning |\n| --- | --- | --- |\n")
+	b.WriteString("\n## status codes\n\nEvery error is a status code with an empty body. A refused data request also names its reason.\n\n| route | status | meaning |\n| --- | --- | --- |\n")
 	for _, r := range generators.StatusRows() {
 		fmt.Fprintf(b, "| `%s` | `%s` | %s |\n", r.Route, r.Code, r.Meaning)
 	}

@@ -8,6 +8,10 @@ mod clock_adapter;
 mod code_lexer;
 #[path = "../views/code.view.rs"]
 mod code_view;
+#[path = "../../core/parsers/commit.parser.rs"]
+mod commit_parser;
+#[path = "../views/commit.view.rs"]
+mod commit_view;
 #[path = "../../runtime/adapters/element.adapter.rs"]
 mod element_adapter;
 #[path = "../../core/builders/element.builder.rs"]
