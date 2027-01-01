@@ -7,7 +7,7 @@ type Stats struct {
 	Relay   RelayFacts        `json:"relay" desc:"-"`
 	Live    LiveFigures       `json:"live" desc:"current connections, and rates averaged over the last 10 s"`
 	Totals  Totals            `json:"totals" desc:"counts since the relay started, kept across a handover"`
-	Latency Latency           `json:"latency" desc:"percentiles are upper bounds of histogram buckets; null before the first measurement"`
+	Latency Latency           `json:"latency" desc:"upper bounds of histogram buckets; ping covers the last hour, session lengths the time since startedAtMs; null without a measurement"`
 	Health  Health            `json:"health" desc:"-"`
 	Mix     map[string]uint64 `json:"mix" desc:"accepted events by type; unknown types count as other"`
 	Process Process           `json:"process" desc:"-"`
@@ -91,12 +91,12 @@ type Totals struct {
 }
 
 type Latency struct {
-	PluginPingP50Ms        *float64 `json:"pluginPingP50Ms" desc:"-"`
-	PluginPingP95Ms        *float64 `json:"pluginPingP95Ms" desc:"-"`
-	PluginPingP99Ms        *float64 `json:"pluginPingP99Ms" desc:"-"`
-	StreamPingP50Ms        *float64 `json:"streamPingP50Ms" desc:"-"`
-	StreamPingP95Ms        *float64 `json:"streamPingP95Ms" desc:"-"`
-	StreamPingP99Ms        *float64 `json:"streamPingP99Ms" desc:"-"`
+	PluginPingP50Ms        *float64 `json:"pluginPingP50Ms" desc:"half of the answers in the last hour took at most this long"`
+	PluginPingP95Ms        *float64 `json:"pluginPingP95Ms" desc:"95% of the answers in the last hour took at most this long"`
+	PluginPingP99Ms        *float64 `json:"pluginPingP99Ms" desc:"99% of the answers in the last hour took at most this long"`
+	StreamPingP50Ms        *float64 `json:"streamPingP50Ms" desc:"half of the answers in the last hour took at most this long"`
+	StreamPingP95Ms        *float64 `json:"streamPingP95Ms" desc:"95% of the answers in the last hour took at most this long"`
+	StreamPingP99Ms        *float64 `json:"streamPingP99Ms" desc:"99% of the answers in the last hour took at most this long"`
 	PluginSessionP50Second *float64 `json:"pluginSessionP50Seconds" desc:"closed connections only"`
 	StreamSessionP50Second *float64 `json:"streamSessionP50Seconds" desc:"closed streams only"`
 }

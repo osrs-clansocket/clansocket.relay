@@ -15,7 +15,7 @@ type Heartbeat struct {
 	Interval  time.Duration
 	Timeout   time.Duration
 	CloseCode websocket.StatusCode
-	Pinged    func(rtt time.Duration)
+	Pinged    func(rtt time.Duration, now time.Time)
 }
 
 func (h Heartbeat) Run(ctx context.Context, conn *websocket.Conn, closing *state.Closing) {
@@ -34,7 +34,8 @@ func (h Heartbeat) Run(ctx context.Context, conn *websocket.Conn, closing *state
 			err := conn.Ping(pingCtx)
 			cancel()
 			if err == nil {
-				h.Pinged(time.Since(sent))
+				answered := time.Now()
+				h.Pinged(answered.Sub(sent), answered)
 				continue
 			}
 			if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {

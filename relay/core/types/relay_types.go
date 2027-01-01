@@ -56,8 +56,13 @@ type SocketTotals struct {
 	Disconnects   map[string]uint64 `json:"disconnects"`
 	BytesIn       uint64            `json:"bytesIn"`
 	BytesOut      uint64            `json:"bytesOut"`
-	Ping          []uint64          `json:"ping"`
+	RecentPing    []RecentSlot      `json:"recentPing,omitempty"`
 	Session       []uint64          `json:"session"`
+}
+
+type RecentSlot struct {
+	Period int64    `json:"period"`
+	Counts []uint64 `json:"counts"`
 }
 
 type SubscriberTotals struct {

@@ -41,7 +41,7 @@ type SocketCounters interface {
 	Closed(cause constants.Cause, lived time.Duration)
 	Received(bytes int, now time.Time)
 	Sent(bytes int, now time.Time)
-	Pinged(rtt time.Duration)
+	Pinged(rtt time.Duration, now time.Time)
 }
 
 type ClaimSink interface {

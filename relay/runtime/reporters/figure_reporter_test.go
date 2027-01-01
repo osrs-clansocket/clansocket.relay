@@ -106,10 +106,10 @@ func repeat(times int, act func()) {
 	}
 }
 
-func pinged(low, middle, high time.Duration, ping func(time.Duration)) {
-	repeat(90, func() { ping(low) })
-	repeat(7, func() { ping(middle) })
-	repeat(3, func() { ping(high) })
+func pinged(now time.Time, low, middle, high time.Duration, ping func(time.Duration, time.Time)) {
+	repeat(90, func() { ping(low, now) })
+	repeat(7, func() { ping(middle, now) })
+	repeat(3, func() { ping(high, now) })
 }
 
 func TestSnapshotCarriesEachReadingUnderItsOwnName(t *testing.T) {
@@ -121,14 +121,14 @@ func TestSnapshotCarriesEachReadingUnderItsOwnName(t *testing.T) {
 	f.sockets.Sent(70, now)
 	repeat(10, func() { f.sockets.Closed(constants.CauseIdentityTimeout, 30*time.Second) })
 	repeat(11, func() { f.sockets.Closed(constants.CauseProtocolMismatch, 30*time.Second) })
-	pinged(500*time.Microsecond, 15*time.Millisecond, 150*time.Millisecond, f.sockets.Pinged)
+	pinged(now, 500*time.Microsecond, 15*time.Millisecond, 150*time.Millisecond, f.sockets.Pinged)
 	repeat(5, f.streams.Opened)
 	repeat(4, f.streams.Authenticated)
 	f.streams.Received(9, now)
 	f.streams.Sent(800, now)
 	repeat(6, func() { f.streams.Delivered(now) })
 	f.streams.Closed(constants.CauseIdentityTimeout, 2000*time.Second)
-	pinged(4*time.Millisecond, 40*time.Millisecond, 400*time.Millisecond, f.streams.Pinged)
+	pinged(now, 4*time.Millisecond, 40*time.Millisecond, 400*time.Millisecond, f.streams.Pinged)
 	repeat(3, func() { f.batches.Accepted("xp_gained", now) })
 	f.batches.Duplicate()
 	repeat(7, f.batches.Throttled)
@@ -147,7 +147,7 @@ func TestSnapshotCarriesEachReadingUnderItsOwnName(t *testing.T) {
 		*l.PluginPingP50Ms, *l.PluginPingP95Ms, *l.PluginPingP99Ms, *l.StreamPingP50Ms, *l.StreamPingP95Ms, *l.StreamPingP99Ms,
 		*l.PluginSessionP50Second, *l.StreamSessionP50Second, *h.DedupRatio, *h.DeliveryRatio, *h.FanOutRatio,
 	}
-	if want := []float64{1, 20, 200, 5, 50, 500, 60, 3600, 0.25, 1, 2}; !slices.Equal(read, want) {
+	if want := []float64{1, 20, 150, 5, 50, 400, 60, 3600, 0.25, 1, 2}; !slices.Equal(read, want) {
 		t.Errorf("the latencies and ratios read %v, want %v", read, want)
 	}
 }

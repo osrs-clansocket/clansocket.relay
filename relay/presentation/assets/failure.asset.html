@@ -3,8 +3,10 @@
     <h2 id="health-h">Health</h2>
     <p class="lead">
         What the relay refused, dropped or closed, and why, since
-        <span data-k="sinceMs" data-f="time">-</span>. Latency and session lengths cover the time since the
-        relay's last start and are rounded up to a histogram bucket. A dash means that nothing has been measured yet.
+        <span data-k="sinceMs" data-f="time">-</span>. Connections that never named a player are left out of the
+        tables. Ping covers the last hour, and session lengths the time since
+        <span data-k="relay.startedAtMs" data-f="time">-</span>. Both are rounded up to a histogram bucket. A dash
+        means that nothing was measured in that time.
     </p>
     <div class="grid">
         <div class="card">
@@ -24,8 +26,8 @@
             ><span class="card__value" data-k="health.protocolRefusals" data-f="count">-</span>
         </div>
         <div class="card">
-            <span class="card__label">Identity timeouts</span
-            ><span class="card__value" data-k="health.identityTimeouts" data-f="count">-</span>
+            <span class="card__label">Median stream ping</span
+            ><span class="card__value" data-k="latency.streamPingP50Ms" data-f="ms">-</span>
         </div>
         <div class="card">
             <span class="card__label">Dedup ratio</span
@@ -77,7 +79,8 @@
                 </thead>
                 <tbody
                     data-map="health.refusals"
-                    data-empty="Nothing refused. A refusal appears here with its reason, such as a plugin that sent events before identifying."
+                    data-omit="unauthenticated"
+                    data-empty="Nothing refused. A refusal appears here with its reason, such as an identity that is out of date."
                 ></tbody>
             </table>
         </div>
@@ -95,6 +98,7 @@
                 </thead>
                 <tbody
                     data-map="health.pluginDisconnects"
+                    data-omit="identity_timeout unauthed_flood"
                     data-bare
                     data-empty="No plugin has disconnected yet. Each closed plugin connection counts here by cause."
                 ></tbody>

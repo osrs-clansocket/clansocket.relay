@@ -43,7 +43,7 @@ type StreamCounters interface {
 	Received(bytes int, now time.Time)
 	Sent(bytes int, now time.Time)
 	Delivered(now time.Time)
-	Pinged(rtt time.Duration)
+	Pinged(rtt time.Duration, now time.Time)
 }
 
 type ConsumerListener struct {

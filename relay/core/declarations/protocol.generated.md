@@ -837,13 +837,13 @@ The body of `GET /v1/stats` and of each `event: stats` frame on `GET /v1/stats/s
 | `totals.commandFramesSent` | `uint64` | counted once per receiving plugin connection |
 | `totals.revokes` | `map[string]uint64` | consumer-initiated grant revocations by outcome |
 | `totals.streamsRevoked` | `uint64` | streams closed by consumer-initiated revocations |
-| `latency` | `object` | percentiles are upper bounds of histogram buckets; null before the first measurement |
-| `latency.pluginPingP50Ms` | `float64 or null` |  |
-| `latency.pluginPingP95Ms` | `float64 or null` |  |
-| `latency.pluginPingP99Ms` | `float64 or null` |  |
-| `latency.streamPingP50Ms` | `float64 or null` |  |
-| `latency.streamPingP95Ms` | `float64 or null` |  |
-| `latency.streamPingP99Ms` | `float64 or null` |  |
+| `latency` | `object` | upper bounds of histogram buckets; ping covers the last hour, session lengths the time since startedAtMs; null without a measurement |
+| `latency.pluginPingP50Ms` | `float64 or null` | half of the answers in the last hour took at most this long |
+| `latency.pluginPingP95Ms` | `float64 or null` | 95% of the answers in the last hour took at most this long |
+| `latency.pluginPingP99Ms` | `float64 or null` | 99% of the answers in the last hour took at most this long |
+| `latency.streamPingP50Ms` | `float64 or null` | half of the answers in the last hour took at most this long |
+| `latency.streamPingP95Ms` | `float64 or null` | 95% of the answers in the last hour took at most this long |
+| `latency.streamPingP99Ms` | `float64 or null` | 99% of the answers in the last hour took at most this long |
 | `latency.pluginSessionP50Seconds` | `float64 or null` | closed connections only |
 | `latency.streamSessionP50Seconds` | `float64 or null` | closed streams only |
 | `health` | `object` |  |

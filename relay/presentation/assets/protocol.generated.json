@@ -2350,37 +2350,37 @@
     {
       "field": "latency",
       "type": "object",
-      "meaning": "percentiles are upper bounds of histogram buckets; null before the first measurement"
+      "meaning": "upper bounds of histogram buckets; ping covers the last hour, session lengths the time since startedAtMs; null without a measurement"
     },
     {
       "field": "latency.pluginPingP50Ms",
       "type": "float64 or null",
-      "meaning": ""
+      "meaning": "half of the answers in the last hour took at most this long"
     },
     {
       "field": "latency.pluginPingP95Ms",
       "type": "float64 or null",
-      "meaning": ""
+      "meaning": "95% of the answers in the last hour took at most this long"
     },
     {
       "field": "latency.pluginPingP99Ms",
       "type": "float64 or null",
-      "meaning": ""
+      "meaning": "99% of the answers in the last hour took at most this long"
     },
     {
       "field": "latency.streamPingP50Ms",
       "type": "float64 or null",
-      "meaning": ""
+      "meaning": "half of the answers in the last hour took at most this long"
     },
     {
       "field": "latency.streamPingP95Ms",
       "type": "float64 or null",
-      "meaning": ""
+      "meaning": "95% of the answers in the last hour took at most this long"
     },
     {
       "field": "latency.streamPingP99Ms",
       "type": "float64 or null",
-      "meaning": ""
+      "meaning": "99% of the answers in the last hour took at most this long"
     },
     {
       "field": "latency.pluginSessionP50Seconds",

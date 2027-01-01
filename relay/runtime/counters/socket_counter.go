@@ -16,7 +16,7 @@ type Socket struct {
 	disconnects   *Breakdown
 	bytesIn       *Meter
 	bytesOut      *Meter
-	ping          *Histogram
+	ping          *Recent
 	session       *Histogram
 }
 
@@ -26,7 +26,7 @@ func NewSocket(pulse *signals.Pulse) *Socket {
 		disconnects: NewBreakdown(pulse),
 		bytesIn:     NewMeter(pulse),
 		bytesOut:    NewMeter(pulse),
-		ping:        NewHistogram(pulse, constants.PingBoundsMs...),
+		ping:        NewRecent(pulse, constants.PingBoundsMs...),
 		session:     NewHistogram(pulse, constants.SessionBoundsSecond...),
 	}
 }
@@ -54,14 +54,14 @@ func (s *Socket) Sent(bytes int, now time.Time) {
 	s.bytesOut.Add(uint64(bytes), now.Unix())
 }
 
-func (s *Socket) Pinged(rtt time.Duration) {
-	s.ping.Observe(float64(rtt.Microseconds()) / 1000)
+func (s *Socket) Pinged(rtt time.Duration, now time.Time) {
+	s.ping.Observe(float64(rtt.Microseconds())/1000, now.Unix())
 }
 
 func (s *Socket) Totals() types.SocketTotals {
 	return types.SocketTotals{
 		Connections: s.connections.Load(), Authenticated: s.authenticated.Load(), Disconnects: s.disconnects.Read(),
-		BytesIn: s.bytesIn.Total(), BytesOut: s.bytesOut.Total(), Ping: s.ping.Counts(), Session: s.session.Counts(),
+		BytesIn: s.bytesIn.Total(), BytesOut: s.bytesOut.Total(), RecentPing: s.ping.Slots(), Session: s.session.Counts(),
 	}
 }
 
@@ -71,11 +71,12 @@ func (s *Socket) Take(held types.SocketTotals) {
 	s.disconnects.Take(held.Disconnects)
 	s.bytesIn.Take(held.BytesIn)
 	s.bytesOut.Take(held.BytesOut)
-	s.ping.Take(held.Ping)
+	s.ping.Take(held.RecentPing)
 	s.session.Take(held.Session)
 }
 
 func (s *Socket) Read(second int64) types.SocketReading {
+	ping := s.ping.Quantiles(second, 0.50, 0.95, 0.99)
 	return types.SocketReading{
 		Connections:       s.connections.Load(),
 		Authenticated:     s.authenticated.Load(),
@@ -84,9 +85,9 @@ func (s *Socket) Read(second int64) types.SocketReading {
 		BytesOut:          s.bytesOut.Total(),
 		BytesInPerSecond:  s.bytesIn.Rate(second),
 		BytesOutPerSecond: s.bytesOut.Rate(second),
-		PingP50Ms:         s.ping.Quantile(0.50),
-		PingP95Ms:         s.ping.Quantile(0.95),
-		PingP99Ms:         s.ping.Quantile(0.99),
+		PingP50Ms:         ping[0],
+		PingP95Ms:         ping[1],
+		PingP99Ms:         ping[2],
 		SessionP50Second:  s.session.Quantile(0.50),
 	}
 }

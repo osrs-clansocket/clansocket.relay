@@ -2,7 +2,7 @@
 <section aria-labelledby="traffic-h">
     <h2 id="traffic-h">Traffic</h2>
     <p class="lead">
-        Open connections come first. Every other figure is a cumulative count since
+        The first three figures are live. Every other one is a cumulative count since
         <span data-k="sinceMs" data-f="time">-</span> that survives relay restarts. Reconnecting clients add to these
         counts, so they measure neither unique players nor installs.
     </p>
@@ -12,18 +12,16 @@
             ><span class="card__value" data-k="live.pluginsOnline" data-f="count">-</span>
         </div>
         <div class="card">
-            <span class="card__label">Identified plugins</span
-            ><span class="card__value" data-k="live.pluginsAuthenticated" data-f="count">-</span>
+            <span class="card__label">Clans online</span
+            ><span class="card__value" data-k="live.clansLive" data-f="count">-</span>
         </div>
-    </div>
-    <div class="grid">
+        <div class="card">
+            <span class="card__label">Clans with a service</span
+            ><span class="card__value" data-k="live.clansStreamed" data-f="count">-</span>
+        </div>
         <div class="card">
             <span class="card__label">Plugin connections opened</span
             ><span class="card__value" data-k="totals.pluginConnections" data-f="count">-</span>
-        </div>
-        <div class="card">
-            <span class="card__label">Plugin identifications</span
-            ><span class="card__value" data-k="totals.pluginAuthentications" data-f="count">-</span>
         </div>
         <div class="card">
             <span class="card__label">Stream connections opened</span

@@ -42,7 +42,7 @@ func (noopCounters) Authenticated()                        {}
 func (noopCounters) Closed(constants.Cause, time.Duration) {}
 func (noopCounters) Received(int, time.Time)               {}
 func (noopCounters) Sent(int, time.Time)                   {}
-func (noopCounters) Pinged(time.Duration)                  {}
+func (noopCounters) Pinged(time.Duration, time.Time)       {}
 
 type recordingSink struct {
 	mu     sync.Mutex

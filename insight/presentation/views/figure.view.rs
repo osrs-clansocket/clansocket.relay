@@ -53,7 +53,9 @@ fn map_row(figures: &Figures, is_plain: bool, entry: Entry<'_>) -> Tag {
 
 fn draw_map(body: &Element, map: &Json, figures: &Figures) {
     let is_plain = body.has_attribute("data-plain");
-    let held = entries_of(map);
+    let omitted = data(body, "omit");
+    let mut held = entries_of(map);
+    held.retain(|(key, _)| !omitted.split(' ').any(|word| word == *key));
     let entries = if is_plain { held } else { by_count(held) };
     if keeps_layout(body, &entries) {
         let rows: Vec<Element> = all(body, "tr");
